@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>The Menorah — Paperfold</title>
+<style>
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(120% 90% at 50% 30%, #fdf7ea 0%, #f6ecd4 52%, #ecdfc0 100%);
+    color: #5d4a2f;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .stage {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 8px 20px;
+    box-sizing: border-box;
+  }
+  .wrap { width: min(94vw, 600px); }
+
+  /* ---------- scene frame ---------- */
+  .scene {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 10 / 9.6;
+    perspective: 1150px;
+    perspective-origin: 50% 40%;
+    cursor: pointer;
+    outline: none;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .tableShadow {
+    position: absolute;
+    left: 50%; bottom: 1.5%;
+    width: 72%; height: 9%;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse at center, rgba(93, 70, 38, .34), rgba(93, 70, 38, 0) 68%);
+    border-radius: 50%;
+    transition: transform 1.1s ease, opacity 1.1s ease;
+    opacity: .55;
+  }
+  .open ~ .tableShadow, .scene.open .tableShadow { opacity: .95; transform: translateX(-50%) scaleX(1.18); }
+
+  .world {
+    position: absolute; inset: 0;
+    transform-style: preserve-3d;
+    transform: rotateX(var(--tilt, 20deg)) rotateY(var(--orbit, 0deg));
+  }
+
+  /* ---------- standing panels (the two pages on one spine) ---------- */
+  .panel {
+    position: absolute;
+    bottom: 43%;
+    height: 50%;
+    width: 47.5%;
+    border-radius: 6px 6px 3px 3px;
+    box-shadow: inset 0 0 0 2px rgba(242, 182, 61, .55), inset 0 0 34px rgba(0,0,0,.35);
+    transition: transform 1s cubic-bezier(.55,.06,.35,1);
+    overflow: hidden;
+    background: #0d1b38;
+  }
+  .panel svg { display: block; width: 100%; height: 100%; }
+  .panelL { right: 50%; transform-origin: 100% 50%; transform: rotateY(-76deg); transition-delay: var(--cd, .5s); }
+  .panelR { left: 50%; transform-origin: 0% 50%; transform: rotateY(76deg); transition-delay: var(--cd, .5s); }
+  .scene.open .panelL { transform: rotateY(27deg); transition-delay: var(--od, .18s); }
+  .scene.open .panelR { transform: rotateY(-27deg); transition-delay: var(--od, .18s); }
+
+  /* ---------- fan ground ---------- */
+  .groundWrap {
+    position: absolute;
+    left: 2.5%; width: 95%;
+    top: 57%; height: 47%;
+    transform-origin: 50% 0%;
+    transform-style: preserve-3d;
+    transform: rotateX(178deg);
+    transition: transform .95s cubic-bezier(.6,.02,.3,1);
+    transition-delay: var(--cd, .34s);
+  }
+  .scene.open .groundWrap { transform: rotateX(0deg); transition-delay: var(--od, .5s); }
+  .ground {
+    position: absolute; inset: 0;
+    transform-origin: 50% 0%;
+    transform: rotateX(55deg) scale(.44);
+    transition: transform .95s cubic-bezier(.6,.02,.3,1);
+    transition-delay: var(--cd, .34s);
+    transform-style: preserve-3d;
+  }
+  .scene.open .ground { transform: rotateX(55deg) scale(1); transition-delay: var(--od, .5s); }
+  /* fan visuals live on a flat child: border-radius on the 3D parent itself
+     makes the compositor tear the scene at desktop sizes */
+  .groundArt {
+    position: absolute; inset: 0;
+    border-radius: 4% 4% 50% 50% / 6% 6% 58% 58%;
+    background:
+      radial-gradient(circle, rgba(255,255,255,.95) 1px, rgba(255,255,255,0) 1.7px) 0 0 / 26px 26px,
+      radial-gradient(circle, rgba(214,228,238,.8) 1px, rgba(214,228,238,0) 1.6px) 13px 11px / 34px 34px,
+      linear-gradient(rgba(24, 48, 96, .20), rgba(24,48,96,0) 30%),
+      radial-gradient(120% 105% at 50% 0%, #fdfaf1 0%, #f6efdc 58%, #e9dfc6 100%);
+    box-shadow: inset 0 0 0 2px rgba(214, 192, 138, .5), inset 0 -14px 30px rgba(160, 140, 95, .18), inset 0 -5px 0 rgba(176, 132, 62, .5), inset 0 6px 12px rgba(120, 96, 54, .12);
+  }
+  /* fan creases + recession arcs, lying on the floor plane */
+  .fanSvg {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+  .path {
+    position: absolute; left: 50%; top: 26%;
+    width: 17%; height: 68%;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse at center, rgba(217, 164, 65, .30), rgba(217,164,65,0) 70%);
+    border-radius: 50%;
+  }
+
+  /* ---------- cast shadows (painted on the snow, one per piece) ---------- */
+  .pshadow {
+    position: absolute;
+    left: var(--x); top: var(--y);
+    width: calc(var(--w) * 1.34);
+    height: calc(13% * var(--sl, 1));
+    transform: translate(-58%, -34%) skewX(-17deg);
+    background: radial-gradient(ellipse at center, rgba(16, 24, 52, .55), rgba(16,24,52,0) 66%);
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity .7s ease;
+    transition-delay: var(--cd, 0s);
+  }
+  .scene.open .pshadow { opacity: var(--so, .95); transition-delay: var(--od, 1s); }
+
+  /* ---------- pop-up pieces ---------- */
+  .piece {
+    position: absolute;
+    transform-style: preserve-3d;
+    left: var(--x);
+    bottom: calc(100% - var(--y));
+    width: var(--w);
+    margin-left: calc(var(--w) / -2);
+    transform-origin: 50% 100%;
+    transform: rotateX(0deg);
+    opacity: 0;
+    transition: transform .95s cubic-bezier(.34, 1.28, .42, 1) var(--cd, 0s), opacity .3s ease var(--cd, 0s);
+  }
+  .scene.open .piece { transform: rotateX(-55deg); opacity: 1; transition-delay: var(--od, 1s), calc(var(--od, 1s) - .25s); }
+  .piece svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .piece.tree { transition-duration: 1.1s, .3s; transition-timing-function: cubic-bezier(.3, 1.4, .45, 1), ease; }
+
+  /* windows glow once open */
+  .win { opacity: .92; }
+  .scene.open .win { animation: pfWin 3.6s ease-in-out infinite alternate; }
+  @keyframes pfWin { from { opacity: .78; } to { opacity: 1; } }
+
+  /* candle flames flicker once open */
+  .flm { transform-box: fill-box; transform-origin: 50% 100%; }
+  .scene.open .flm { animation: pfFlame 1.5s ease-in-out infinite alternate; }
+  @keyframes pfFlame { from { transform: scale(1, 1) skewX(-2.5deg); } to { transform: scale(.94, 1.09) skewX(2.5deg); } }
+
+  /* panel stars twinkle once open */
+  .scene.open .tw { animation: pfStar 2.8s ease-in-out infinite alternate; }
+  @keyframes pfStar { from { opacity: .35; } to { opacity: 1; } }
+
+  /* ---------- tree bulbs ---------- */
+  .bulb {
+    position: absolute;
+    width: 7.2%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    transform: translate(-50%, -50%) scale(.2);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .scene.open .bulb { animation: pfBulb 3.1s ease-in-out infinite; animation-delay: var(--bd, 3.2s); }
+  @keyframes pfBulb {
+    0%   { opacity: 0; transform: translate(-50%,-50%) scale(.2); }
+    7%   { opacity: 1; transform: translate(-50%,-50%) scale(1.25); }
+    13%  { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+    48%  { opacity: .5; transform: translate(-50%,-50%) scale(.82); }
+    100% { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  }
+  .bGold  { background: #ffd166; box-shadow: 0 0 11px 3px rgba(255, 209, 102, .85); }
+  .bRed   { background: #f0765a; box-shadow: 0 0 11px 3px rgba(240, 118, 90, .8); }
+  .bCream { background: #fff3d6; box-shadow: 0 0 11px 3px rgba(255, 243, 214, .85); }
+  .bGreen { background: #8fce7e; box-shadow: 0 0 11px 3px rgba(143, 206, 126, .8); }
+
+  /* ---------- star ---------- */
+  .star {
+    position: absolute;
+    left: 50%; top: 4.5%;
+    width: 17%;
+    transform: translate(-50%, -50%) scale(0) rotate(-30deg);
+    transition: transform .55s cubic-bezier(.34, 1.6, .5, 1);
+    transition-delay: var(--cd, 0s);
+    pointer-events: none;
+  }
+  .scene.open .star { transform: translate(-50%, -50%) scale(1) rotate(0deg); transition-delay: var(--od, 3.05s); }
+  .scene.open .star svg { animation: pfGlowStar 2.6s ease-in-out infinite alternate; }
+  @keyframes pfGlowStar { from { filter: drop-shadow(0 0 3px rgba(255, 205, 92, .65)); } to { filter: drop-shadow(0 0 10px rgba(255, 205, 92, 1)); } }
+
+  /* ---------- the paper bird ---------- */
+  .orbit {
+    position: absolute;
+    left: 50%; top: 4%;
+    width: 132%;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .scene.open .orbit { animation: pfSpin 17s linear infinite; animation-delay: 3.5s; opacity: 1; transition: opacity 1s ease 3.5s; }
+  @keyframes pfSpin { from { transform: translate(-50%,-50%) rotate(0deg); } to { transform: translate(-50%,-50%) rotate(360deg); } }
+  .bird {
+    position: absolute;
+    left: 50%; top: 0;
+    width: 21%;
+    transform: translate(-50%, -50%);
+    filter: drop-shadow(0 3px 4px rgba(90, 60, 10, .4));
+  }
+  .scene.open .bird { animation: pfFlap .85s ease-in-out infinite alternate; }
+  @keyframes pfFlap { from { transform: translate(-50%,-50%) rotate(-9deg) translateY(0); } to { transform: translate(-50%,-50%) rotate(9deg) translateY(-9%); } }
+
+  /* ---------- the closed cover ---------- */
+  .cover {
+    position: absolute;
+    left: 50%; bottom: 30%;
+    width: 43%;
+    aspect-ratio: 3 / 4.05;
+    transform: translateX(-50%) translateZ(34px) rotateY(0deg);
+    transform-origin: 0% 50%;
+    transition: transform .85s cubic-bezier(.55,.06,.35,1), opacity .5s ease;
+    transition-delay: var(--cd, .62s), var(--cd, .62s);
+    border-radius: 5px;
+    background: linear-gradient(160deg, #fdf6e3, #f4e8cb);
+    box-shadow: inset 0 0 0 2px rgba(201, 143, 62, .85), inset 0 0 0 6px #fdf6e3, inset 0 0 0 7.5px rgba(201, 143, 62, .5), 0 18px 34px rgba(93, 70, 38, .28);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .cover svg { width: 62%; height: auto; }
+  .scene.open .cover {
+    transform: translateX(-50%) translateZ(34px) rotateY(-112deg);
+    opacity: 0;
+    transition-delay: var(--od, 0s), var(--od, .5s);
+  }
+
+  /* ---------- snowfall ---------- */
+  .snow {
+    position: absolute; inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1.4s ease;
+    z-index: 5;
+  }
+  .scene.open .snow { opacity: 1; transition-delay: 3.2s; }
+  .snow i {
+    position: absolute; top: -3%;
+    border-radius: 50%;
+    background: #fffdf6;
+    box-shadow: 0 0 5px rgba(255,255,255,.9);
+    animation: pfFall linear infinite;
+  }
+  @keyframes pfFall {
+    0%   { transform: translate3d(0, -4vh, 0); opacity: 0; }
+    8%   { opacity: .95; }
+    92%  { opacity: .95; }
+    100% { transform: translate3d(2.4vw, 62vh, 0); opacity: 0; }
+  }
+
+  /* ---------- hint + the one line ---------- */
+  .hint {
+    position: absolute;
+    left: 50%; bottom: 15%;
+    transform: translateX(-50%);
+    z-index: 6;
+    background: rgba(14, 28, 64, .9);
+    color: #f7ecd4;
+    font-size: 13.5px;
+    letter-spacing: .04em;
+    padding: 7px 16px;
+    border-radius: 999px;
+    pointer-events: none;
+    transition: opacity .5s ease;
+    animation: pfHint 2.2s ease-in-out infinite alternate;
+  }
+  @keyframes pfHint { from { transform: translateX(-50%) translateY(0); } to { transform: translateX(-50%) translateY(-4px); } }
+  .hint.gone { opacity: 0; animation: none; }
+  .line {
+    text-align: center;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(19px, 4.6vw, 25px);
+    letter-spacing: .05em;
+    color: #71562f;
+    margin: 10px 0 0;
+  }
+  .subhint {
+    text-align: center;
+    font-size: 12px;
+    letter-spacing: .06em;
+    color: rgba(113, 86, 47, .55);
+    margin: 5px 0 0;
+    opacity: 0;
+    transition: opacity .8s ease;
+  }
+  .subhint.show { opacity: 1; }
+
+  /* ---------- the written card (the inside bottom of the card) ---------- */
+  .cardwords {
+    box-sizing: border-box;
+    max-height: 0;
+    margin-top: 0;
+    padding: 0 24px;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(10px);
+    text-align: center;
+    font-family: Georgia, "Times New Roman", serif;
+    color: #5d4a2f;
+    background: linear-gradient(160deg, #fdf6e3, #f4e8cb);
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 2px rgba(201, 143, 62, .7), inset 0 0 0 5px #fdf6e3, inset 0 0 0 6.5px rgba(201, 143, 62, .45), 0 10px 22px rgba(93, 70, 38, .14);
+    transition: max-height .9s ease, opacity .6s ease, transform .6s ease, margin-top .9s ease, padding .9s ease;
+  }
+  .scene.open ~ .cardwords {
+    max-height: 320px;
+    margin-top: 14px;
+    padding: 20px 24px 22px;
+    opacity: 1;
+    transform: translateY(0);
+    transition: max-height 1.1s ease 3.05s, opacity .9s ease 3.35s, transform .9s ease 3.35s, margin-top 1.1s ease 3.05s, padding 1.1s ease 3.05s;
+  }
+  .cardwords p { margin: 0; }
+  .cardwords .cw-greet { font-size: clamp(20px, 5.2vw, 24px); line-height: 1.45; color: #654d24; }
+  .cardwords .cw-wish { font-size: clamp(18px, 4.8vw, 22px); line-height: 1.45; margin-top: 2px; }
+  .cardwords .cw-sign { margin-top: 15px; font-style: italic; }
+  .cardwords .cw-hugs { display: block; font-size: clamp(17px, 4.4vw, 20px); line-height: 1.4; }
+  .cardwords .cw-name { display: block; font-size: clamp(21px, 5.4vw, 25px); line-height: 1.35; color: #654d24; }
+
+  /* short desktop windows: narrow the stage so scene + writing stay on one screen */
+  @media (max-height: 880px) and (min-width: 700px) {
+    .wrap { width: min(94vw, 470px); }
+  }
+
+  /* QA / reduced motion helpers */
+  .noanim *, .noanim *::before, .noanim *::after { transition: none !important; animation-duration: .01s !important; animation-delay: 0s !important; }
+  @media (prefers-reduced-motion: reduce) {
+    .snow i, .scene.open .orbit, .scene.open .bird, .scene.open .bulb, .scene.open .tw, .hint { animation: none !important; }
+    .panel, .groundWrap, .piece, .cover { transition-duration: .01s !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="wrap">
+    <div class="scene" id="scene" tabindex="0" role="button" aria-label="Paper menorah. Activate to open or close the paperfold card.">
+
+      <div class="tableShadow"></div>
+
+      <div class="world" id="world">
+        <!-- left page -->
+        <div class="panel panelL" style="--od:.18s; --cd:.5s">
+          <svg viewBox="0 0 300 380" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="pfSkyL" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#274a86"/><stop offset=".62" stop-color="#16294f"/><stop offset="1" stop-color="#0a1830"/>
+              </linearGradient>
+            </defs>
+            <rect width="300" height="380" fill="url(#pfSkyL)"/>
+            <circle cx="54" cy="58" r="21" fill="#f7ecd4"/>
+            <circle cx="65" cy="51" r="18" fill="#274a86"/>
+            <g fill="#ffd166">
+              <circle class="tw" cx="120" cy="42" r="2.2"/><circle cx="196" cy="66" r="1.7"/>
+              <circle class="tw" cx="248" cy="36" r="2.4" style="animation-delay:.7s"/><circle cx="160" cy="104" r="1.6"/>
+              <circle class="tw" cx="86" cy="128" r="1.9" style="animation-delay:1.3s"/><circle cx="228" cy="128" r="1.6"/>
+              <circle cx="36" cy="168" r="1.7"/><circle class="tw" cx="268" cy="182" r="2" style="animation-delay:.4s"/>
+              <circle cx="140" cy="170" r="1.5"/><circle cx="205" cy="205" r="1.5"/>
+            </g>
+            <path d="M0 300 L52 262 L104 300 Z" fill="#101f3d"/>
+            <path d="M0 300 L52 262 L104 300 L88 300 L52 274 L16 300 Z" fill="#e9f0fa"/>
+            <path d="M120 306 L176 268 L232 306 Z" fill="#0d1a33"/>
+            <path d="M120 306 L176 268 L232 306 L214 306 L176 280 L138 306 Z" fill="#dfe9f7"/>
+            <path d="M0 380 V318 Q 80 300 160 316 T 300 312 V380 Z" fill="#eef3fb"/>
+            <rect class="win" x="44" y="284" width="15" height="18" fill="#ffd166"/>
+            <rect class="win" x="168" y="290" width="15" height="18" fill="#ffd166" style="animation-delay:.9s"/>
+          </svg>
+        </div>
+        <!-- right page -->
+        <div class="panel panelR" style="--od:.18s; --cd:.5s">
+          <svg viewBox="0 0 300 380" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="pfSkyR" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#24467e"/><stop offset=".62" stop-color="#142849"/><stop offset="1" stop-color="#091630"/>
+              </linearGradient>
+            </defs>
+            <rect width="300" height="380" fill="url(#pfSkyR)"/>
+            <g fill="#ffd166">
+              <circle cx="58" cy="52" r="1.8"/><circle class="tw" cx="128" cy="34" r="2.3" style="animation-delay:.9s"/>
+              <circle cx="212" cy="58" r="1.6"/><circle class="tw" cx="262" cy="102" r="2" style="animation-delay:.2s"/>
+              <circle cx="96" cy="112" r="1.6"/><circle cx="176" cy="140" r="1.8"/>
+              <circle class="tw" cx="40" cy="156" r="2" style="animation-delay:1.6s"/><circle cx="238" cy="176" r="1.5"/>
+              <circle cx="150" cy="196" r="1.5"/><circle class="tw" cx="70" cy="216" r="1.7" style="animation-delay:1.1s"/>
+            </g>
+            <polygon points="150,120 156,134 171,134 159,143 163,158 150,149 137,158 141,143 129,134 144,134" fill="#ffd166" opacity=".9"/>
+            <path d="M60 308 L112 272 L164 308 Z" fill="#0e1c36"/>
+            <path d="M60 308 L112 272 L164 308 L148 308 L112 284 L76 308 Z" fill="#e6eef9"/>
+            <path d="M196 302 L244 268 L292 302 Z" fill="#101f3d"/>
+            <path d="M196 302 L244 268 L292 302 L276 302 L244 280 L212 302 Z" fill="#dfe9f7"/>
+            <path d="M0 380 V314 Q 90 298 180 314 T 300 318 V380 Z" fill="#e9eff9"/>
+            <rect class="win" x="104" y="292" width="15" height="18" fill="#ffd166" style="animation-delay:.5s"/>
+            <rect class="win" x="236" y="286" width="15" height="18" fill="#ffd166" style="animation-delay:1.4s"/>
+          </svg>
+        </div>
+
+        <!-- fan ground + pieces -->
+        <div class="groundWrap" style="--od:.5s; --cd:.34s">
+          <div class="ground">
+            <div class="groundArt"></div>
+            <div class="path"></div>
+            <svg class="fanSvg" viewBox="0 0 200 95" preserveAspectRatio="none" aria-hidden="true">
+              <g>
+                <polygon points="100,0 0,50 20,74" fill="rgba(120,96,54,.055)"/>
+                <polygon points="100,0 20,74 46,87" fill="rgba(255,255,255,.05)"/>
+                <polygon points="100,0 46,87 74,93.5" fill="rgba(120,96,54,.055)"/>
+                <polygon points="100,0 74,93.5 100,95" fill="rgba(255,255,255,.05)"/>
+                <polygon points="100,0 100,95 126,93.5" fill="rgba(120,96,54,.055)"/>
+                <polygon points="100,0 126,93.5 154,87" fill="rgba(255,255,255,.05)"/>
+                <polygon points="100,0 154,87 180,74" fill="rgba(120,96,54,.055)"/>
+                <polygon points="100,0 180,74 200,50" fill="rgba(255,255,255,.05)"/>
+              </g>
+              <g stroke="rgba(146,118,66,.30)" stroke-width="1" vector-effect="non-scaling-stroke" fill="none">
+                <path d="M100 0 L0 50"/><path d="M100 0 L20 74"/><path d="M100 0 L46 87"/>
+                <path d="M100 0 L74 93.5"/><path d="M100 0 L100 95"/><path d="M100 0 L126 93.5"/>
+                <path d="M100 0 L154 87"/><path d="M100 0 L180 74"/><path d="M100 0 L200 50"/>
+              </g>
+              <g stroke="rgba(146,118,66,.22)" stroke-width="1" vector-effect="non-scaling-stroke" fill="none">
+                <path d="M60 0 A40 40 0 0 0 140 0"/>
+                <path d="M28 0 A72 72 0 0 0 172 0"/>
+              </g>
+            </svg>
+
+            <!-- shadows -->
+            <div class="pshadow" style="--x:30%; --y:48%; --w:12%; --sl:.85; --so:.78; --od:1.2s; --cd:.24s"></div>
+            <div class="pshadow" style="--x:70%; --y:50%; --w:12%; --sl:.85; --so:.78; --od:1.45s; --cd:.18s"></div>
+            <div class="pshadow" style="--x:19%; --y:68%; --w:14%; --sl:1; --so:.9; --od:1.7s; --cd:.12s"></div>
+            <div class="pshadow" style="--x:81%; --y:70%; --w:17%; --sl:1; --so:.9; --od:1.9s; --cd:.08s"></div>
+            <div class="pshadow" style="--x:50%; --y:24%; --w:48%; --sl:1.3; --so:.95; --od:2.2s; --cd:0s"></div>
+
+            <!-- the oil jug, back left -->
+            <div class="piece" style="--x:30%; --y:48%; --w:11%; --od:1.15s; --cd:.24s">
+              <svg viewBox="0 0 90 110" aria-hidden="true">
+                <path d="M62 42 C 84 46 86 68 70 80" stroke="#a9742f" stroke-width="6" fill="none" stroke-linecap="round"/>
+                <rect x="32" y="6" width="26" height="10" rx="3" fill="#a9742f" stroke="#f7ecd4" stroke-width="2.5"/>
+                <rect x="36" y="14" width="18" height="22" fill="#c98f3e" stroke="#f7ecd4" stroke-width="2.5"/>
+                <path d="M45 34 C 68 34 80 56 80 76 C 80 96 64 106 45 106 C 26 106 10 96 10 76 C 10 56 22 34 45 34 Z" fill="#b07f35" stroke="#f7ecd4" stroke-width="3"/>
+                <path d="M26 52 C 20 64 20 84 28 94" stroke="#fdf6e3" stroke-width="5" fill="none" opacity=".28" stroke-linecap="round"/>
+                <polygon points="45,58 49,67 40,67" fill="#ffd166"/><polygon points="45,76 40,67 49,67" fill="none" stroke="#ffd166" stroke-width="1.8"/>
+              </svg>
+            </div>
+
+            <!-- the gelt pouch, back right -->
+            <div class="piece" style="--x:70%; --y:50%; --w:11%; --od:1.4s; --cd:.18s">
+              <svg viewBox="0 0 100 106" aria-hidden="true">
+                <path d="M30 36 C 20 60 16 76 23 89 C 29 101 71 101 77 89 C 84 76 80 60 70 36 Z" fill="#274a86" stroke="#f7ecd4" stroke-width="3"/>
+                <rect x="33" y="25" width="34" height="13" rx="5" fill="#c98f3e" stroke="#f7ecd4" stroke-width="2.5"/>
+                <path d="M38 25 C 30 12 40 6 46 16 M62 25 C 70 12 60 6 54 16" stroke="#c98f3e" stroke-width="4" fill="none" stroke-linecap="round"/>
+                <polygon points="50,50 57,62 43,62" fill="#ffd166"/><polygon points="50,70 43,58 57,58" fill="none" stroke="#ffd166" stroke-width="2"/>
+                <circle cx="24" cy="97" r="9" fill="#ffd166" stroke="#a9742f" stroke-width="2.5"/>
+                <circle cx="78" cy="95" r="9" fill="#ffd166" stroke="#a9742f" stroke-width="2.5"/>
+                <circle cx="52" cy="101" r="8" fill="#f2b63d" stroke="#a9742f" stroke-width="2.5"/>
+              </svg>
+            </div>
+
+            <!-- the dreidel, front left -->
+            <div class="piece" style="--x:19%; --y:68%; --w:13%; --od:1.65s; --cd:.12s">
+              <svg viewBox="0 0 100 124" aria-hidden="true">
+                <rect x="43" y="2" width="14" height="17" rx="3" fill="#a9742f" stroke="#f7ecd4" stroke-width="2.5"/>
+                <path d="M22 22 h56 l-8 44 h-40 Z" fill="#2c4a8a" stroke="#f7ecd4" stroke-width="3" stroke-linejoin="round"/>
+                <path d="M22 22 h13 l5 44 h-10 Z" fill="#fdf6e3" opacity=".16"/>
+                <polygon points="30,66 70,66 50,97" fill="#24467e" stroke="#f7ecd4" stroke-width="3" stroke-linejoin="round"/>
+                <rect x="46" y="95" width="8" height="11" fill="#a9742f"/>
+                <polygon points="50,31 61,50 39,50" fill="none" stroke="#ffd166" stroke-width="2.5" stroke-linejoin="round"/>
+                <polygon points="50,57 39,38 61,38" fill="none" stroke="#ffd166" stroke-width="2.5" stroke-linejoin="round"/>
+              </svg>
+            </div>
+
+            <!-- sufganiyot, front right -->
+            <div class="piece" style="--x:81%; --y:70%; --w:16%; --od:1.85s; --cd:.08s">
+              <svg viewBox="0 0 140 86" aria-hidden="true">
+                <ellipse cx="70" cy="66" rx="65" ry="14" fill="#f7ecd4" stroke="#c98f3e" stroke-width="3"/>
+                <ellipse cx="70" cy="62" rx="56" ry="10" fill="#efe0c2"/>
+                <circle cx="44" cy="44" r="17" fill="#e0a458" stroke="#fff3cf" stroke-width="2.5"/>
+                <circle cx="73" cy="36" r="18" fill="#e8ae60" stroke="#fff3cf" stroke-width="2.5"/>
+                <circle cx="100" cy="45" r="16" fill="#e0a458" stroke="#fff3cf" stroke-width="2.5"/>
+                <path d="M32 36 q12 -8 24 -2 M60 27 q13 -7 26 -1 M88 37 q11 -7 23 -2" stroke="#fdfaf1" stroke-width="4" fill="none" opacity=".85" stroke-linecap="round"/>
+                <circle cx="44" cy="41" r="4.5" fill="#b3122e"/><circle cx="73" cy="33" r="5" fill="#b3122e"/><circle cx="100" cy="42" r="4.5" fill="#b3122e"/>
+              </svg>
+            </div>
+
+            <!-- THE MENORAH -->
+            <div class="piece tree" style="--x:50%; --y:24%; --w:47%; --od:2.15s; --cd:0s">
+              <svg viewBox="0 0 240 216" aria-hidden="true"><path d="M120 168 C 66 168 34 128 24 76" stroke="#c98f3e" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M120 158 C 78 158 56 124 48 76" stroke="#c98f3e" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M120 148 C 90 148 78 120 72 76" stroke="#c98f3e" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M120 138 C 102 138 98 116 96 76" stroke="#c98f3e" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M120 168 C 174 168 206 128 216 76" stroke="#c98f3e" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M120 158 C 162 158 184 124 192 76" stroke="#c98f3e" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M120 148 C 150 148 162 120 168 76" stroke="#c98f3e" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M120 138 C 138 138 142 116 144 76" stroke="#c98f3e" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="114" y="112" width="12" height="72" fill="#c98f3e" stroke="#f7ecd4" stroke-width="3"/><polygon points="120,138 126,148 114,148" fill="#ffd166"/><polygon points="120,158 114,148 126,148" fill="none" stroke="#ffd166" stroke-width="2"/><rect x="92" y="184" width="56" height="9" fill="#a9742f" stroke="#f7ecd4" stroke-width="3"/><rect x="80" y="193" width="80" height="9" fill="#c98f3e" stroke="#f7ecd4" stroke-width="3"/><rect x="68" y="202" width="104" height="9" fill="#a9742f" stroke="#f7ecd4" stroke-width="3"/><rect x="20.5" y="30" width="7" height="27" fill="#fdf6e3" stroke="#e8dcbc" stroke-width="1"/><rect x="23.2" y="23" width="1.6" height="7" fill="#26332a"/><path d="M14 56 h20 l-4 12 h-12 Z" fill="#d9a441" stroke="#fff3cf" stroke-width="2.5" stroke-linejoin="round"/><rect x="22" y="68" width="4" height="7" fill="#c98f3e"/><path class="flm" d="M24 1 C 30 8, 29.5 15, 24 22 C 18.5 15, 18 8, 24 1 Z" fill="#f59e2c"/><path class="flm" d="M24 9 C 27 14, 26.8 18, 24 21.5 Z" fill="#ffe9a8"/><rect x="44.5" y="30" width="7" height="27" fill="#a8c8ec" stroke="#e8dcbc" stroke-width="1"/><rect x="47.2" y="23" width="1.6" height="7" fill="#26332a"/><path d="M38 56 h20 l-4 12 h-12 Z" fill="#d9a441" stroke="#fff3cf" stroke-width="2.5" stroke-linejoin="round"/><rect x="46" y="68" width="4" height="7" fill="#c98f3e"/><path class="flm" d="M48 1 C 54 8, 53.5 15, 48 22 C 42.5 15, 42 8, 48 1 Z" fill="#f59e2c"/><path class="flm" d="M48 9 C 51 14, 50.8 18, 48 21.5 Z" fill="#ffe9a8"/><rect x="68.5" y="30" width="7" height="27" fill="#fdf6e3" stroke="#e8dcbc" stroke-width="1"/><rect x="71.2" y="23" width="1.6" height="7" fill="#26332a"/><path d="M62 56 h20 l-4 12 h-12 Z" fill="#d9a441" stroke="#fff3cf" stroke-width="2.5" stroke-linejoin="round"/><rect x="70" y="68" width="4" height="7" fill="#c98f3e"/><path class="flm" d="M72 1 C 78 8, 77.5 15, 72 22 C 66.5 15, 66 8, 72 1 Z" fill="#f59e2c"/><path class="flm" d="M72 9 C 75 14, 74.8 18, 72 21.5 Z" fill="#ffe9a8"/><rect x="92.5" y="30" width="7" height="27" fill="#7fb2e0" stroke="#e8dcbc" stroke-width="1"/><rect x="95.2" y="23" width="1.6" height="7" fill="#26332a"/><path d="M86 56 h20 l-4 12 h-12 Z" fill="#d9a441" stroke="#fff3cf" stroke-width="2.5" stroke-linejoin="round"/><rect x="94" y="68" width="4" height="7" fill="#c98f3e"/><path class="flm" d="M96 1 C 102 8, 101.5 15, 96 22 C 90.5 15, 90 8, 96 1 Z" fill="#f59e2c"/><path class="flm" d="M96 9 C 99 14, 98.8 18, 96 21.5 Z" fill="#ffe9a8"/><rect x="140.5" y="30" width="7" height="27" fill="#7fb2e0" stroke="#e8dcbc" stroke-width="1"/><rect x="143.2" y="23" width="1.6" height="7" fill="#26332a"/><path d="M134 56 h20 l-4 12 h-12 Z" fill="#d9a441" stroke="#fff3cf" stroke-width="2.5" stroke-linejoin="round"/><rect x="142" y="68" width="4" height="7" fill="#c98f3e"/><path class="flm" d="M144 1 C 150 8, 149.5 15, 144 22 C 138.5 15, 138 8, 144 1 Z" fill="#f59e2c"/><path class="flm" d="M144 9 C 147 14, 146.8 18, 144 21.5 Z" fill="#ffe9a8"/><rect x="164.5" y="30" width="7" height="27" fill="#fdf6e3" stroke="#e8dcbc" stroke-width="1"/><rect x="167.2" y="23" width="1.6" height="7" fill="#26332a"/><path d="M158 56 h20 l-4 12 h-12 Z" fill="#d9a441" stroke="#fff3cf" stroke-width="2.5" stroke-linejoin="round"/><rect x="166" y="68" width="4" height="7" fill="#c98f3e"/><path class="flm" d="M168 1 C 174 8, 173.5 15, 168 22 C 162.5 15, 162 8, 168 1 Z" fill="#f59e2c"/><path class="flm" d="M168 9 C 171 14, 170.8 18, 168 21.5 Z" fill="#ffe9a8"/><rect x="188.5" y="30" width="7" height="27" fill="#a8c8ec" stroke="#e8dcbc" stroke-width="1"/><rect x="191.2" y="23" width="1.6" height="7" fill="#26332a"/><path d="M182 56 h20 l-4 12 h-12 Z" fill="#d9a441" stroke="#fff3cf" stroke-width="2.5" stroke-linejoin="round"/><rect x="190" y="68" width="4" height="7" fill="#c98f3e"/><path class="flm" d="M192 1 C 198 8, 197.5 15, 192 22 C 186.5 15, 186 8, 192 1 Z" fill="#f59e2c"/><path class="flm" d="M192 9 C 195 14, 194.8 18, 192 21.5 Z" fill="#ffe9a8"/><rect x="212.5" y="30" width="7" height="27" fill="#fdf6e3" stroke="#e8dcbc" stroke-width="1"/><rect x="215.2" y="23" width="1.6" height="7" fill="#26332a"/><path d="M206 56 h20 l-4 12 h-12 Z" fill="#d9a441" stroke="#fff3cf" stroke-width="2.5" stroke-linejoin="round"/><rect x="214" y="68" width="4" height="7" fill="#c98f3e"/><path class="flm" d="M216 1 C 222 8, 221.5 15, 216 22 C 210.5 15, 210 8, 216 1 Z" fill="#f59e2c"/><path class="flm" d="M216 9 C 219 14, 218.8 18, 216 21.5 Z" fill="#ffe9a8"/><rect x="116" y="34" width="8" height="34" fill="#c98f3e"/><rect x="116" y="4" width="8" height="24" fill="#fdf6e3" stroke="#e8dcbc" stroke-width="1"/><rect x="119.2" y="-2" width="1.6" height="6" fill="#26332a"/><path d="M110 26 h20 l-4 12 h-12 Z" fill="#d9a441" stroke="#fff3cf" stroke-width="2.5" stroke-linejoin="round"/><path class="flm" style="animation-delay:-.2s" d="M120 -12 C 127 0, 126 10, 120 20 C 114 10, 113 0, 120 -12 Z" fill="#f59e2c"/><path class="flm" style="animation-delay:-.2s" d="M120 -3 C 123.5 4, 123 10, 120 16 C 117 10, 116.5 4, 120 -3 Z" fill="#ffe9a8"/></svg>
+              <!-- the Star of David, rising last -->
+              <div class="star" style="--od:3s; --cd:0s">
+                <svg viewBox="0 0 60 60" aria-hidden="true">
+                  <polygon points="30,5 53,45 7,45" fill="rgba(242,182,61,.22)" stroke="#f2b63d" stroke-width="3" stroke-linejoin="round"/>
+                  <polygon points="30,55 7,15 53,15" fill="rgba(242,182,61,.22)" stroke="#f2b63d" stroke-width="3" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+
+        <!-- cover -->
+        <div class="cover" style="--od:0s; --cd:.62s" aria-hidden="true">
+          <svg viewBox="0 0 100 120" aria-hidden="true">
+            <path d="M50 96 C 28 96 16 78 11 58 M50 96 C 72 96 84 78 89 58 M50 96 C 36 96 28 78 23 58 M50 96 C 64 96 72 78 77 58" stroke="#c98f3e" stroke-width="4" fill="none" stroke-linecap="round"/>
+            <rect x="47" y="80" width="6" height="18" fill="#c98f3e"/>
+            <rect x="35" y="98" width="30" height="6" fill="#a9742f"/>
+            <g fill="#fdf6e3"><rect x="9" y="48" width="4" height="9"/><rect x="20" y="48" width="4" height="9"/><rect x="35" y="48" width="4" height="9"/><rect x="61" y="48" width="4" height="9"/><rect x="74" y="48" width="4" height="9"/><rect x="86" y="48" width="4" height="9"/><rect x="48" y="40" width="5" height="12"/></g>
+            <g fill="#f2b63d"><path d="M11 34 C 14 40 14 44 11 47 C 8 44 8 40 11 34Z"/><path d="M50 22 C 54 30 54 35 50 39 C 46 35 46 30 50 22Z"/><path d="M88 34 C 91 40 91 44 88 47 C 85 44 85 40 88 34Z"/></g>
+          </svg>
+        </div>
+
+      </div>
+
+      <div class="snow" id="snow" aria-hidden="true"></div>
+      <div class="hint" id="hint">tap to open</div>
+    </div>
+    <p class="line">A menorah made of paper.</p>
+    <div class="cardwords">
+      <p class="cw-greet">Hey everyone.</p>
+      <p class="cw-wish">Happy Hanukkah,</p>
+      <p class="cw-sign"><span class="cw-hugs">hugs,</span><span class="cw-name">Riley</span></p>
+    </div>
+    <p class="subhint" id="subhint">tap again to fold it away &nbsp;·&nbsp; drag to look around</p>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var scene = document.getElementById('scene');
+    var world = document.getElementById('world');
+    var hint = document.getElementById('hint');
+    var subhint = document.getElementById('subhint');
+    var snow = document.getElementById('snow');
+    var opened = false, touched = false;
+
+    // snowfall dots
+    var flakes = '';
+    for (var i = 0; i < 22; i++) {
+      var left = (Math.random() * 98).toFixed(1);
+      var size = (2.5 + Math.random() * 3.5).toFixed(1);
+      var dur = (5.5 + Math.random() * 5).toFixed(1);
+      var del = (-Math.random() * 9).toFixed(1);
+      flakes += '<i style="left:' + left + '%; width:' + size + 'px; height:' + size + 'px; animation-duration:' + dur + 's; animation-delay:' + del + 's"></i>';
+    }
+    snow.innerHTML = flakes;
+
+    function setOpen(on) {
+      opened = on;
+      scene.classList.toggle('open', on);
+      scene.setAttribute('aria-label', on
+        ? 'Paper menorah, open and lit. Activate to fold it away.'
+        : 'Paper menorah. Activate to open the paperfold card.');
+      if (on) {
+        touched = true;
+        hint.classList.add('gone');
+        hint.textContent = '';
+        subhint.classList.add('show');
+      } else {
+        subhint.classList.remove('show');
+        if (touched) { hint.textContent = 'tap to open again'; hint.classList.remove('gone'); }
+      }
+    }
+
+    // drag to orbit, tap to toggle
+    var drag = null;
+    scene.addEventListener('pointerdown', function (e) {
+      drag = { x: e.clientX, y: e.clientY, orbit: parseFloat(getComputedStyle(world).getPropertyValue('--orbit')) || 0,
+               tilt: parseFloat(getComputedStyle(world).getPropertyValue('--tilt')) || 20, moved: false };
+      scene.setPointerCapture(e.pointerId);
+    });
+    scene.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 7) drag.moved = true;
+      if (drag.moved) {
+        var orbit = Math.max(-20, Math.min(20, drag.orbit + dx * 0.16));
+        var tilt = Math.max(14, Math.min(28, drag.tilt + dy * 0.06));
+        world.style.setProperty('--orbit', orbit.toFixed(1) + 'deg');
+        world.style.setProperty('--tilt', tilt.toFixed(1) + 'deg');
+      }
+    });
+    scene.addEventListener('pointerup', function () {
+      if (drag && !drag.moved) setOpen(!opened);
+      drag = null;
+    });
+    scene.addEventListener('pointercancel', function () { drag = null; });
+
+    scene.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(!opened); }
+      if (e.key === 'Escape') setOpen(false);
+    });
+
+    // QA hooks: #open starts open, #still jumps to the held state
+    if (location.hash.indexOf('open') !== -1 || location.hash.indexOf('still') !== -1) {
+      if (location.hash.indexOf('still') !== -1) scene.classList.add('noanim');
+      setOpen(true);
+    }
+  })();
+</script>
+</body>
+</html>
