@@ -1360,9 +1360,15 @@ function renderLibList(){
     + '<span class="lbl" style="color:var(--sub);font-weight:600">' + list.length + ' / ' + LIBRARY.length + ' ' + esc(t('showsWord')) + '</span></div>';
   if(!list.length) html += '<div class="empty"><div class="et2">' + esc(t('libNoMatch')) + '</div><p>' + esc(t('libNoMatchNote')) + '</p></div>';
   html += list.map(libRowHTML).join('');
-  const extra = Object.values(S.follows).filter(f => f.show && !LIB_IDS.has(f.show.id));
-  if(extra.length && !q && !libGenre) html += '<h2 class="sec" style="font-size:19px">' + esc(t('alsoFollowing')) + '</h2>' + extra.map(f => libRowHTML(f.show)).join('');
+  /* The baked library above is the list — paint it first, on its own, so
+     nothing in the follows bookkeeping below can ever blank it out. */
   box.innerHTML = html;
+  try{
+    const extra = Object.values(S.follows).filter(f => f && f.show && !LIB_IDS.has(f.show.id));
+    if(extra.length && !q && !libGenre) box.innerHTML = html
+      + '<h2 class="sec" style="font-size:19px">' + esc(t('alsoFollowing')) + '</h2>'
+      + extra.map(f => { try{ return libRowHTML(f.show); }catch(e){ return ''; } }).join('');
+  }catch(e){}
 }
 
 /* intro + header-control wiring lives in wireChrome() — called from the
@@ -1425,13 +1431,25 @@ function initials(name){ return (name||'?').split(/\s+/).filter(Boolean).slice(0
 /* ================= NETWORK: fetch with relay fallback chain ================= */
 function withTimeout(promise, ms){ return Promise.race([promise, new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')), ms))]); }
 async function fetchText(url){
+  /* Direct first (some feeds send CORS headers), then a relay chain.
+     Every attempt is hard-aborted at 8s so a dead relay fails over fast
+     instead of stalling the page (allorigins/codetabs both went down
+     Nov 2026 and took ~20s each to time out). */
   const tries = [ url,
+    'https://corsproxy.io/?url='+encodeURIComponent(url),
     'https://api.allorigins.win/raw?url='+encodeURIComponent(url),
     'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(url) ];
   let lastErr = new Error('network');
   for(const u of tries){
-    try{ const r = await withTimeout(fetch(u), 14000); if(r.ok) return await r.text(); lastErr = new Error('HTTP '+r.status); }
-    catch(e){ lastErr = e; }
+    const ctl = ('AbortController' in window) ? new AbortController() : null;
+    const tm = ctl ? setTimeout(()=>ctl.abort(), 8000) : null;
+    try{
+      const r = await fetch(u, ctl ? {signal: ctl.signal} : undefined);
+      if(tm) clearTimeout(tm);
+      if(r.ok) return await withTimeout(r.text(), 8000);
+      lastErr = new Error('HTTP '+r.status);
+    }
+    catch(e){ if(tm) clearTimeout(tm); lastErr = e; }
   }
   throw lastErr;
 }
