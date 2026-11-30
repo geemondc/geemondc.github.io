@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>The Crooked Snowman — a living card scene</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; background:#1a2440; }
+  body { font-family: Georgia, 'Times New Roman', serif; }
+  #fill { position:fixed; inset:0; background:url('still.jpg') center/cover no-repeat; filter:blur(26px) brightness(.5); transform:scale(1.18); }
+  #wrap { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  #frame { position:relative; aspect-ratio:2/3; width:100%; max-height:100%; overflow:hidden; background:#1a2440;
+           box-shadow:0 18px 60px rgba(0,0,0,.5); }
+  @media (min-aspect-ratio: 2/3) { #frame { width:auto; height:100%; } }
+  #drift { position:absolute; inset:0; animation:snwDrift 11s ease-in-out infinite alternate; will-change:transform; }
+  @keyframes snwDrift { from { transform:scale(1.03) translate(0.3%,0.15%); } to { transform:scale(1.08) translate(-0.8%,-0.45%); } }
+  #still { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  /* THE CUTOUT — just the snowman, pixel-registered over the painting.
+     He starts exactly as painted (crooked). On the tap he counter-rotates
+     -2.6deg around his base (46.79% / 74.74% — measured from the mask) with
+     a springy overshoot, so the stack unbends, the hat settles level, and
+     he lands with a tiny settle. The wide feathered ring baked into the
+     PNG keeps the moving silhouette from ever showing the original
+     underneath. */
+  #cut { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; pointer-events:none;
+         transform-origin:46.79% 74.74%; transform:rotate(0deg) scale(1);
+         transition:transform 1.15s cubic-bezier(.34,1.45,.5,1); will-change:transform; }
+  body.straight #cut { transform:rotate(-2.6deg) scale(1.012); }
+  /* the adjustment sparkle — pops at his neck (61.43% / 30.90%) as he lands */
+  #spark { position:absolute; left:61.43%; top:30.90%; width:13%; aspect-ratio:1; transform:translate(-50%,-50%) scale(0);
+           pointer-events:none; opacity:0;
+           background:radial-gradient(closest-side, rgba(255,240,190,.98), rgba(255,205,90,.55) 42%, rgba(255,180,60,0) 72%); }
+  #spark::before, #spark::after { content:""; position:absolute; left:50%; top:50%; background:#ffe9a8; border-radius:99px;
+           transform:translate(-50%,-50%); box-shadow:0 0 14px 3px rgba(255,205,90,.85); }
+  #spark::before { width:7%; height:92%; }
+  #spark::after { width:92%; height:7%; }
+  #spark.pop { animation:snwSpark 1s ease-out forwards; }
+  @keyframes snwSpark { 0% { opacity:0; transform:translate(-50%,-50%) scale(.15) rotate(0deg); }
+                        30% { opacity:1; transform:translate(-50%,-50%) scale(1.05) rotate(24deg); }
+                        100% { opacity:0; transform:translate(-50%,-50%) scale(1.5) rotate(48deg); } }
+  /* warm lamp glow, breathing gently — the living light */
+  #glow { position:absolute; inset:0; pointer-events:none; mix-blend-mode:screen; opacity:.35;
+          background:radial-gradient(34% 24% at 9% 21%, rgba(255,196,96,.5), rgba(255,170,80,.13) 55%, rgba(255,170,80,0) 78%);
+          animation:snwGlow 7s ease-in-out infinite alternate; }
+  @keyframes snwGlow { from { opacity:.24; } to { opacity:.42; } }
+  #banner { position:absolute; left:50%; top:5.5%; transform:translateX(-50%) scale(.8); z-index:6; white-space:nowrap;
+            background:rgba(74,6,13,.84); color:#ffe9a8; font-size:clamp(14px, 4.4vw, 21px); letter-spacing:2.5px;
+            padding:9px 22px; border-radius:999px; border:1px solid rgba(255,209,102,.65); opacity:0; pointer-events:none;
+            transition:opacity .8s ease, transform .8s cubic-bezier(.34,1.4,.5,1); }
+  #banner.show { opacity:1; transform:translateX(-50%) scale(1); }
+  #snow { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+  .flake { position:absolute; top:-4%; border-radius:50%; pointer-events:none;
+           background:radial-gradient(closest-side, rgba(255,255,255,.95), rgba(235,245,255,.5) 60%, rgba(235,245,255,0) 80%);
+           animation:snwFall linear infinite; will-change:transform; }
+  @keyframes snwFall { 0% { transform:translate(0,-4vh); opacity:0 } 6% { opacity:.9 } 50% { transform:translate(1vw,52vh) } 94% { opacity:.9 } 100% { transform:translate(-0.7vw,106vh); opacity:0 } }
+  #hint { position:absolute; left:50%; bottom:9%; transform:translateX(-50%); z-index:6; white-space:nowrap;
+          background:rgba(74,6,13,.78); color:#ffe9a8; font-size:clamp(12px, 3.4vw, 16px); letter-spacing:2px;
+          padding:8px 18px; border-radius:999px; border:1px solid rgba(255,209,102,.5); pointer-events:none;
+          transition:opacity .6s ease; animation:snwHint 2.2s ease-in-out infinite alternate; }
+  @keyframes snwHint { from { transform:translateX(-50%) translateY(0); } to { transform:translateX(-50%) translateY(-4px); } }
+  #hint.gone { opacity:0; animation:none; }
+  body.wall #hint { display:none; }
+  #caption { position:absolute; left:50%; bottom:2.2%; transform:translateX(-50%); white-space:nowrap; z-index:5;
+             background:rgba(74,6,13,.66); color:#ffe9a8; font-size:clamp(11px, 2.9vw, 15px); letter-spacing:2.5px;
+             padding:7px 16px; border-radius:999px; border:1px solid rgba(255,209,102,.45); pointer-events:none; }
+  body.wall #caption { display:none; }
+  @media (prefers-reduced-motion: reduce) { #drift, .flake, #hint, #glow { animation:none; } #cut { transition:none; } }
+</style>
+</head>
+<body>
+<div id="fill"></div>
+<div id="wrap">
+  <div id="frame">
+    <div id="drift">
+      <img id="still" src="still.jpg" alt="A cheerful snowman leaning crooked in a snowy village square at dusk — top hat sliding, scarf slipping, carrot nose drooping, beside a glowing street lamp">
+      <img id="cut" src="snowman-cut.png" alt="" aria-hidden="true">
+      <div id="spark"></div>
+    </div>
+    <div id="glow"></div>
+    <div id="snow"></div>
+    <div id="banner">All straightened up!</div>
+    <div id="hint">Tap the snowman</div>
+    <div id="caption">THE CROOKED SNOWMAN</div>
+  </div>
+</div>
+<script>
+  // The Crooked Snowman: the painting stays exactly itself, and the snowman
+  // stands CROOKED until the recipient taps. One tap and he gets his
+  // adjustment — the cutout layer counter-rotates around his base with a
+  // spring, a gold sparkle pops at his neck, and the banner lands: "All
+  // straightened up!" In the card engine (#wall) the parent owns the tap
+  // (its catcher sits over this iframe) and posts 'lc-straighten'; this
+  // scene applies it and acks 'lc-straightened'. 'lc-dark' on reseal puts
+  // him back to crooked. Standalone, taps toggle him directly.
+  (function(){
+    if (/(^|[#&])wall(?:nb)?([&#]|$)/.test(location.hash || '')) document.body.classList.add('wall');
+    var embedded = document.body.classList.contains('wall');
+    var banner = document.getElementById('banner');
+    var hint = document.getElementById('hint');
+    var spark = document.getElementById('spark');
+    var straight = false, armed = false;
+    function post(msg){ if (window.parent !== window){ try { window.parent.postMessage(msg, '*'); } catch(e){} } }
+    function setStraight(on, ack){
+      var changed = (on !== straight);
+      straight = on;
+      document.body.classList.toggle('straight', on);
+      banner.classList.toggle('show', on);
+      if (on){
+        hint.classList.add('gone');
+        spark.classList.remove('pop');
+        void spark.offsetWidth; /* restart the pop */
+        spark.classList.add('pop');
+      }
+      if (embedded && ack && changed) post('lc-straightened');
+      if (embedded && ack && !on) post('lc-crooked');
+    }
+    if (embedded){
+      window.addEventListener('message', function(e){
+        if (e.data === 'lc-arm') armed = true;
+        else if (e.data === 'lc-straighten') setStraight(true, true);
+        else if (e.data === 'lc-dark') setStraight(false, true);
+      });
+      post('lc-scene-ready');
+      var readyN = 0;
+      var readyTimer = setInterval(function(){
+        if (armed || ++readyN > 6){ clearInterval(readyTimer); return; }
+        post('lc-scene-ready');
+      }, 800);
+    } else {
+      document.getElementById('frame').addEventListener('pointerdown', function(){
+        setStraight(!straight, false);
+      });
+    }
+    // gentle snow, as painted
+    var snow = document.getElementById('snow'), shtml = '';
+    for (var f = 0; f < 24; f++){
+      var lx = (1 + (f * 41) % 97), sz = (2 + (f % 4) * 1.1).toFixed(1), dur = (8 + (f % 6) * 1.2).toFixed(1), del = (f * 0.87).toFixed(2);
+      shtml += '<div class="flake" style="left:' + lx + '%;width:' + sz + 'px;height:' + sz + 'px;animation-duration:' + dur + 's;animation-delay:-' + del + 's"></div>';
+    }
+    snow.innerHTML = shtml;
+  })();
+</script>
+</body>
+</html>
