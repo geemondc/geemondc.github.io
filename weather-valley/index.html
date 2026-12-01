@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Weather Valley</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body {
+    height:100%; overflow:hidden; background:#0b0e14;
+    font-family: Georgia, 'Times New Roman', serif;
+    overscroll-behavior:none;
+  }
+  body { position:fixed; inset:0; touch-action:none; }
+
+  /* blurred, darkened extension of the painting fills whatever the
+     whole painting doesn't */
+  #bg {
+    position:absolute; inset:-48px; z-index:0;
+    background:url('sunny.jpg') center/cover no-repeat;
+    filter:blur(34px) brightness(.42) saturate(.9);
+  }
+
+  #stage { position:absolute; inset:0; z-index:1; display:flex; align-items:center; justify-content:center; }
+
+  /* the painting, whole and uncropped: 1100x1650 (2:3) */
+  #frame {
+    position:relative;
+    width:min(100vw, 66.667dvh);
+    aspect-ratio: 2 / 3;
+    max-height:100dvh;
+    overflow:hidden;
+    box-shadow:0 0 60px rgba(0,0,0,.55);
+    cursor:pointer;
+  }
+  .layer {
+    position:absolute; inset:0;
+    background-position:center; background-size:cover; background-repeat:no-repeat;
+  }
+  #lSunny   { background-image:url('sunny.jpg');   z-index:1; }
+  #lStorm   { background-image:url('storm.jpg');   z-index:2; opacity:0; }
+  #lRainbow { background-image:url('rainbow.jpg'); z-index:3; opacity:0; }
+
+  #glow {
+    position:absolute; inset:0; z-index:4; pointer-events:none; opacity:0;
+    background:radial-gradient(ellipse 90% 55% at 68% 12%, rgba(210,225,255,.95), rgba(170,195,255,.35) 55%, rgba(170,195,255,0) 78%);
+  }
+  #rain { position:absolute; inset:0; z-index:5; pointer-events:none; }
+
+  .spark {
+    position:absolute; z-index:8; width:9px; height:9px; border-radius:50%;
+    pointer-events:none;
+    background:radial-gradient(circle, #fff8dc 0%, #ffe066 45%, rgba(255,224,102,0) 75%);
+  }
+  .ripple {
+    position:absolute; z-index:8; border:2px solid rgba(255,255,255,.75); border-radius:50%;
+    pointer-events:none; transform:translate(-50%,-50%);
+  }
+  #wish {
+    position:absolute; z-index:9; pointer-events:none;
+    transform:translate(-50%,-140%);
+    font-size:19px; font-style:italic; color:#fffbe8; white-space:nowrap;
+    text-shadow:0 1px 10px rgba(0,0,0,.65), 0 0 22px rgba(255,210,90,.55);
+    opacity:0;
+  }
+
+  .furn { position:absolute; z-index:10; color:#f5efe2; text-shadow:0 1px 8px rgba(0,0,0,.8); }
+  #title {
+    top:calc(12px + env(safe-area-inset-top)); left:16px;
+    font-size:19px; letter-spacing:.14em; text-transform:uppercase;
+  }
+  #line {
+    bottom:calc(12px + env(safe-area-inset-bottom)); left:0; right:0; text-align:center;
+    font-size:15.5px; font-style:italic; padding:0 18px;
+  }
+  #toggle {
+    top:calc(10px + env(safe-area-inset-top)); right:12px;
+    display:flex; border:1px solid rgba(245,239,226,.45); border-radius:999px;
+    overflow:hidden; background:rgba(10,12,18,.45); backdrop-filter:blur(4px);
+    font-size:12px; letter-spacing:.12em;
+  }
+  #toggle button {
+    appearance:none; border:0; background:transparent; color:#cfc8b8;
+    padding:7px 13px; cursor:pointer; font:inherit; letter-spacing:inherit;
+  }
+  #toggle button.on { background:rgba(245,239,226,.92); color:#23202a; }
+</style>
+</head>
+<body>
+  <div id="bg"></div>
+
+  <div id="stage">
+    <div id="frame">
+      <div class="layer" id="lSunny"></div>
+      <div class="layer" id="lStorm"></div>
+      <div class="layer" id="lRainbow"></div>
+      <div id="glow"></div>
+      <canvas id="rain"></canvas>
+    </div>
+  </div>
+
+  <div class="furn" id="title">Weather Valley</div>
+  <div class="furn" id="toggle">
+    <button id="btnStill" type="button">STILL</button>
+    <button id="btnLiving" type="button" class="on">LIVING</button>
+  </div>
+  <div class="furn" id="line">Sun, storm, and a rainbow — tap the rainbow and make a wish.</div>
+
+<script>
+(function () {
+  'use strict';
+  var frame = document.getElementById('frame');
+  var lStorm = document.getElementById('lStorm');
+  var lRainbow = document.getElementById('lRainbow');
+  var glow = document.getElementById('glow');
+  var canvas = document.getElementById('rain');
+  var ctx = canvas.getContext('2d');
+  var btnStill = document.getElementById('btnStill');
+  var btnLiving = document.getElementById('btnLiving');
+
+  /* ---------- weather timeline (seconds) ----------
+     sunny hold 8 · storm fades in 4 · storm hold 6 ·
+     rainbow fades in 5 · rainbow hold 9 · back to sunny 5   = 37s cycle */
+  var CYCLE = 37;
+  function smooth(x) { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }
+  function levelsAt(t) {
+    t = t % CYCLE;
+    if (t < 8)  return { storm: 0, rainbow: 0 };
+    if (t < 12) return { storm: smooth((t - 8) / 4), rainbow: 0 };
+    if (t < 18) return { storm: 1, rainbow: 0 };
+    if (t < 23) { var p = smooth((t - 18) / 5); return { storm: 1 - p, rainbow: p }; }
+    if (t < 32) return { storm: 0, rainbow: 1 };
+    return { storm: 0, rainbow: 1 - smooth((t - 32) / 5) };
+  }
+
+  /* QA freeze hooks: ?state=sunny|storm|rainbow pins that state;
+     ?t=<seconds> pins the cycle at that moment (e.g. mid-fade) */
+  var freeze = null, freezeT = null;
+  var m = /[?&]state=(sunny|storm|rainbow)/.exec(location.search);
+  if (m) freeze = m[1];
+  var mt = /[?&]t=([0-9.]+)/.exec(location.search);
+  if (mt) freezeT = parseFloat(mt[1]);
+  function frozenLevels() {
+    if (freezeT !== null) return levelsAt(freezeT);
+    if (freeze === 'storm')   return { storm: 1, rainbow: 0 };
+    if (freeze === 'rainbow') return { storm: 0, rainbow: 1 };
+    return { storm: 0, rainbow: 0 };
+  }
+
+  var mode = 'living';                 // 'living' | 'still'
+  var startStamp = null;
+  var cur = { storm: 0, rainbow: 0 };
+
+  /* ---------- rain (canvas, lives only inside the painting frame) ------ */
+  var drops = [];
+  function sizeCanvas() {
+    var r = frame.getBoundingClientRect();
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    drops = [];
+    var n = Math.round(r.width / 4.5);
+    for (var i = 0; i < n; i++) {
+      drops.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        len: (14 + Math.random() * 16) * dpr,
+        spd: (620 + Math.random() * 420) * dpr
+      });
+    }
+  }
+  function drawRain(dt, level) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (level <= 0.02) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    ctx.strokeStyle = 'rgba(198,218,245,' + (0.42 * level).toFixed(3) + ')';
+    ctx.lineWidth = Math.max(1, dpr * 0.9);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (var i = 0; i < drops.length; i++) {
+      var d = drops[i];
+      d.y += d.spd * dt; d.x += d.spd * dt * 0.14;      // slight slant
+      if (d.y > canvas.height) { d.y = -d.len; d.x = Math.random() * canvas.width; }
+      ctx.moveTo(d.x, d.y);
+      ctx.lineTo(d.x - d.len * 0.14, d.y + d.len);
+    }
+    ctx.stroke();
+  }
+
+  /* ---------- lightning: an occasional soft glow, never a strobe ------- */
+  var boltAt = -1, nextBolt = 2.5;
+  function glowLevel(now, stormLevel) {
+    if (stormLevel < 0.65) { boltAt = -1; return 0; }
+    if (boltAt < 0 && now > nextBolt) boltAt = now;
+    if (boltAt < 0) return 0;
+    var e = now - boltAt;                              // two soft swells over ~1.6s
+    var v = Math.max(0, Math.sin(Math.min(e / 1.6, 1) * Math.PI))
+          * (0.55 + 0.45 * Math.sin(Math.min(e / 0.8, 1) * Math.PI));
+    if (e > 1.6) { boltAt = -1; nextBolt = now + 4.5 + Math.random() * 4.5; return 0; }
+    return v * 0.30 * stormLevel;
+  }
+
+  /* ---------- main loop ------------------------------------------------- */
+  var lastTs = 0;
+  function tick(ts) {
+    var now = ts / 1000;
+    var dt = Math.min(0.05, lastTs ? now - lastTs : 0.016);
+    lastTs = now;
+    if (startStamp === null) startStamp = now;
+
+    if (mode === 'still')      cur = { storm: 0, rainbow: 0 };
+    else if (freeze || freezeT !== null) cur = frozenLevels();
+    else                       cur = levelsAt(now - startStamp);
+
+    lStorm.style.opacity = cur.storm.toFixed(3);
+    lRainbow.style.opacity = cur.rainbow.toFixed(3);
+    glow.style.opacity = (mode === 'living') ? glowLevel(now, cur.storm).toFixed(3) : 0;
+    drawRain(dt, mode === 'living' ? cur.storm : 0);
+    requestAnimationFrame(tick);
+  }
+
+  /* ---------- wish tap --------------------------------------------------- */
+  function burst(x, y) {
+    for (var i = 0; i < 14; i++) {
+      var s = document.createElement('div');
+      s.className = 'spark';
+      s.style.left = x + 'px'; s.style.top = y + 'px';
+      frame.appendChild(s);
+      var ang = (Math.PI * 2 * i) / 14 + Math.random() * 0.4;
+      var dist = 34 + Math.random() * 46;
+      s.animate([
+        { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+        { transform: 'translate(' + (Math.cos(ang) * dist - 4) + 'px,' + (Math.sin(ang) * dist - 4) + 'px) scale(.15)', opacity: 0 }
+      ], { duration: 750 + Math.random() * 350, easing: 'cubic-bezier(.17,.67,.35,1)' })
+      .onfinish = (function (el) { return function () { el.remove(); }; })(s);
+    }
+    var w = document.createElement('div');
+    w.id = 'wish';
+    w.textContent = 'Wish made. 🌈';
+    w.style.left = x + 'px'; w.style.top = y + 'px';
+    frame.appendChild(w);
+    w.animate([
+      { opacity: 0, marginTop: '6px' },
+      { opacity: 1, marginTop: '0px', offset: 0.18 },
+      { opacity: 1, offset: 0.78 },
+      { opacity: 0, marginTop: '-8px' }
+    ], { duration: 2400, easing: 'ease-in-out' })
+    .onfinish = function () { w.remove(); };
+  }
+  function ripple(x, y) {
+    var r = document.createElement('div');
+    r.className = 'ripple';
+    r.style.left = x + 'px'; r.style.top = y + 'px';
+    frame.appendChild(r);
+    r.animate([
+      { width: '6px', height: '6px', opacity: 0.8 },
+      { width: '74px', height: '74px', opacity: 0 }
+    ], { duration: 700, easing: 'ease-out' })
+    .onfinish = function () { r.remove(); };
+  }
+  frame.addEventListener('pointerdown', function (ev) {
+    var rect = frame.getBoundingClientRect();
+    var x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+    if (mode === 'living' && cur.rainbow > 0.6) burst(x, y);
+    else ripple(x, y);
+  });
+
+  /* ---------- STILL / LIVING -------------------------------------------- */
+  function setMode(next) {
+    mode = next;
+    btnStill.classList.toggle('on', mode === 'still');
+    btnLiving.classList.toggle('on', mode === 'living');
+    startStamp = null;      // living restarts gently from the sunny hold
+  }
+  btnStill.addEventListener('click', function () { setMode('still'); });
+  btnLiving.addEventListener('click', function () { setMode('living'); });
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches && !freeze && freezeT === null) {
+    setMode('still');
+  }
+
+  window.addEventListener('resize', sizeCanvas);
+  sizeCanvas();
+
+  /* start once the states are in hand, so no fade ever pops */
+  var ready = 0, started = false;
+  function begin() { if (!started) { started = true; requestAnimationFrame(tick); } }
+  ['sunny.jpg', 'storm.jpg', 'rainbow.jpg'].forEach(function (src) {
+    var im = new Image();
+    im.onload = im.onerror = function () { if (++ready === 3) begin(); };
+    im.src = src;
+  });
+  setTimeout(begin, 2500);
+})();
+</script>
+</body>
+</html>
