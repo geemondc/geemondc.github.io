@@ -88,19 +88,30 @@
   .foot .sig { margin-top: 8px; font-size: .72rem; letter-spacing: .22em; text-transform: uppercase; color: #cdb083; }
 
 
-  /* the calendar's menorah: shamash center, candles light right to left, one more per night */
-  .menorah { display: flex; align-items: flex-end; justify-content: center; gap: clamp(6px, 2.2vw, 12px);
-             margin: 22px auto 0; max-width: 430px; padding: 0 10px; border-bottom: 3px solid rgba(201,162,39,.75); }
-  .candle { position: relative; width: clamp(11px, 3.4vw, 16px); height: 52px; border-radius: 4px 4px 0 0;
-            background: linear-gradient(180deg, #31498a, #182a5c); border: 1px solid rgba(230,200,118,.35); border-bottom: none; }
-  .candle.shamash { height: 72px; background: linear-gradient(180deg, #3f5da8, #243a75); }
-  .candle .flame { position: absolute; left: 50%; top: -17px; width: 10px; height: 16px; opacity: 0;
-            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; transform: translateX(-50%); transform-origin: 50% 100%;
-            background: radial-gradient(50% 62% at 50% 68%, #fffceb 0%, #ffd66e 42%, #ff9632 76%, rgba(255,110,30,0) 100%); }
-  .candle.lit .flame { opacity: 1; animation: hanFlick 1.2s ease-in-out infinite alternate; }
-  @keyframes hanFlick { from { transform: translateX(-50%) scale(1,1) skewX(-2deg); } to { transform: translateX(-50%) scale(.93,1.09) skewX(2.4deg); } }
-  .menorahcap { text-align: center; margin-top: 9px; font-size: .82rem; letter-spacing: .16em;
-                text-transform: uppercase; color: #cdb083; text-shadow: 0 1px 8px rgba(0,0,0,.9); }
+  /* Light the Menorah — the free-play menorah at the top: the whole painting, one stage
+     per press, candles lighting right to left from the shamash-only stage. Independent
+     of the calendar's date-lock: it works every day. */
+  .hanMen { margin: 22px auto 0; max-width: 430px; text-align: center; }
+  .hanMenStage { border-radius: 14px; overflow: hidden; border: 1px solid rgba(201,162,39,.55);
+                 box-shadow: 0 18px 45px rgba(0,0,0,.55), inset 0 0 0 3px rgba(3,8,30,.25); background: #0a1230; }
+  .hanMenStage img { display: block; width: 100%; height: auto; }
+  .hanMenStage img.hanMenIn { animation: hanMenFade .45s ease-out; }
+  @keyframes hanMenFade { from { opacity: .35; } to { opacity: 1; } }
+  .hanMenCap { text-align: center; margin-top: 10px; font-size: .82rem; letter-spacing: .16em;
+               text-transform: uppercase; color: #cdb083; text-shadow: 0 1px 8px rgba(0,0,0,.9); }
+  .hanMenGift { display: none; text-align: center; margin-top: 12px; font-size: clamp(1rem, 4.4vw, 1.15rem);
+                color: #ffe9a8; line-height: 1.45; text-shadow: 0 1px 8px rgba(0,0,0,.9); }
+  .hanMenGift.on { display: block; animation: hanMenFade .6s ease-out; }
+  .hanMenBtns { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  #hanMenLight { font-family: inherit; font-weight: bold; cursor: pointer;
+                 background: linear-gradient(160deg, #ffd166, #c9a227); color: #231a02;
+                 font-size: clamp(1.02rem, 4.6vw, 1.18rem); padding: 14px 26px; border-radius: 999px;
+                 border: 1px solid rgba(255,238,201,.75); box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+  #hanMenLight:disabled { opacity: .45; cursor: default; box-shadow: none; }
+  #hanMenReset { font-family: inherit; font-weight: bold; cursor: pointer; background: transparent;
+                 border: 2px solid rgba(236,210,138,.7); color: #ffeec9;
+                 font-size: .98rem; padding: 11px 22px; border-radius: 999px; }
+  @media (prefers-reduced-motion: reduce) { .hanMenStage img.hanMenIn, .hanMenGift.on { animation: none; } }
 
   /* the opened door */
   #view { position: fixed; inset: 0; z-index: 40; display: none; background: #010805; }
@@ -140,8 +151,17 @@
       evening — and on its night, that night's painting can be sent as a living card, free.</p>
     <p class="status" id="status">…</p>
     <div class="rule" aria-hidden="true"><i></i></div>
-    <div class="menorah" id="menorah" aria-hidden="true"></div>
-    <p class="menorahcap" id="menorahCap"></p>
+    <div class="hanMen" id="hanMen">
+      <div class="hanMenStage">
+        <img id="hanMenImg" src="menorah/stage0.jpg" alt="A golden menorah in a snowy window over the harbor at night — the shamash is lit">
+      </div>
+      <p class="hanMenCap" id="hanMenCap">The shamash is lit</p>
+      <p class="hanMenGift" id="hanMenGift">Our gift to you — free to keep, free to share.</p>
+      <div class="hanMenBtns">
+        <button id="hanMenLight" type="button">Light the next candle</button>
+        <button id="hanMenReset" type="button">Reset</button>
+      </div>
+    </div>
     <div class="panel">
       <div class="grid" id="grid" role="group" aria-label="Hanukkah nights"></div>
     </div>
@@ -229,27 +249,37 @@
     else if (season.phase === 'during') statusEl.textContent = 'Tonight is night ' + season.today + ' of Hanukkah — night ' + season.today + ' is open, and its painting can be sent as a card tonight, free.';
     else statusEl.textContent = 'All eight nights are open — browse the whole festival. Happy Hanukkah!';
 
-    /* the menorah header: shamash (center) always lit; candles light RIGHT TO LEFT,
-       one more per night — before the festival, the shamash alone (the Eight Nights rule). */
-    var litCount = season.phase === 'before' ? 0 : season.phase === 'after' ? 8 : season.today;
-    var menorah = document.getElementById('menorah');
-    for (var ci = 0; ci < 9; ci++){
-      var c = document.createElement('div');
-      if (ci === 4) {
-        c.className = 'candle shamash lit';
-      } else {
-        var pos = ci < 4 ? ci + 1 : ci; /* visual positions 1..8, left to right, skipping the shamash */
-        c.className = 'candle' + (pos > 8 - litCount ? ' lit' : '');
-      }
-      var fl = document.createElement('div');
-      fl.className = 'flame';
-      c.appendChild(fl);
-      menorah.appendChild(c);
+    /* Light the Menorah — free play, independent of the date-lock above: the stage
+       stills already encode the order (shamash first, then candles RIGHT TO LEFT).
+       Stage 0 = shamash only; stage N = N candles lit; stage 8 = all eight burning. */
+    var hanMenStage = 0;
+    var hanMenImg = document.getElementById('hanMenImg'),
+        hanMenCap = document.getElementById('hanMenCap'),
+        hanMenGift = document.getElementById('hanMenGift'),
+        hanMenLight = document.getElementById('hanMenLight'),
+        hanMenReset = document.getElementById('hanMenReset');
+    function hanMenShow(){
+      hanMenImg.src = 'menorah/stage' + hanMenStage + '.jpg';
+      hanMenImg.alt = hanMenStage === 0
+        ? 'A golden menorah in a snowy window over the harbor at night — the shamash is lit'
+        : 'A golden menorah in a snowy window over the harbor at night — ' + hanMenStage + ' of 8 candles lit, from the right';
+      hanMenImg.classList.remove('hanMenIn'); void hanMenImg.offsetWidth; hanMenImg.classList.add('hanMenIn');
+      hanMenCap.textContent = hanMenStage === 0 ? 'The shamash is lit'
+        : hanMenStage === 8 ? 'All eight candles burning'
+        : hanMenStage + ' of 8 candles lit, from the right';
+      hanMenGift.classList.toggle('on', hanMenStage === 8);
+      hanMenLight.disabled = hanMenStage === 8;
     }
-    document.getElementById('menorahCap').textContent =
-      season.phase === 'before' ? 'The shamash is lit — Hanukkah begins Friday at sundown'
-      : season.phase === 'after' ? 'All eight candles burning'
-      : 'Night ' + season.today + ' — ' + litCount + (litCount === 1 ? ' candle' : ' candles') + ' lit, from the right';
+    hanMenLight.addEventListener('click', function(){
+      if (hanMenStage < 8){ hanMenStage++; hanMenShow(); }
+    });
+    hanMenReset.addEventListener('click', function(){
+      hanMenStage = 0; hanMenShow();
+    });
+    /* preload every stage after load so each press feels instant */
+    window.addEventListener('load', function(){
+      for (var pi = 1; pi <= 8; pi++){ var pre = new Image(); pre.src = 'menorah/stage' + pi + '.jpg'; }
+    });
 
     var view = document.getElementById('view'), viewFill = document.getElementById('viewFill'),
         viewImg = document.getElementById('viewImg'), viewDay = document.getElementById('viewDay'),
