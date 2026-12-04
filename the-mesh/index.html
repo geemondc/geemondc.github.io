@@ -30,6 +30,10 @@
   .pips{display:flex;gap:6px;justify-content:center;padding:2px 0 8px}
   .pips i{width:8px;height:8px;border-radius:50%;background:#2a3a5c;display:block;transition:all .25s}
   .pips i.on{background:var(--grn);transform:scale(1.25)}
+  .pocstrip{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:5px 12px 7px;font-size:11px;font-weight:800;letter-spacing:.2px;white-space:nowrap;font-variant-numeric:tabular-nums;background:rgba(255,176,46,.045);border-top:1px solid rgba(255,176,46,.16);border-bottom:1px solid rgba(255,176,46,.16);cursor:pointer}
+  .pocstrip .lbl{color:var(--gold);letter-spacing:1px;flex:0 0 auto}
+  .pocstrip .it{color:var(--dim);flex:1 1 auto;text-align:center}
+  .pocstrip .it b{color:var(--txt)}
   .deck{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;
         scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .deck::-webkit-scrollbar{display:none}
@@ -348,6 +352,7 @@
   <button class="calBtn" id="meshCal" title="Journal calendar">📅 CALENDAR</button>
   <button id="meshRefresh" onclick="location.replace(location.pathname+'?v='+Date.now())" style="background:rgba(255,196,0,.12);color:var(--gold);border:1px solid rgba(255,196,0,.45);border-radius:999px;padding:6px 12px;font-weight:800;font-size:12px;letter-spacing:.6px;cursor:pointer;white-space:nowrap">↻ REFRESH</button>
 </div>
+<div class="pocstrip" id="pocStrip" title="Today's points of control — tap to open the Magnets card"></div>
 <div class="pips" id="pips"></div>
 
 <div class="deck" id="deck">
@@ -778,6 +783,15 @@
     });
   });
 
+  /* Standing POC strip: tap it to jump to the Magnets card. */
+  var pocStrip = document.getElementById('pocStrip');
+  if (pocStrip) pocStrip.addEventListener('click', function(){
+    var mag = document.getElementById('monday-board');
+    var i = mag ? Array.prototype.indexOf.call(cards, mag.closest('.card')) : 5;
+    if (i < 0) i = 5;
+    deck.scrollTo({left: i * deck.clientWidth, behavior: 'smooth'});
+  });
+
   document.querySelectorAll('.conv').forEach(function(box){
     var ratio = parseFloat(box.dataset.ratio), dec = parseInt(box.dataset.dec, 10);
     var input = box.querySelector('input'), out = box.querySelector('.out');
@@ -800,13 +814,31 @@
   var KEY = 'meshPOCsV1', saved = {};
   /* Friday Dec 4's called magnets (Gary): /ES 7,368 · /NQ 27,333 · /YM 51,065 · SPX 7,358 (basis 10) · GOLD 3,716.
      Typed values are stamped with the board day, so yesterday's typing never
-     leaks into a new day's board. */
+     leaks into a new day's board. BAKED is the single source of truth for the
+     day's magnets: the Magnets board rows, the Translator prefill, and the
+     standing POC strip above the deck all read from it — the daily bake only
+     ever updates this one object (plus BOARD_DAY). */
   var BOARD_DAY = '2026-12-04';
-  var BAKED = { es: '7368', nq: '27333', ym: '51065' };
+  var BAKED = { es: '7368', nq: '27333', ym: '51065', spx: '7358', gold: '3716', basis: '10' };
   try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e) { saved = {}; }
   if (saved.day !== BOARD_DAY) saved = {};
   var ids = { es: document.getElementById('poc-es'), nq: document.getElementById('poc-nq'), ym: document.getElementById('poc-ym') };
   var board = document.getElementById('monday-board');
+  var strip = document.getElementById('pocStrip');
+  function fmt(v){ return v ? Number(v).toLocaleString('en-US') : '—'; }
+  /* The standing POC strip above the deck — same values as the Magnets board:
+     ES/NQ/YM from the board inputs (so a typed override shows here too),
+     SPX/GOLD from BAKED. One source of truth; the daily bake never types
+     these numbers a second time. */
+  function renderStrip(){
+    if (!strip) return;
+    strip.innerHTML = '<span class="lbl">🧲 POC</span>' +
+      '<span class="it">ES <b>' + fmt(ids.es.value) + '</b></span>' +
+      '<span class="it">NQ <b>' + fmt(ids.nq.value) + '</b></span>' +
+      '<span class="it">YM <b>' + fmt(ids.ym.value) + '</b></span>' +
+      '<span class="it">SPX <b>' + fmt(BAKED.spx) + '</b></span>' +
+      '<span class="it">GC <b>' + fmt(BAKED.gold) + '</b></span>';
+  }
   function render(){
     var rows = '';
     [['/ES','es'],['/NQ','nq'],['/YM','ym']].forEach(function(p){
@@ -814,9 +846,10 @@
       if (v) rows += '<div class="rule" style="margin-top:7px">🧲 <b>' + p[0] + ' POC today: ' + Number(v).toLocaleString('en-US') + '</b> — the day\'s magnet. Fixed all day; only price moves.</div>';
     });
     rows += '<div class="rule" style="margin-top:7px">🧲 <b>50-days today:</b> /ES <b>7,734</b> · /NQ <b>29,878</b> · /YM <b>52,372</b> · GOLD <b>4,227</b> — PRICE is under every one. Under the line there are no longs by the book.</div>';
-    rows += '<div class="rule" style="margin-top:7px">🧲 <b>SPX POC today: 7,358</b> — the 9:31 cash-open call: /ES POC 7,368 − basis 10. <b>SPX 50-day: 7,697</b> · <b>SPX 200-day: 7,310</b> — yesterday’s close sat ~44 over the 200; the cushion is the ballgame.</div>';
-    rows += '<div class="rule" style="margin-top:7px">🧲 <b>GOLD POC today: 3,716</b> — called this morning. Fixed all day; only price moves.</div>';
+    rows += '<div class="rule" style="margin-top:7px">🧲 <b>SPX POC today: ' + fmt(BAKED.spx) + '</b> — the 9:31 cash-open call: /ES POC ' + fmt(ids.es.value) + ' − basis ' + BAKED.basis + '. <b>SPX 50-day: 7,697</b> · <b>SPX 200-day: 7,310</b> — yesterday’s close sat ~44 over the 200; the cushion is the ballgame.</div>';
+    rows += '<div class="rule" style="margin-top:7px">🧲 <b>GOLD POC today: ' + fmt(BAKED.gold) + '</b> — called this morning. Fixed all day; only price moves.</div>';
     board.innerHTML = rows;
+    renderStrip();
   }
   Object.keys(ids).forEach(function(k){
     if (saved[k]) ids[k].value = saved[k]; else if (BAKED[k]) ids[k].value = BAKED[k];
