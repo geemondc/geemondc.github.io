@@ -3955,16 +3955,54 @@ function drawVeniceLife(RP,hy,cx){
    (deeper indigo, its stars and village windows baked back
    brighter, the moon haloed) — crossfaded on a LOCAL 40-second
    loop (dusk → night → deep → dusk) inside one seat dwell. The
-   painting IS the world: full-frame cover, STEADY (no pan, no
-   pitch, no drift — Gary's stable-frame law; the light and the
-   life move, the frame doesn't). Life: the moon's halo breathing,
+   painting IS the world: full-frame cover; the frame never rocks
+   or sways (Gary's stable-frame law) — v2 below gives it a slow
+   breathing zoom and a streaming sky instead. Life: the moon's halo breathing,
    village windows and lamps waking as the sky darkens, 90
    twinkling star POINTS over the painted ones, golden flight
    sparkle drifting through the swirl where the friends fly, and
    the standard flying-seat cloud stream. Load-guarded: until the
-   plates arrive the world stays its procedural self. */
+   plates arrive the world stays its procedural self.
+   V2 — THE MOTION PASS (Dec 4, Gary's law: SEATED ≠ STILL — his
+   verdict on v1: "kind of a waste… I'd rather have the ride"):
+   the seat now STREAMS. Star-motes and swirl-wisps pour toward
+   the viewer out of the painting's heart (Space's star-stream
+   math, drawSpaceDrift, re-dressed in Starry Night's palette);
+   three swirl CUTOUTS from the master turn slowly over
+   themselves, each on its own clock and drift; the plates
+   breathe (a 64 s scale, 1.00→1.04 — zoom only, never a rock);
+   the twinkles doubled with shimmer bands rolling across them;
+   shooting stars every few seconds. The frame stays stable;
+   the WORLD streams — like Space, a seat must feel like flying. */
 const snImgs={ dusk:new Image(), night:new Image(), deep:new Image() };
 snImgs.dusk.src='assets/seats/sn-dusk.webp'; snImgs.night.src='assets/seats/sn-night.webp'; snImgs.deep.src='assets/seats/sn-deep.webp';
+/* the swirl CUTOUTS (v2): three spirals lifted out of the master
+   itself — the big central swirl (with a soft hole where the
+   green-hoodie friend floats at its heart, so he never doubles),
+   the golden-cored swirl at top centre, and the lower-left swirl —
+   feathered at their rims so they can turn slowly OVER the same
+   painting they were cut from and the seam never shows. fx/fy/fw/fh
+   are plate fractions of the crop; cx/cy the pivot inside it; per
+   the seconds per full turn; dr/dp a few px of drift on its own
+   clock. Load-guarded like everything else here: a cutout that
+   hasn't arrived simply doesn't turn yet. */
+const snSwirlImgs={ a:new Image(), b:new Image(), c:new Image() };
+snSwirlImgs.a.src='assets/seats/sn-swirl-a.webp'; snSwirlImgs.b.src='assets/seats/sn-swirl-b.webp'; snSwirlImgs.c.src='assets/seats/sn-swirl-c.webp';
+const SN_SWIRLS=[
+  { img:snSwirlImgs.a, fx:0.3598, fy:0.2139, fw:0.3047, fh:0.4028, cx:0.500, cy:0.499, per:430, dir: 1, dr:5.0, dp:47 },
+  { img:snSwirlImgs.b, fx:0.4871, fy:0.0000, fw:0.2500, fh:0.2569, cx:0.500, cy:0.459, per:340, dir:-1, dr:4.0, dp:61 },
+  { img:snSwirlImgs.c, fx:0.1539, fy:0.4139, fw:0.2266, fh:0.3056, cx:0.499, cy:0.501, per:520, dir: 1, dr:4.5, dp:53 }
+];
+function drawSnSwirls(g,t,dark){
+  ctx.save(); ctx.globalAlpha=0.45+0.50*dark;
+  for(const s of SN_SWIRLS){ const im=s.img; if(!im.complete||!im.naturalWidth)continue;
+    const wdt=s.fw*g.pw, hgt=s.fh*g.ph;
+    const X=g.left+(s.fx+s.cx*s.fw)*g.pw + Math.sin(t*TAU/s.dp)*s.dr;
+    const Y=g.top +(s.fy+s.cy*s.fh)*g.ph + Math.cos(t*TAU/(s.dp*1.31))*s.dr*0.7;
+    ctx.save(); ctx.translate(X,Y); ctx.rotate(s.dir*t*TAU/s.per);
+    ctx.drawImage(im,-s.cx*wdt,-s.cy*hgt,wdt,hgt); ctx.restore(); }
+  ctx.restore();
+}
 let SN_G=null, SN_DARK=0, SN_DEEP=0;
 function snReady(){ const im=snImgs.dusk; return !!(im.complete&&im.naturalWidth); }
 function snPhase(){ if(window.__snPhase!=null)return clamp(window.__snPhase,0,1); return (S.flyT%40)/40; }   /* the 40 s colour loop; QA can freeze it via __snPhase (0 ≈ dusk, 0.34 ≈ night, 0.62 ≈ deep) */
@@ -3973,18 +4011,89 @@ function snSeg(){ const p=snPhase(), stops=[snImgs.dusk,snImgs.night,snImgs.deep
   const ai=Math.min(bi,2), f=clamp((p-pos[ai])/(pos[ai+1]-pos[ai]),0,1);
   const dark=(ai===0)?0.35+0.40*f:(ai===1)?0.75+0.25*f:1-0.65*f, deep=(ai===1)?f:(ai===2)?1-f:0;
   return {a:stops[ai], b:stops[ai+1], f:f, dark:dark, deep:deep}; }
+function snCover(img,alpha){   /* v2: the plates, BREATHING — an extremely slow scale (1.00→1.04 across a 64 s breath) about the 0.55 focal point, so the whole sky feels alive without ever rocking: pure zoom, no rotation, no sway. The geometry returned is the breathed frame, so every life layer placed by plate fraction (windows, moon, swirls, stream) tracks the plate exactly, at every phase of the breath. */
+  if(!img.complete||!img.naturalWidth||alpha<=0.003)return null;
+  const iw=img.naturalWidth, ih=img.naturalHeight;
+  const zoom=1.02+0.02*Math.sin(S.flyT*TAU/64);
+  const sc=Math.max(W/iw,H/ih)*zoom;
+  const dw=iw*sc, dh=ih*sc, left=Math.max(W-dw,Math.min(0,W/2-0.55*dw)), top=(H-dh)/2;
+  ctx.globalAlpha=clamp(alpha,0,1); ctx.drawImage(img,left,top,dw,dh); ctx.globalAlpha=1;
+  return {left:left,top:top,pw:dw,ph:dh};
+}
 function drawStarryVista(RP,hy,cx){
   SN_G=null; if(!snReady())return;
   const sg=snSeg(); SN_DARK=sg.dark; SN_DEEP=sg.deep;
-  let g=drawSeatCover(sg.a,1,0.55);   /* fx 0.55: on a tall phone the cover window keeps the village and its church spire — the painting's anchor — in frame (the #589 focal mechanism) */
-  if(!g)g=drawSeatCover(snImgs.night,1,0.55);   /* a plate still loading: hold the night master rather than blank the frame */
-  if(sg.f>0.003)g=drawSeatCover(sg.b,sg.f,0.55)||g;
+  let g=snCover(sg.a,1);   /* focal 0.55 (inside snCover): on a tall phone the cover window keeps the village and its church spire — the painting's anchor — in frame (the #589 focal mechanism) */
+  if(!g)g=snCover(snImgs.night,1);   /* a plate still loading: hold the night master rather than blank the frame */
+  if(sg.f>0.003)g=snCover(sg.b,sg.f)||g;
   SN_G=g;
+}
+/* ---- THE STREAM (v2, Gary's law: SEATED ≠ STILL): star-motes and
+   swirl-wisps pour TOWARD the viewer out of the painting's heart —
+   Space's star-stream math (drawSpaceDrift: angle + radius phase,
+   distance ∝ r², points swelling into streaks as they near)
+   re-dressed in Starry Night's palette: cream, pale gold, soft
+   blue-white. Motes are born small and dim near the centre, grow
+   and brighten as they pass, and leave at the edges — sitting in
+   this sky feels like flying through it. Speed still answers the
+   flight model (effSpeed), but the base rate is set so the stream
+   reads as forward flight within two or three seconds of sitting
+   down. The frame never moves; the world streams. ---- */
+const SN_STREAM=[]; { const srS=mulberry(90210); for(let i=0;i<96;i++)SN_STREAM.push({a:srS()*TAU, r:srS(), sp:0.5+srS(), h:srS()}); }
+const SN_WISPS=[]; { const srW=mulberry(5177); for(let i=0;i<12;i++)SN_WISPS.push({a:srW()*TAU, r:srW(), sp:0.4+srW()*0.7, s:0.7+srW()*0.7}); }
+function snStreamCol(h){ return h<0.45? '255,232,170' : (h<0.8? '206,226,255' : '255,246,220'); }
+function drawSnStream(g,t,dark){
+  const px=(fx)=>g.left+fx*g.pw, py=(fy)=>g.top+fy*g.ph;
+  const cxp=px(0.50), cyp=py(0.40), maxR=Math.hypot(W,H)*0.60;
+  const spd=0.60+S.effSpeed*1.15;
+  ctx.save(); ctx.globalCompositeOperation='screen'; ctx.lineCap='round';
+  /* the wisps first: big soft breaths of the swirl itself, slow and faint */
+  for(const wp of SN_WISPS){ const r=(wp.r + t*0.011*wp.sp*spd)%1;
+    const d=r*r*maxR, dx=Math.cos(wp.a), dy=Math.sin(wp.a)*0.85;
+    const x=cxp+dx*d, y=cyp+dy*d; if(x<-140||x>W+140||y<-140||y>H+140)continue;
+    const aA=0.085*Math.sin(Math.PI*Math.min(r*1.15,1))*(0.35+0.65*dark); if(aA<=0.004)continue;
+    const R=(26+r*105)*wp.s, col=wp.sp<0.75?'168,198,255':'255,236,190';
+    const gr=ctx.createRadialGradient(x,y,0,x,y,R);
+    gr.addColorStop(0,'rgba('+col+','+aA+')'); gr.addColorStop(1,'rgba('+col+',0)');
+    ctx.save(); ctx.translate(x,y); ctx.scale(1,0.55); ctx.translate(-x,-y);
+    ctx.fillStyle=gr; ctx.fillRect(x-R,y-R,R*2,R*2); ctx.restore(); }
+  /* then the motes: points that swell into streaks as they near */
+  for(const st of SN_STREAM){ const r=(st.r + t*0.034*(0.6+0.8*st.sp)*spd)%1;
+    const d=r*r*maxR, dx=Math.cos(st.a), dy=Math.sin(st.a)*0.85;
+    const x=cxp+dx*d, y=cyp+dy*d; if(x<-30||x>W+30||y<-30||y>H+30)continue;
+    const aA=(0.08+0.62*r)*(r<0.08? r/0.08 : 1)*(r>0.93? (1-r)/0.07 : 1)*(0.30+0.70*dark);
+    if(aA<=0.004)continue; const col=snStreamCol(st.h);
+    if(r>0.55){ ctx.strokeStyle='rgba('+col+','+(aA*0.75)+')'; ctx.lineWidth=0.8+r*1.8;
+      ctx.beginPath(); ctx.moveTo(cxp+dx*d*0.90, cyp+dy*d*0.90); ctx.lineTo(x,y); ctx.stroke();
+      ctx.fillStyle='rgba('+col+','+aA+')'; const hs=1+r*2.4; ctx.fillRect(x-hs/2,y-hs/2,hs,hs); }
+    else if(r>0.25){ const R=2+r*7; const gr=ctx.createRadialGradient(x,y,0,x,y,R);
+      gr.addColorStop(0,'rgba('+col+','+aA+')'); gr.addColorStop(1,'rgba('+col+',0)');
+      ctx.fillStyle=gr; ctx.fillRect(x-R,y-R,R*2,R*2); }
+    else { ctx.fillStyle='rgba('+col+','+aA+')'; const s=1+r*1.7; ctx.fillRect(x-s/2,y-s/2,s,s); } }
+  ctx.restore();
+}
+/* shooting stars: three seeded systems on staggered clocks — one
+   crosses every ~4–7 s, each on its own path over the high sky */
+function drawSnShoot(g,t,dark){
+  const px=(fx)=>g.left+fx*g.pw, py=(fy)=>g.top+fy*g.ph;
+  ctx.save(); ctx.globalCompositeOperation='screen'; ctx.lineCap='round';
+  const runs=[[9.7,0.0,0.16,0.09,0.36,0.17],[13.9,4.2,0.80,0.05,-0.32,0.21],[19.3,9.8,0.44,0.15,0.27,0.13]];
+  for(const rn of runs){ const cyc=(t+rn[1])%rn[0]; if(cyc>=0.95)continue; const p=cyc/0.95;
+    const hx=px(rn[2]+rn[4]*p), hy=py(rn[3]+rn[5]*p);
+    const env=Math.sin(Math.PI*p)*(0.35+0.65*dark);
+    for(let sgm=0; sgm<5; sgm++){ const q0=p-sgm*0.055, q1=p-(sgm+1)*0.055; if(q0<0)break;
+      ctx.strokeStyle='rgba(240,246,255,'+(env*(0.55-sgm*0.10))+')'; ctx.lineWidth=2.0-sgm*0.32;
+      ctx.beginPath(); ctx.moveTo(px(rn[2]+rn[4]*q1), py(rn[3]+rn[5]*q1)); ctx.lineTo(px(rn[2]+rn[4]*q0), py(rn[3]+rn[5]*q0)); ctx.stroke(); }
+    const R=7; const gr=ctx.createRadialGradient(hx,hy,0,hx,hy,R);
+    gr.addColorStop(0,'rgba(255,252,240,'+(0.85*env)+')'); gr.addColorStop(1,'rgba(255,252,240,0)');
+    ctx.fillStyle=gr; ctx.fillRect(hx-R,hy-R,R*2,R*2); }
+  ctx.restore();
 }
 function drawStarryLife(RP,hy,cx){
   const g=SN_G; if(!g)return;
   const t=S.flyT, dark=SN_DARK, deep=SN_DEEP;
   const px=(fx)=>g.left+fx*g.pw, py=(fy)=>g.top+fy*g.ph;
+  drawSnSwirls(g,t,dark);   /* v2: the painting's own swirls, cut from the master, turning slowly over themselves — the sky itself is in motion now */
   /* the moon's halo: a slow breathing glow over the crescent,
      growing as the night deepens */
   { ctx.save(); ctx.globalCompositeOperation='screen';
@@ -4011,9 +4120,10 @@ function drawStarryLife(RP,hy,cx){
   /* stars come out over the painted ones: sharp POINTS only (Gary's
      rule), twinkling, strongest at deep night */
   { ctx.save(); ctx.globalCompositeOperation='screen'; const sr=mulberry(2417); ctx.fillStyle='rgba(232,240,255,1)';
-    for(let i=0;i<90;i++){ const fx=sr(), fy=sr()*0.60;
+    for(let i=0;i<175;i++){ const fx=sr(), fy=sr()*0.60;
       const tw=0.5+0.5*Math.sin(t*(0.7+(i%6)*0.19)+i*2.39);
-      ctx.globalAlpha=(0.10+0.55*deep)*(0.05+0.42*tw)+0.03*tw; const sz=(i%7===0)?2.4:1.5; ctx.fillRect(px(fx),py(fy),sz,sz); }
+      const wave=0.5+0.5*Math.sin(fx*5.2 - t*0.75 + fy*3.1);   /* v2: shimmer bands rolling across the sky, so the twinkle travels instead of sitting still */
+      ctx.globalAlpha=((0.10+0.55*deep)*(0.05+0.42*tw)+0.03*tw)*(0.45+0.75*wave); const sz=(i%7===0)?2.4:1.5; ctx.fillRect(px(fx),py(fy),sz,sz); }
     ctx.restore(); ctx.globalAlpha=1; }
   /* flight sparkle: golden motes drifting slowly through the swirl
      along the friends' flight paths — the sky's own magic moving */
@@ -4028,6 +4138,8 @@ function drawStarryLife(RP,hy,cx){
       gr.addColorStop(0,'rgba(255,220,140,'+a+')'); gr.addColorStop(1,'rgba(255,220,140,0)');
       ctx.fillStyle=gr; ctx.fillRect(X-R,Y-R,R*2,R*2); }
     ctx.restore(); }
+  drawSnStream(g,t,dark);   /* v2: THE STREAM — motes and wisps pouring at the viewer; the seat flies now */
+  drawSnShoot(g,t,dark);   /* v2: shooting stars on staggered clocks */
   drawCloudStream(g,t,dark, 8800, 1);   /* the flying-seat clouds ride the Starry Night too — the darkness passed raw, as Venice taught: the stream's own dimming tames the puffs to moonlit gray over a near-black sky */
 }
 
@@ -4853,6 +4965,108 @@ function drawDesertLife(RP,hy,cx){
       ctx.beginPath(); ctx.arc(kx+4.8,ky-3.9,0.95,0,TAU); ctx.fill();
       ctx.beginPath(); ctx.moveTo(kx-2.0,ky+1.4); ctx.lineTo(kx-2.2,ky+3.6); ctx.moveTo(kx+2.0,ky+1.4); ctx.lineTo(kx+2.2,ky+3.6); ctx.stroke(); }
     ctx.restore(); }
+  /* Dec 4 (Gary): THE DESERT +50% — "needs about 50% more things
+     going on." New native life in the same screen-space idiom as the
+     devils and the caravan, so it rides the flown stack AND every
+     seat: a wind-blown SAND STREAM (this world's streaming layer —
+     grains pour past the viewer, thickest and fastest near the
+     ground), tumbleweeds, one tall far dust devil on a slow fade
+     clock, two more raptors working thermals, a roadrunner, a
+     darting lizard, and cloud shadows sweeping the dunes. Night:
+     the sand cools to dim moonlit motes and the day animals sleep;
+     the devils and the caravan above keep their own clocks. */
+  { const nf=RP.nightF||0, dayG=clamp(1.15-nf*1.7,0,1);
+    /* — the sand stream: 84 seeded grains; a lane's depth sets its
+       speed, size and brightness, and the lanes crowd the ground
+       band (pow curve), where the wind runs fastest */
+    const gust=0.72+0.28*Math.sin(t*0.45)+0.14*Math.sin(t*1.31);
+    const srS=mulberry(602210);
+    ctx.save(); ctx.lineCap='round';
+    for(let i=0;i<84;i++){ const lane=srS(), seedX=srS(), wob=srS()*6.28;
+      const depth=Math.pow(lane,1.55);
+      const spd=(0.010+0.052*depth)*(0.7+0.6*srS());
+      const fx=((seedX+t*spd*gust)%1.18)-0.09;
+      const fy=hy-H*0.015+(H-hy+H*0.03)*Math.pow(lane,1.35)+Math.sin(t*(0.7+lane*1.3)+wob)*H*0.004;
+      const x=fx*W, len=W*(0.004+0.016*depth), a=(0.05+0.20*depth)*(1-0.45*nf);
+      ctx.strokeStyle= nf>0.5? 'rgba(196,210,238,'+a+')' : 'rgba(243,208,148,'+a+')';
+      ctx.lineWidth=0.8+1.1*depth;
+      ctx.beginPath(); ctx.moveTo(x-len,fy+len*0.10); ctx.lineTo(x,fy); ctx.stroke(); }
+    ctx.restore();
+    /* — tumbleweeds: two staggered 27 s clocks (a crossing every
+       ~11–16 s); each bounces on its own rhythm, and the nearer
+       one rides lower, bigger and faster */
+    for(let k=0;k<2;k++){ const cyc=(t+k*13.7)%27; if(cyc>8.5)continue;
+      const p=cyc/8.5, dep=k? 0.55:1.0, r=W*(0.011+0.010*dep), bnc=Math.abs(Math.sin(p*22+k*2.4));
+      const gx=lerp(-0.07,1.07,p)*W, gy=hy+H*(0.150+0.045*dep)-bnc*H*0.016*dep;
+      ctx.save(); ctx.globalAlpha=0.22*(1-bnc*0.55);
+      ctx.drawImage(softBlob,gx-r*1.25,hy+H*(0.150+0.045*dep)-r*0.30,r*2.5,r*0.55); ctx.restore();
+      ctx.save(); ctx.translate(gx,gy); ctx.rotate(t*(2.2+1.6*dep)+k*2.0);
+      ctx.strokeStyle='rgba(158,116,62,'+(0.55*(1-0.4*nf))+')'; ctx.lineWidth=Math.max(1,r*0.10);
+      for(let j=0;j<3;j++){ ctx.beginPath(); ctx.ellipse(0,0,r,r*0.86,j*1.05,0,TAU); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(-r,0); ctx.lineTo(r,0); ctx.moveTo(0,-r*0.86); ctx.lineTo(0,r*0.86); ctx.stroke();
+      ctx.restore(); }
+    /* — the FAR devil: one tall slow column on a 34 s fade clock,
+       drifting sideways across the back dunes; daylight only (the
+       two wanderers above keep the night watch) */
+    if(dayG>0.02){ const cyc=(t%34)/34, envD=Math.sin(cyc*Math.PI);
+      const dx=W*(0.16+0.55*cyc)+Math.sin(t*0.22)*W*0.008, baseY=hy+H*0.085;
+      const hgt=H*0.30, wdt=W*0.030;
+      ctx.fillStyle='rgba(236,202,146,1)';
+      for(let j=0;j<9;j++){ const yy=baseY-hgt*j/8.2;
+        const ww=wdt*(1.9-j*0.13)*(1+0.16*Math.sin(t*1.9+j*0.8));
+        const xx=dx+Math.sin(t*2.3+j*0.85)*wdt*0.6*(j/8.2);
+        ctx.globalAlpha=0.045*envD*dayG; ctx.beginPath(); ctx.ellipse(xx,yy,ww,ww*0.30,0,0,TAU); ctx.fill(); }
+      ctx.globalAlpha=1; }
+    /* — two more raptors on their own thermals (the vulture above
+       has company): wide lazy circles, never in step with his */
+    if(dayG>0.02){ const birds=[[0.30,0.30,0.042,-0.21,0.0],[0.83,0.38,0.030,0.16,2.4]];
+      ctx.save(); ctx.strokeStyle=mixCa(RP.sil,'#000000',0.2,0.80*dayG); ctx.lineWidth=1.8; ctx.lineCap='round';
+      for(const bd of birds){ const ang=t*bd[3]+bd[4];
+        const vx=W*bd[0]+Math.cos(ang)*W*bd[2], vy=hy-H*bd[1]+Math.sin(ang)*W*bd[2]*0.30;
+        const vs=(0.70+0.30*Math.sin(ang+1.2))*clamp(H*0.017,8,21);
+        const flap=(Math.sin(t*0.8+bd[4])>0.88)? Math.sin(t*6.4+bd[4])*2.8 : Math.sin(t*1.5+bd[4])*0.9;
+        ctx.beginPath(); ctx.moveTo(vx-vs,vy-flap); ctx.quadraticCurveTo(vx-vs*0.4,vy+1.4,vx,vy);
+        ctx.quadraticCurveTo(vx+vs*0.4,vy+1.4,vx+vs,vy-flap); ctx.stroke(); }
+      ctx.restore(); }
+    /* — the roadrunner: a 47 s clock, one 3.4 s dash low across
+       the frame, tail cocked, dust kicking off its heels */
+    if(dayG>0.02){ const cyc=(t+9)%47;
+      if(cyc<3.4){ const p=cyc/3.4, s=clamp(W*0.015,6,18);
+        const rx=lerp(-0.06,1.06,p)*W, ry=hy+H*0.212+Math.sin(t*26)*1.1;
+        ctx.save(); ctx.translate(rx,ry);
+        ctx.fillStyle='rgba(226,192,138,1)';
+        for(let j=0;j<3;j++){ ctx.globalAlpha=0.18*dayG;
+          ctx.beginPath(); ctx.ellipse(-s*(1.3+j*0.75)-((t*26+j*11)%14),-s*0.12+((t*13+j*5)%4),s*0.42,s*0.17,0,0,TAU); ctx.fill(); }
+        ctx.globalAlpha=dayG; ctx.fillStyle='rgba(84,58,36,1)'; ctx.strokeStyle='rgba(84,58,36,1)';
+        ctx.beginPath(); ctx.ellipse(0,0,s,s*0.45,-0.12,0,TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(s*1.05,-s*0.50,s*0.30,0,TAU); ctx.fill();
+        ctx.lineWidth=Math.max(1,s*0.10); ctx.lineCap='round';
+        ctx.beginPath(); ctx.moveTo(s*1.28,-s*0.56); ctx.lineTo(s*1.62,-s*0.64); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(s*1.18,-s*0.72); ctx.lineTo(s*1.44,-s*1.22); ctx.stroke();
+        ctx.lineWidth=Math.max(1.1,s*0.14);
+        ctx.beginPath(); ctx.moveTo(-s*0.85,-s*0.15); ctx.lineTo(-s*2.0,-s*1.0); ctx.stroke();
+        ctx.restore(); } }
+    /* — the lizard: holds a sunny spot low in the frame, tail
+       flicking; near each 31 s cycle's end it darts to the next
+       spot in one quick hop */
+    if(dayG>0.02){ const spots=[0.20,0.47,0.71], per=31, idx=Math.floor(t/per)%3, cyc=(t%per)/per;
+      const mv=sstep(0.80,0.85,cyc), lx=lerp(spots[idx],spots[(idx+1)%3],mv)*W, ly=hy+H*0.238;
+      const s2=clamp(W*0.0055,2.6,6.5), dirn=(spots[(idx+1)%3]>spots[idx])? 1:-1, tf=Math.sin(t*2.3)*s2*0.35;
+      ctx.save(); ctx.translate(lx,ly); ctx.scale(dirn,1); ctx.globalAlpha=0.85*dayG;
+      ctx.fillStyle='rgba(172,132,84,1)';
+      ctx.beginPath(); ctx.ellipse(0,0,s2,s2*0.42,0,0,TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(s2*0.95,-s2*0.10,s2*0.42,0,TAU); ctx.fill();
+      ctx.strokeStyle='rgba(172,132,84,1)'; ctx.lineWidth=Math.max(0.8,s2*0.20); ctx.lineCap='round';
+      ctx.beginPath(); ctx.moveTo(-s2*0.9,0); ctx.quadraticCurveTo(-s2*1.9,tf,-s2*2.7,tf*0.4); ctx.stroke();
+      ctx.restore(); }
+    /* — cloud shadows: two broad soft patches sweeping the dunes
+       on slow clocks — passing weather you feel more than see */
+    if(dayG>0.02){ ctx.save();
+      for(let k=0;k<2;k++){ const cyc=((t*(0.0062+k*0.0017))+k*0.53)%1;
+        const sx=lerp(-0.35,1.35,cyc)*W, sy=hy+H*(0.10+0.09*k)+Math.sin(t*0.10+k*2.0)*H*0.012;
+        const sw2=W*(0.34+0.10*k), sh2=sw2*0.30, envS=Math.sin(cyc*Math.PI);
+        ctx.globalAlpha=0.17*envS*dayG; ctx.drawImage(softBlob,sx-sw2,sy-sh2,sw2*2,sh2*2); }
+      ctx.restore(); } }
   ctx.restore();
 }
 /* ---- NORTH POLE: three aurora skies trade the far band — NP1's two
