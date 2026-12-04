@@ -132,6 +132,10 @@
                padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); gap: 12px; }
   #viewImg { max-width: 100%; max-height: 58dvh; object-fit: contain; border-radius: 10px;
              box-shadow: 0 18px 60px rgba(0,0,0,.6); animation: hanBreathe 7s ease-in-out infinite alternate; }
+  #viewVid { display: none; max-width: 100%; max-height: 58dvh; object-fit: contain; border-radius: 10px;
+             box-shadow: 0 18px 60px rgba(0,0,0,.6); }
+  #viewVid.on { display: block; }
+  #viewImg.off { display: none; }
   @keyframes hanBreathe { from { filter: brightness(.96); } to { filter: brightness(1.05); } }
   #viewDay { font-size: .78rem; letter-spacing: .26em; text-transform: uppercase; color: #c9a24d; }
   #viewTitle { font-size: clamp(1.35rem, 6vw, 1.9rem); color: #ffeec9; text-align: center; line-height: 1.15; }
@@ -193,6 +197,7 @@
     <div id="viewStage">
       <p id="viewDay"></p>
       <img id="viewImg" src="" alt="">
+      <video id="viewVid" muted loop playsinline preload="none" aria-hidden="true"></video>
       <h2 id="viewTitle"></h2>
       <p id="viewNote"></p>
       <a id="viewSend" href="#">Send this as a card — free tonight</a>
@@ -215,6 +220,7 @@
   ];
   function hanSceneId(night){ return 'hannight' + night; }
   function hanStillUrl(night){ return '../' + hanSceneId(night) + '-scene/still.jpg'; }
+  function hanLoopUrl(night){ return 'loops/night' + night + '-lit.mp4'; }
   function hanThumbUrl(night){ return 'thumbs/door' + (night < 10 ? '0' : '') + night + '.jpg'; }
   /* seasonState(now) -> {phase:'before'|'during'|'after', today:0..8} using the visitor's local date.
      Nights run Dec 4-11; "today" is the current NIGHT number (1..8). Same shape as the
@@ -304,13 +310,24 @@
     });
 
     var view = document.getElementById('view'), viewFill = document.getElementById('viewFill'),
-        viewImg = document.getElementById('viewImg'), viewDay = document.getElementById('viewDay'),
+        viewImg = document.getElementById('viewImg'), viewVid = document.getElementById('viewVid'),
+        viewDay = document.getElementById('viewDay'),
         viewTitle = document.getElementById('viewTitle'), viewNote = document.getElementById('viewNote'),
         viewSend = document.getElementById('viewSend');
     function openDoor(d, state){
       viewFill.style.backgroundImage = 'url(' + hanStillUrl(d.night) + ')';
       viewImg.src = hanStillUrl(d.night);
       viewImg.alt = d.title + ' — the Hanukkah painting for night ' + d.night;
+      /* The opened painting is LIVING: its loop plays over the still, which
+         stays as the fallback until the video can actually play. */
+      viewVid.classList.remove('on'); viewImg.classList.remove('off');
+      viewVid.src = hanLoopUrl(d.night);
+      var swapToVid = function(){
+        viewVid.classList.add('on'); viewImg.classList.add('off');
+        viewVid.removeEventListener('canplay', swapToVid);
+      };
+      viewVid.addEventListener('canplay', swapToVid);
+      var playTry = viewVid.play(); if (playTry && playTry.catch) playTry.catch(function(){});
       viewDay.textContent = 'Night ' + d.night + ' · December ' + d.date;
       viewTitle.textContent = d.title;
       if (state === 'today'){
@@ -328,6 +345,8 @@
       view.classList.remove('on');
       document.body.style.overflow = '';
       viewImg.removeAttribute('src');
+      viewVid.pause(); viewVid.removeAttribute('src'); viewVid.load();
+      viewVid.classList.remove('on'); viewImg.classList.remove('off');
     }
     document.getElementById('viewClose').addEventListener('click', closeDoor);
     view.addEventListener('click', function(e){ if (e.target === view || e.target.id === 'viewStage') closeDoor(); });
