@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Lavender Fields</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; background:#0d0817; }
+  body { font-family: Georgia, 'Times New Roman', serif; }
+  #fill { position:fixed; inset:0; background:url('still.jpg') center/cover no-repeat; filter:blur(26px) brightness(.55); transform:scale(1.18); }
+  #wrap { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  #frame { position:relative; aspect-ratio:16/9; width:min(100vw, 177.78dvh); max-height:100dvh; overflow:hidden; box-shadow:0 0 60px rgba(0,0,0,.55); background:#0d0817; }
+  .plate { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  #cv { position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:none; }
+  body.wall #caption { display:none; }
+  #caption { position:absolute; left:50%; top:2%; transform:translateX(-50%); white-space:nowrap; z-index:5;
+             background:rgba(26,14,34,.45); color:#f0e2ff; font-size:clamp(10px, 2.6vw, 13px); letter-spacing:2.5px;
+             padding:6px 14px; border-radius:999px; border:1px solid rgba(196,150,255,.45); pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="fill"></div>
+<div id="wrap">
+  <div id="frame">
+    <img class="plate" id="pGold" src="plate-golden.webp" alt="Lavender Fields in bright golden hour, the rows running down to the farmhouse">
+    <img class="plate" id="pSun" src="plate-sunset.webp" alt="Lavender Fields at sunset, the rows catching fire in the low light">
+    <img class="plate" id="pDusk" src="plate-dusk.webp" alt="Lavender Fields at deep dusk, the farmhouse windows lit against the dark violet rows">
+    <canvas id="cv"></canvas>
+    <div id="caption">LAVENDER FIELDS</div>
+  </div>
+</div>
+<script>
+  // One endless evening in Provence. Three registered plates of the
+  // same painting — golden, sunset, dusk — crossfade on a 65-second
+  // clock so the light TRAVELS: bright golden hour sinks through a
+  // rose-violet sunset into a deep blue-violet dusk, then the light
+  // slowly returns. Over the plates the field stays alive: golden
+  // pollen streams through the low light over the rows, bees and
+  // white butterflies work the near blooms while the light lasts,
+  // swallows sweep the early sky, the farmhouse and village windows
+  // warm up as the dark comes down, and the stars come out. The
+  // camera never moves.
+  (function(){
+    if (/(^|[#&])wall(?:nb)?([&#]|$)/.test(location.hash || '')) document.body.classList.add('wall');
+    var frame = document.getElementById('frame');
+    var pSun = document.getElementById('pSun'), pDusk = document.getElementById('pDusk');
+    var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    var CYCLE = 65000;
+    // phase stops: [t, wGolden, wSunset, wDusk] — weights always sum to 1
+    var STOPS = [
+      [0.00, 1, 0, 0], [0.16, 1, 0, 0], [0.30, 0.15, 0.85, 0],
+      [0.40, 0, 1, 0], [0.50, 0, 0.30, 0.70], [0.58, 0, 0, 1],
+      [0.76, 0, 0, 1], [0.88, 0.35, 0.45, 0.20], [0.95, 0.75, 0.25, 0],
+      [1.00, 1, 0, 0]
+    ];
+    function weights(p){
+      for (var i = 0; i < STOPS.length - 1; i++){
+        var a = STOPS[i], b = STOPS[i + 1];
+        if (p >= a[0] && p <= b[0]){
+          var k = (p - a[0]) / Math.max(1e-6, b[0] - a[0]);
+          k = k * k * (3 - 2 * k);
+          return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k];
+        }
+      }
+      return [1, 0, 0];
+    }
+    var W = 0, H = 0;
+    function size(){
+      var r = frame.getBoundingClientRect();
+      var dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      W = Math.max(2, Math.round(r.width * dpr)); H = Math.max(2, Math.round(r.height * dpr));
+      cv.width = W; cv.height = H;
+    }
+    size(); window.addEventListener('resize', size);
+    function rnd(a, b){ return a + Math.random() * (b - a); }
+    var small = window.innerWidth < 700;
+
+    // --- the sinking sun's seat, measured on the painting
+    var SUN = [0.334, 0.243];
+
+    // --- pollen motes: the field's native streaming layer. Golden
+    // dust hanging in the low light over the rows, each mote on its
+    // own depth cycle — far motes small and slow, near ones growing
+    // and drifting outward as they stream gently past, all of them
+    // lit by the low sun and gone when the light goes.
+    var motes = [], NM = small ? 80 : 120;
+    function newMote(seed){
+      return {
+        ax: rnd(0.02, 0.98),
+        ay: 0.46 + 0.53 * Math.pow(Math.random(), 0.8),
+        z: seed ? Math.random() : rnd(0, 0.25),
+        zs: rnd(0.008, 0.020),
+        wx: rnd(0.005, 0.018), wy: rnd(0.003, 0.010),
+        fx: rnd(0.08, 0.24), fy: rnd(0.06, 0.20),
+        px: rnd(0, 6.28), py: rnd(0, 6.28),
+        bs: rnd(0.4, 1.1), bp: rnd(0, 6.28),
+        breeze: rnd(0.001, 0.004)
+      };
+    }
+    for (var i = 0; i < NM; i++) motes.push(newMote(true));
+
+    // --- farmhouse windows: seats measured on the painting itself —
+    // the balcony window, the upper-right window, the ground-floor
+    // window, the annex pair and the little slit by the door. Each
+    // warms on its own gentle clock as the dusk comes down.
+    var windows = [
+      { x: 0.631, y: 0.411, r: 0.034, s: 1.00, p: rnd(0, 6.28) },
+      { x: 0.699, y: 0.411, r: 0.028, s: 0.85, p: rnd(0, 6.28) },
+      { x: 0.700, y: 0.464, r: 0.024, s: 0.80, p: rnd(0, 6.28) },
+      { x: 0.596, y: 0.431, r: 0.024, s: 0.75, p: rnd(0, 6.28) },
+      { x: 0.585, y: 0.431, r: 0.020, s: 0.60, p: rnd(0, 6.28) },
+      { x: 0.656, y: 0.458, r: 0.014, s: 0.55, p: rnd(0, 6.28) }
+    ];
+
+    // --- the village, far left: windows that come on one by one as
+    // the dusk deepens, each twinkling on its own clock. The first
+    // seats were measured on the painting's lit specks; the rest are
+    // sown through the village's building band.
+    var village = [];
+    var vseeds = [
+      [0.118, 0.331], [0.193, 0.330], [0.201, 0.329], [0.197, 0.331],
+      [0.173, 0.320], [0.117, 0.337], [0.154, 0.333], [0.201, 0.322]
+    ];
+    for (var v = 0; v < vseeds.length; v++)
+      village.push({ x: vseeds[v][0], y: vseeds[v][1], on: rnd(0.10, 0.80), f: rnd(0.6, 1.8), p: rnd(0, 6.28), r: rnd(0.8, 1.3) });
+    for (var v2 = 0; v2 < 16; v2++)
+      village.push({ x: 0.10 + 0.125 * Math.pow(Math.random(), 0.8), y: rnd(0.314, 0.346), on: rnd(0.15, 0.90), f: rnd(0.6, 1.8), p: rnd(0, 6.28), r: rnd(0.7, 1.2) });
+
+    // --- stars (sky only), fixed seats, small and soft and round
+    var stars = [];
+    for (var s = 0; s < 130; s++){
+      stars.push({ x: Math.random(), y: 0.008 + 0.225 * Math.pow(Math.random(), 1.4),
+                   r: rnd(0.6, 1.5), p: rnd(0, 6.28), f: rnd(0.5, 1.4) });
+    }
+
+    // --- bees: quick and busy over the near blooms while the light
+    // lasts — hover, jitter, dart to the next flower. They settle
+    // as the light goes.
+    var bees = [], NB = small ? 5 : 7;
+    var beeHomes = [
+      [0.33, 0.79], [0.41, 0.76], [0.84, 0.78], [0.30, 0.66],
+      [0.62, 0.70], [0.90, 0.68], [0.50, 0.84]
+    ];
+    function newBee(i){
+      var h = beeHomes[i % beeHomes.length];
+      return { hx: h[0], hy: h[1], x: h[0], y: h[1], mode: 'hover',
+               tMode: rnd(0.4, 2.5), fx: 0, fy: 0, tx: 0, ty: 0, dur: 0.5,
+               head: rnd(0, 6.28), jp: rnd(0, 6.28), scale: rnd(0.85, 1.2) };
+    }
+    for (var bi = 0; bi < NB; bi++) bees.push(newBee(bi));
+
+    // --- butterflies: white wings, slow and floaty, drifting from
+    // bloom to bloom on the last of the light. They settle first.
+    var bfs = [], NF2 = small ? 4 : 5;
+    var bfHomes = [
+      [0.24, 0.58], [0.40, 0.70], [0.85, 0.75], [0.94, 0.70], [0.66, 0.62]
+    ];
+    function newBf(i){
+      var h = bfHomes[i % bfHomes.length];
+      return { hx: h[0], hy: h[1], x: h[0], y: h[1], mode: 'hover',
+               tMode: rnd(1, 4), fx: 0, fy: 0, tx: 0, ty: 0, dur: 1.4,
+               jp: rnd(0, 6.28), scale: rnd(0.85, 1.25) };
+    }
+    for (var fi = 0; fi < NF2; fi++) bfs.push(newBf(fi));
+
+    // --- swallows: they sweep the early sky in wide crossings and
+    // are gone to roost by dusk
+    var swallows = [];
+    for (var sw = 0; sw < 3; sw++){
+      swallows.push({ per: rnd(15000, 24000), off: rnd(0, 20000),
+                      yb: rnd(0.07, 0.22), amp: rnd(0.015, 0.04),
+                      dir: sw % 2 ? -1 : 1, ph: rnd(0, 6.28), sc: rnd(0.85, 1.2) });
+    }
+
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var t0 = performance.now(), last = performance.now();
+    function frameLoop(now){
+      var t = (now - t0) / 1000;
+      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      var w = weights(((now - t0) % CYCLE) / CYCLE);
+      var wG = w[0], wS = w[1], wD = w[2];
+      pSun.style.opacity = String(wS / Math.max(1e-4, wG + wS));
+      pDusk.style.opacity = String(wD);
+      // the evening's shape, in three numbers the systems all read
+      var light = wG * 1.0 + wS * 0.50 + wD * 0.05;  // the day that's left
+      var gold  = wG * 0.85 + wS * 1.0 + wD * 0.08;  // low warm light
+      var dusk  = wD;
+      ctx.clearRect(0, 0, W, H);
+      var unit = W / 1100;
+      var i;
+
+      ctx.globalCompositeOperation = 'lighter';
+
+      // --- the sun's bloom over its seat: soft gold in the golden
+      // hour, swelling rose-gold as it sinks, gone at dusk
+      var sg = gold * (0.13 + 0.10 * wS);
+      if (sg > 0.01){
+        var sx = SUN[0] * W, sy = SUN[1] * H;
+        var sRad = (0.16 + 0.10 * wS) * W;
+        var sgr = ctx.createRadialGradient(sx, sy, 0, sx, sy, sRad);
+        var scol = wS > 0.4 ? '255,150,90' : '255,196,110';
+        sgr.addColorStop(0, 'rgba(' + scol + ',' + (sg * 0.75).toFixed(3) + ')');
+        sgr.addColorStop(0.5, 'rgba(' + scol + ',' + (sg * 0.28).toFixed(3) + ')');
+        sgr.addColorStop(1, 'rgba(255,150,80,0)');
+        ctx.fillStyle = sgr; ctx.fillRect(sx - sRad, sy - sRad, sRad * 2, sRad * 2);
+      }
+
+      // --- farmhouse windows: the warm focal lights of the dusk
+      var wAmt = 0.05 + 0.16 * wS + 0.62 * dusk;
+      for (i = 0; i < windows.length; i++){
+        var wn = windows[i];
+        var flick = 0.94 + 0.04 * Math.sin(t * 7.3 + wn.p) + 0.02 * Math.sin(t * 17.9 + wn.p * 2);
+        var wa = wAmt * wn.s * flick;
+        if (wa < 0.012) continue;
+        var wx = wn.x * W, wy = wn.y * H, wRad = wn.r * W;
+        var wg = ctx.createRadialGradient(wx, wy, 0, wx, wy, wRad);
+        wg.addColorStop(0, 'rgba(255,186,92,' + (wa * 0.55).toFixed(3) + ')');
+        wg.addColorStop(0.5, 'rgba(255,158,64,' + (wa * 0.22).toFixed(3) + ')');
+        wg.addColorStop(1, 'rgba(255,150,60,0)');
+        ctx.fillStyle = wg; ctx.fillRect(wx - wRad, wy - wRad, wRad * 2, wRad * 2);
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(255,220,150,' + (wa * 0.8).toFixed(3) + ')';
+        ctx.arc(wx, wy, Math.max(1.2, wRad * 0.16), 0, 6.2832); ctx.fill();
+      }
+
+      // --- village windows: one by one, then a gentle twinkle
+      for (i = 0; i < village.length; i++){
+        var vl = village[i];
+        if (dusk < vl.on) continue;
+        var von = Math.min(1, (dusk - vl.on) / 0.12 + 0.25);
+        var tw = 0.55 + 0.45 * Math.sin(t * vl.f * 2 + vl.p);
+        var va = von * tw * 0.75;
+        if (va < 0.02) continue;
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(255,206,130,' + va.toFixed(3) + ')';
+        ctx.arc(vl.x * W, vl.y * H, vl.r * unit, 0, 6.2832); ctx.fill();
+      }
+
+      // --- pollen motes streaming through the low light
+      var mAmt = 0.06 + 0.80 * gold;
+      for (i = 0; i < motes.length; i++){
+        var mo = motes[i];
+        mo.z += dt * mo.zs * (0.35 + mo.z);
+        mo.ax -= dt * mo.breeze;
+        if (mo.z > 1 || mo.ax < -0.05){ motes[i] = mo = newMote(false); mo.ax = rnd(0.3, 1.0); }
+        var spread = 0.72 + 0.45 * mo.z;
+        var mx = (0.5 + (mo.ax - 0.5) * spread + Math.sin(t * mo.fx * 2 + mo.px) * mo.wx) * W;
+        var my = (0.60 + (mo.ay - 0.60) * spread + Math.cos(t * mo.fy * 2 + mo.py) * mo.wy) * H;
+        var twk = Math.pow(0.5 + 0.5 * Math.sin(t * mo.bs * 2 + mo.bp), 2);
+        var ma = (0.25 + 0.75 * twk) * mAmt * (0.22 + 0.78 * mo.z);
+        if (ma < 0.012) continue;
+        var core = Math.max(0.6, (0.5 + mo.z * 1.5) * unit);
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(255,216,130,' + (ma * 0.15).toFixed(3) + ')';
+        ctx.arc(mx, my, core * 4.0, 0, 6.2832); ctx.fill();
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(255,226,160,' + (ma * 0.9).toFixed(3) + ')';
+        ctx.arc(mx, my, core, 0, 6.2832); ctx.fill();
+      }
+
+      // --- stars arrive with the dusk
+      if (dusk > 0.02){
+        for (i = 0; i < stars.length; i++){
+          var st = stars[i];
+          var sa = dusk * (0.30 + 0.70 * (0.5 + 0.5 * Math.sin(t * st.f * 2 + st.p)));
+          ctx.beginPath();
+          ctx.fillStyle = 'rgba(255,255,255,' + (sa * 0.85).toFixed(3) + ')';
+          ctx.arc(st.x * W, st.y * H, st.r * unit, 0, 6.2832);
+          ctx.fill();
+        }
+      }
+      ctx.globalCompositeOperation = 'source-over';
+
+      // --- swallows sweeping the early sky
+      var swAmt = Math.max(0, Math.min(1, wG * 1.15 + wS * 0.30));
+      if (swAmt > 0.03){
+        for (i = 0; i < swallows.length; i++){
+          var sb = swallows[i];
+          var ph = ((now + sb.off) % sb.per) / sb.per;
+          if (ph > 0.55) continue;   // the rest of the cycle they're at roost
+          var cp = ph / 0.55;
+          var bx = sb.dir > 0 ? (-0.05 + 1.10 * cp) : (1.05 - 1.10 * cp);
+          var by = sb.yb + Math.sin(cp * 5.2 + sb.ph) * sb.amp;
+          var tilt = Math.cos(cp * 5.2 + sb.ph) * 0.35 * sb.dir;
+          var burst = 0.5 + 0.5 * Math.sin(t * 0.7 + sb.ph * 3);
+          var flap = Math.sin(t * 10 + sb.ph * 5) * (0.15 + 0.55 * burst);
+          var bl = 17 * unit * sb.sc;
+          ctx.save();
+          ctx.translate(bx * W, by * H); ctx.rotate(tilt);
+          ctx.strokeStyle = 'rgba(22,16,30,' + (0.85 * swAmt).toFixed(3) + ')';
+          ctx.fillStyle = 'rgba(22,16,30,' + (0.85 * swAmt).toFixed(3) + ')';
+          ctx.lineWidth = Math.max(0.9, 1.5 * unit);
+          ctx.lineCap = 'round';
+          for (var wq = -1; wq <= 1; wq += 2){
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.quadraticCurveTo(wq * bl * 0.45, -bl * (0.28 + flap * 0.30), wq * bl * 0.95, -bl * (flap * 0.55));
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.ellipse(0, 0, bl * 0.30, Math.max(0.7, bl * 0.075), 0, 0, 6.2832);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // --- bees and butterflies work the blooms while light lasts
+      var act = Math.max(0, Math.min(1, (light - 0.12) / 0.45));
+      for (i = 0; i < bees.length; i++){
+        var be = bees[i];
+        if (i / NB > act + 0.15) continue;
+        be.tMode -= dt;
+        if (be.mode === 'hover'){
+          be.x = be.hx + Math.sin(t * 3.1 + be.jp) * 0.005 + Math.sin(t * 8.3 + be.jp * 2) * 0.002;
+          be.y = be.hy + Math.cos(t * 2.6 + be.jp) * 0.004;
+          if (be.tMode <= 0){
+            be.mode = 'dart'; be.dur = rnd(0.35, 0.7); be.tMode = be.dur;
+            be.fx = be.x; be.fy = be.y;
+            be.tx = Math.max(0.06, Math.min(0.97, be.hx + rnd(-0.13, 0.13)));
+            be.ty = Math.max(0.52, Math.min(0.95, be.hy + rnd(-0.08, 0.08)));
+            be.head = Math.atan2(be.ty - be.y, (be.tx - be.x) * (H / W));
+          }
+        } else {
+          var dk = 1 - be.tMode / be.dur;
+          var de = dk * dk * (3 - 2 * dk);
+          be.x = be.fx + (be.tx - be.fx) * de;
+          be.y = be.fy + (be.ty - be.fy) * de - Math.sin(dk * 3.1416) * 0.008;
+          if (be.tMode <= 0){ be.mode = 'hover'; be.tMode = rnd(0.8, 3.0) * (1.7 - act); be.hx = be.x; be.hy = be.y; }
+        }
+        var bflap = 0.25 + 0.75 * Math.abs(Math.sin(t * 42 + be.jp * 3));
+        var bbl = 10 * unit * be.scale;
+        var bpx = be.x * W, bpy = be.y * H;
+        ctx.save();
+        ctx.translate(bpx, bpy); ctx.rotate(be.head * 0.4);
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        for (var bw = -1; bw <= 1; bw += 2){
+          ctx.save();
+          ctx.rotate(bw * 0.5); ctx.scale(1, bflap);
+          ctx.beginPath();
+          ctx.ellipse(bbl * 0.30, -bbl * 0.30, bbl * 0.34, bbl * 0.13, 0, 0, 6.2832);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(146,92,16,0.92)';
+        ctx.ellipse(0, 0, bbl * 0.52, Math.max(0.8, bbl * 0.30), 0, 0, 6.2832);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(40,26,8,0.85)';
+        ctx.ellipse(bbl * 0.05, 0, bbl * 0.10, Math.max(0.7, bbl * 0.30), 0, 0, 6.2832);
+        ctx.fill();
+        ctx.restore();
+      }
+      var actB = Math.max(0, Math.min(1, (light - 0.22) / 0.45));
+      for (i = 0; i < bfs.length; i++){
+        var bf = bfs[i];
+        if (i / NF2 > actB + 0.18) continue;
+        bf.tMode -= dt;
+        if (bf.mode === 'hover'){
+          bf.x = bf.hx + Math.sin(t * 0.9 + bf.jp) * 0.010;
+          bf.y = bf.hy + Math.sin(t * 1.35 + bf.jp * 2) * 0.008;
+          if (bf.tMode <= 0){
+            bf.mode = 'drift'; bf.dur = rnd(1.2, 2.2); bf.tMode = bf.dur;
+            bf.fx = bf.x; bf.fy = bf.y;
+            bf.tx = Math.max(0.05, Math.min(0.97, bf.hx + rnd(-0.18, 0.18)));
+            bf.ty = Math.max(0.50, Math.min(0.88, bf.hy + rnd(-0.10, 0.10)));
+          }
+        } else {
+          var bk = 1 - bf.tMode / bf.dur;
+          var be2 = bk * bk * (3 - 2 * bk);
+          bf.x = bf.fx + (bf.tx - bf.fx) * be2;
+          bf.y = bf.fy + (bf.ty - bf.fy) * be2 - Math.sin(bk * 3.1416) * 0.02;
+          if (bf.tMode <= 0){ bf.mode = 'hover'; bf.tMode = rnd(1.5, 4.5) * (1.7 - actB); bf.hx = bf.x; bf.hy = bf.y; }
+        }
+        var flapB = Math.sin(t * 5.2 + bf.jp * 4);
+        var wl = 13 * unit * bf.scale;
+        var fpx = bf.x * W, fpy = bf.y * H;
+        ctx.save();
+        ctx.translate(fpx, fpy);
+        ctx.fillStyle = 'rgba(255,252,244,0.92)';
+        for (var fw = -1; fw <= 1; fw += 2){
+          ctx.save();
+          ctx.scale(fw * (0.35 + 0.65 * Math.abs(flapB)), 1);
+          ctx.beginPath();
+          ctx.ellipse(fw * wl * 0.42, -wl * 0.10, wl * 0.44, wl * 0.20, fw * -0.5, 0, 6.2832);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(fw * wl * 0.34, wl * 0.16, wl * 0.30, wl * 0.14, fw * 0.6, 0, 6.2832);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(52,40,30,0.9)';
+        ctx.ellipse(0, 0, wl * 0.07, wl * 0.34, 0, 0, 6.2832);
+        ctx.fill();
+        ctx.restore();
+      }
+      if (!reduced) requestAnimationFrame(frameLoop);
+    }
+    requestAnimationFrame(frameLoop);
+  })();
+</script>
+</body>
+</html>
