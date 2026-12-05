@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Bioluminescent Bay</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; background:#04101e; }
+  body { font-family: Georgia, 'Times New Roman', serif; }
+  #fill { position:fixed; inset:0; background:url('still.jpg') center/cover no-repeat; filter:blur(26px) brightness(.6); transform:scale(1.18); }
+  #wrap { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  #frame { position:relative; aspect-ratio:16/9; width:min(100vw, 177.78dvh); max-height:100dvh; overflow:hidden; box-shadow:0 0 60px rgba(0,0,0,.55); background:#04101e; }
+  .plate { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  #cv { position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:none; }
+  body.wall #caption { display:none; }
+  #caption { position:absolute; left:50%; top:2%; transform:translateX(-50%); white-space:nowrap; z-index:5;
+             background:rgba(3,16,28,.5); color:#c8f6ee; font-size:clamp(10px, 2.6vw, 13px); letter-spacing:2.5px;
+             padding:6px 14px; border-radius:999px; border:1px solid rgba(64,224,208,.4); pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="fill"></div>
+<div id="wrap">
+  <div id="frame">
+    <img class="plate" id="pGolden" src="plate-golden.webp" alt="Bioluminescent Bay in the last golden light">
+    <img class="plate" id="pDusk" src="plate-dusk.webp" alt="Bioluminescent Bay at dusk, the water beginning to glow">
+    <img class="plate" id="pNight" src="plate-night.webp" alt="Bioluminescent Bay at full night, the lagoon glowing turquoise under the stars">
+    <canvas id="cv"></canvas>
+    <div id="caption">BIOLUMINESCENT BAY</div>
+  </div>
+</div>
+<script>
+  // One endless evening. Three registered plates of the same painting —
+  // golden, dusk, night — crossfade on a 54-second clock so the light
+  // TRAVELS: gold gives way to dusk, dusk deepens into a night where the
+  // water's own glow takes over, then the light slowly returns. Over the
+  // plates, the bay stays alive: sparkle motes stream across the water
+  // toward you, fireflies wander the mangroves, stars come out, and the
+  // swirls breathe. The camera never moves.
+  (function(){
+    if (/(^|[#&])wall(?:nb)?([&#]|$)/.test(location.hash || '')) document.body.classList.add('wall');
+    var frame = document.getElementById('frame');
+    var pG = document.getElementById('pGolden'), pD = document.getElementById('pDusk'), pN = document.getElementById('pNight');
+    var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    var CYCLE = 54000;
+    // phase stops: [t, wGolden, wDusk, wNight] — weights always sum to 1
+    var STOPS = [
+      [0.00, 1, 0, 0], [0.18, 0.15, 0.85, 0], [0.30, 0, 1, 0],
+      [0.46, 0, 0.15, 0.85], [0.56, 0, 0, 1], [0.74, 0, 0, 1],
+      [0.86, 0, 1, 0], [0.95, 0.6, 0.4, 0], [1.00, 1, 0, 0]
+    ];
+    function weights(p){
+      for (var i = 0; i < STOPS.length - 1; i++){
+        var a = STOPS[i], b = STOPS[i + 1];
+        if (p >= a[0] && p <= b[0]){
+          var k = (p - a[0]) / Math.max(1e-6, b[0] - a[0]);
+          k = k * k * (3 - 2 * k);
+          return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k];
+        }
+      }
+      return [1, 0, 0];
+    }
+    var W = 0, H = 0;
+    function size(){
+      var r = frame.getBoundingClientRect();
+      var dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      W = Math.max(2, Math.round(r.width * dpr)); H = Math.max(2, Math.round(r.height * dpr));
+      cv.width = W; cv.height = H;
+    }
+    size(); window.addEventListener('resize', size);
+    function rnd(a, b){ return a + Math.random() * (b - a); }
+    var small = window.innerWidth < 700;
+    // --- streaming sparkle motes on the water: spawn far, stream toward
+    // the viewer, growing as they come — the bay's own current of light.
+    var motes = [], NM = small ? 80 : 130;
+    function newMote(seed){
+      return { x: rnd(0.06, 0.94), y: seed ? rnd(0.36, 0.99) : rnd(0.36, 0.48),
+               s: rnd(0.5, 1), tw: rnd(0, 6.28), ts: rnd(0.6, 1.8) };
+    }
+    for (var i = 0; i < NM; i++) motes.push(newMote(true));
+    // --- fireflies over the mangroves
+    var flies = [], NF = small ? 18 : 26;
+    for (var j = 0; j < NF; j++){
+      var left = Math.random() < 0.55;
+      flies.push({ bx: left ? rnd(0.02, 0.30) : rnd(0.70, 0.98), by: rnd(0.05, 0.36),
+                   ax: rnd(0.008, 0.03), ay: rnd(0.006, 0.02), fx: rnd(0.1, 0.35), fy: rnd(0.1, 0.3),
+                   px: rnd(0, 6.28), py: rnd(0, 6.28), bl: rnd(0.4, 1.1), bp: rnd(0, 6.28) });
+    }
+    // --- stars (sky only), fixed seats, they arrive with the night
+    var stars = [];
+    for (var s = 0; s < 90; s++) stars.push({ x: Math.random(), y: Math.pow(Math.random(), 1.4) * 0.25, r: rnd(0.6, 1.5), p: rnd(0, 6.28), f: rnd(0.5, 1.4) });
+    // --- glow-pulse anchors on the swirls
+    var pulses = [ [0.30, 0.74, 0.16], [0.55, 0.84, 0.20], [0.76, 0.68, 0.13], [0.44, 0.93, 0.18], [0.86, 0.88, 0.12], [0.16, 0.62, 0.10] ];
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var t0 = performance.now();
+    function frameLoop(now){
+      var t = (now - t0) / 1000;
+      var w = weights(((now - t0) % CYCLE) / CYCLE);
+      var wG = w[0], wD = w[1], wN = w[2];
+      pD.style.opacity = String(wD / Math.max(1e-4, wG + wD));
+      pN.style.opacity = String(wN);
+      ctx.clearRect(0, 0, W, H);
+      var glowAmt = 0.30 + 0.70 * wN + 0.25 * wD;   // the water glows harder as it darkens
+      // swirl glow pulses (additive, seated on the painted swirls)
+      ctx.globalCompositeOperation = 'lighter';
+      for (var q = 0; q < pulses.length; q++){
+        var pu = pulses[q], cx = pu[0] * W, cy = pu[1] * H, rad = pu[2] * W;
+        var al = (0.045 + 0.035 * Math.sin(t * 0.7 + q * 1.7)) * glowAmt;
+        if (al <= 0.004) continue;
+        var gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+        gr.addColorStop(0, 'rgba(46,230,205,' + al.toFixed(3) + ')');
+        gr.addColorStop(1, 'rgba(46,230,205,0)');
+        ctx.fillStyle = gr; ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+      }
+      // streaming motes
+      ctx.globalCompositeOperation = 'source-over';
+      var dt = 1 / 60;
+      for (var m = 0; m < motes.length; m++){
+        var mo = motes[m];
+        var depth = (mo.y - 0.34) / 0.66;                 // 0 far .. 1 at the bow
+        mo.y += dt * 0.028 * (0.25 + depth * depth * 1.5) * mo.s;
+        mo.x += (mo.x - 0.5) * dt * 0.05 * (0.3 + depth);
+        if (mo.y > 1.0 || mo.x < -0.02 || mo.x > 1.02) motes[m] = mo = newMote(false);
+        var tw = 0.55 + 0.45 * Math.sin(t * mo.ts * 2 + mo.tw);
+        var alpha = (0.10 + 0.55 * depth) * tw * glowAmt;
+        if (alpha < 0.01) continue;
+        var rr = (0.7 + depth * 2.1) * mo.s * (W / 1100);
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(178,255,244,' + alpha.toFixed(3) + ')';
+        ctx.arc(mo.x * W, mo.y * H, Math.max(0.6, rr), 0, 6.2832);
+        ctx.fill();
+      }
+      // fireflies — a population of small warm lights, each on its own timing
+      for (var f = 0; f < flies.length; f++){
+        var fl = flies[f];
+        var fx = (fl.bx + Math.sin(t * fl.fx + fl.px) * fl.ax) * W;
+        var fy = (fl.by + Math.cos(t * fl.fy + fl.py) * fl.ay) * H;
+        var blink = Math.pow(0.5 + 0.5 * Math.sin(t * fl.bl + fl.bp), 3);
+        var fa = blink * (0.10 + 0.85 * wN + 0.30 * wD);
+        if (fa < 0.01) continue;
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(255,224,138,' + (fa * 0.9).toFixed(3) + ')';
+        ctx.arc(fx, fy, Math.max(0.8, W / 620), 0, 6.2832);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(255,214,110,' + (fa * 0.16).toFixed(3) + ')';
+        ctx.arc(fx, fy, Math.max(2.2, W / 200), 0, 6.2832);
+        ctx.fill();
+      }
+      // stars arrive with the night
+      if (wN > 0.02){
+        for (var k = 0; k < stars.length; k++){
+          var st = stars[k];
+          var sa = wN * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * st.f * 2 + st.p)));
+          ctx.beginPath();
+          ctx.fillStyle = 'rgba(255,255,255,' + (sa * 0.85).toFixed(3) + ')';
+          ctx.arc(st.x * W, st.y * H, st.r * (W / 1100), 0, 6.2832);
+          ctx.fill();
+        }
+      }
+      if (!reduced) requestAnimationFrame(frameLoop);
+    }
+    requestAnimationFrame(frameLoop);
+  })();
+</script>
+</body>
+</html>
