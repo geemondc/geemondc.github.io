@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Maple Rain Garden</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; background:#0b0908; }
+  body { font-family: Georgia, 'Times New Roman', serif; }
+  #fill { position:fixed; inset:0; background:url('still.jpg') center/cover no-repeat; filter:blur(26px) brightness(.6); transform:scale(1.18); }
+  #wrap { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  #frame { position:relative; aspect-ratio:16/9; width:min(100vw, 177.78dvh); max-height:100dvh; overflow:hidden; box-shadow:0 0 60px rgba(0,0,0,.55); background:#0b0908; }
+  .plate { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  #cv { position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:none; }
+  body.wall #caption { display:none; }
+  #caption { position:absolute; left:50%; top:2%; transform:translateX(-50%); white-space:nowrap; z-index:5;
+             background:rgba(22,14,10,.45); color:#ffd9a8; font-size:clamp(10px, 2.6vw, 13px); letter-spacing:2.5px;
+             padding:6px 14px; border-radius:999px; border:1px solid rgba(255,178,110,.45); pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="fill"></div>
+<div id="wrap">
+  <div id="frame">
+    <img class="plate" id="pGray" src="plate-gray.webp" alt="Maple Rain Garden in soft gray morning rain, the pavilion lit across the pond">
+    <img class="plate" id="pBright" src="plate-bright.webp" alt="Maple Rain Garden brightening, the maples catching fire through the rain">
+    <img class="plate" id="pDusk" src="plate-dusk.webp" alt="Maple Rain Garden in amber dusk rain, lanterns and windows glowing">
+    <canvas id="cv"></canvas>
+    <div id="caption">MAPLE RAIN GARDEN</div>
+  </div>
+</div>
+<script>
+  // The rain's moods, on a 70-second clock. Three registered plates
+  // of the same painting — gray morning rain, a brightening as the
+  // sun presses through cloud and the maples catch fire, and a deep
+  // amber dusk where the lanterns and pavilion windows become the
+  // warm focal lights — crossfade so the light TRAVELS and returns
+  // to gray. Over the plates the garden stays alive: rain streams
+  // through the whole frame in three depths, rings open on the pond
+  // without pause, the koi drift in the front shallows, maple leaves
+  // float toward you and spiral down from the branches, mist breathes
+  // between the far trees, and the little waterfall shimmers. The
+  // camera never moves.
+  (function(){
+    if (/(^|[#&])wall(?:nb)?([&#]|$)/.test(location.hash || '')) document.body.classList.add('wall');
+    var frame = document.getElementById('frame');
+    var pBright = document.getElementById('pBright'), pDusk = document.getElementById('pDusk');
+    var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    var CYCLE = 70000;
+    // phase stops: [t, wGray, wBright, wDusk] — weights always sum to 1
+    var STOPS = [
+      [0.00, 1, 0, 0], [0.22, 1, 0, 0], [0.42, 0, 1, 0],
+      [0.55, 0, 1, 0], [0.75, 0, 0, 1], [0.90, 0, 0, 1],
+      [1.00, 1, 0, 0]
+    ];
+    function weights(p){
+      for (var i = 0; i < STOPS.length - 1; i++){
+        var a = STOPS[i], b = STOPS[i + 1];
+        if (p >= a[0] && p <= b[0]){
+          var k = (p - a[0]) / Math.max(1e-6, b[0] - a[0]);
+          k = k * k * (3 - 2 * k);
+          return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k];
+        }
+      }
+      return [1, 0, 0];
+    }
+    var W = 0, H = 0;
+    function size(){
+      var r = frame.getBoundingClientRect();
+      var dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      W = Math.max(2, Math.round(r.width * dpr)); H = Math.max(2, Math.round(r.height * dpr));
+      cv.width = W; cv.height = H;
+    }
+    size(); window.addEventListener('resize', size);
+    function rnd(a, b){ return a + Math.random() * (b - a); }
+    var small = window.innerWidth < 700;
+
+    // --- koi: feathered cutouts of the painting's own fish, seated
+    // exactly over their painted selves. They drift a breath at a
+    // time on slow sine paths — the opaque core always covers the
+    // painted fish, so there is never a doubled koi, only a living
+    // one. The tail shimmer is a whisper of scale on the same clock.
+    var koiSpec = [
+      { src: 'koi-a.webp', cx: 0.624, cy: 0.907, w: 361 / 1920, h: 119 / 1080, ax: 0.0035, ay: 0.0022, sx: 0.110, sy: 0.083, px: 0.0, py: 2.1, rot: 0.030, shim: 2.3 },
+      { src: 'koi-b.webp', cx: 0.488, cy: 0.775, w: 246 / 1920, h: 123 / 1080, ax: 0.0030, ay: 0.0020, sx: 0.091, sy: 0.104, px: 1.7, py: 4.0, rot: 0.026, shim: 1.9 },
+      { src: 'koi-c.webp', cx: 0.763, cy: 0.845, w: 264 / 1920, h: 123 / 1080, ax: 0.0032, ay: 0.0021, sx: 0.099, sy: 0.088, px: 3.4, py: 0.8, rot: 0.028, shim: 2.1 },
+      { src: 'koi-d.webp', cx: 0.641, cy: 0.776, w: 141 / 1920, h:  90 / 1080, ax: 0.0026, ay: 0.0018, sx: 0.121, sy: 0.097, px: 5.2, py: 3.0, rot: 0.024, shim: 2.6 }
+    ];
+    var koi = [];
+    for (var ki = 0; ki < koiSpec.length; ki++){
+      var ks = koiSpec[ki], im = new Image();
+      im.src = ks.src;
+      ks.img = im; koi.push(ks);
+    }
+
+    // --- rain: the streaming layer, in three depths. Far rain is
+    // thin and slow, near rain long and fast; every drop carries its
+    // own threshold so the fall thickens as the bright phase presses
+    // through and eases again toward gray.
+    var rainLayers = [
+      { n: small ? 70 : 120, len: [0.010, 0.016], sp: [0.50, 0.66], a: 0.10, lw: 1.0 },
+      { n: small ? 50 :  85, len: [0.018, 0.027], sp: [0.72, 0.92], a: 0.16, lw: 1.2 },
+      { n: small ? 26 :  42, len: [0.030, 0.046], sp: [1.02, 1.30], a: 0.22, lw: 1.5 }
+    ];
+    var rain = [];
+    for (var li = 0; li < rainLayers.length; li++){
+      var L = rainLayers[li];
+      for (var di = 0; di < L.n; di++){
+        rain.push({ layer: li, x: Math.random(), y: Math.random(),
+                    len: rnd(L.len[0], L.len[1]), sp: rnd(L.sp[0], L.sp[1]),
+                    th: Math.random() });
+      }
+    }
+
+    // --- rain rings: seats across the open water, each keeping its
+    // own appointment book. A strike opens two concentric rings,
+    // squashed flat by the pond's perspective, just as the painting
+    // shows them.
+    var ringSeats = [
+      [0.30, 0.47], [0.42, 0.50], [0.55, 0.47], [0.68, 0.50], [0.80, 0.47],
+      [0.22, 0.55], [0.36, 0.58], [0.50, 0.55], [0.63, 0.58], [0.76, 0.55],
+      [0.88, 0.58], [0.30, 0.66], [0.45, 0.64], [0.58, 0.67], [0.72, 0.64],
+      [0.85, 0.68], [0.38, 0.74], [0.55, 0.73], [0.80, 0.76], [0.90, 0.80],
+      [0.48, 0.83], [0.70, 0.86], [0.88, 0.90], [0.60, 0.93]
+    ];
+    var rings = [];
+    for (var rs = 0; rs < ringSeats.length; rs++){
+      rings.push({ x: ringSeats[rs][0], y: ringSeats[rs][1], next: rnd(0, 6), live: [] });
+    }
+
+    // --- lanterns and windows: seats measured on the painting, each
+    // breathing on its own slow clock. Their glow eases while the
+    // bright phase holds and becomes the garden's warm heart at dusk.
+    var glows = [
+      { x: 0.957, y: 0.372, r: 0.036, s: 1.00, br: 0.50, bp: 0.0 },   // the great lantern, right
+      { x: 0.824, y: 0.368, r: 0.020, s: 0.80, br: 0.62, bp: 1.3 },
+      { x: 0.886, y: 0.370, r: 0.016, s: 0.70, br: 0.55, bp: 2.6 },
+      { x: 0.854, y: 0.362, r: 0.013, s: 0.60, br: 0.70, bp: 4.1 },
+      { x: 0.784, y: 0.356, r: 0.012, s: 0.55, br: 0.58, bp: 5.3 },
+      { x: 0.640, y: 0.362, r: 0.014, s: 0.65, br: 0.66, bp: 0.7 },
+      { x: 0.565, y: 0.358, r: 0.011, s: 0.50, br: 0.60, bp: 3.3 },
+      { x: 0.694, y: 0.297, r: 0.058, s: 0.85, br: 0.42, bp: 2.0 },   // pavilion windows
+      { x: 0.756, y: 0.303, r: 0.030, s: 0.60, br: 0.48, bp: 4.8 }
+    ];
+    // glints: the pavilion's reflection column, twinkling on the water
+    var glints = [], NG = small ? 36 : 54;
+    for (var g = 0; g < NG; g++){
+      glints.push({ x: 0.60 + 0.17 * Math.random(), y: 0.415 + 0.15 * Math.pow(Math.random(), 1.3),
+                    len: rnd(3, 11), f: rnd(1.2, 4.0), p: rnd(0, 6.28) });
+    }
+
+    // --- mist: broad soft bands breathing between the far trees,
+    // thick in the gray, thinned by the brightening, returning at dusk
+    var mistSpec = [
+      { y: 0.300, h: 0.060, sp:  0.0055, a: 0.17, w: 0.90 },
+      { y: 0.345, h: 0.075, sp: -0.0040, a: 0.14, w: 1.10 },
+      { y: 0.265, h: 0.050, sp:  0.0032, a: 0.11, w: 0.75 },
+      { y: 0.385, h: 0.055, sp: -0.0068, a: 0.10, w: 1.00 }
+    ];
+    var mists = [];
+    for (var mi = 0; mi < mistSpec.length; mi++){
+      var ms = mistSpec[mi];
+      mists.push({ y: ms.y, h: ms.h, sp: ms.sp, a: ms.a, w: ms.w, x: rnd(-0.2, 1.0) });
+    }
+
+    // --- maple leaves, drawn once to offscreen sprites in the
+    // painting's own colors: crimson, scarlet, gold
+    var leafCols = ['#c22e1f', '#d84a24', '#e07b2a', '#c9932b', '#a8232a'];
+    function leafSprite(col){
+      var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+      var x2 = c.getContext('2d');
+      x2.translate(32, 30);
+      x2.beginPath();
+      var spikes = 5, spread = Math.PI * 0.98, start = -Math.PI / 2 - spread / 2;
+      for (var i = 0; i < spikes * 2; i++){
+        var ang = start + spread * (i / (spikes * 2 - 1));
+        var rad = (i % 2 === 0) ? 24 : 10.5;
+        var px = Math.cos(ang) * rad, py = Math.sin(ang) * rad;
+        if (i === 0) x2.moveTo(px, py); else x2.lineTo(px, py);
+      }
+      x2.lineTo(2.5, 14); x2.lineTo(3, 26); x2.lineTo(-3, 26); x2.lineTo(-2.5, 14);
+      x2.closePath();
+      x2.fillStyle = col; x2.fill();
+      x2.strokeStyle = 'rgba(60,10,5,0.35)'; x2.lineWidth = 1.5; x2.stroke();
+      return c;
+    }
+    var leafImgs = [];
+    for (var lc = 0; lc < leafCols.length; lc++) leafImgs.push(leafSprite(leafCols[lc]));
+
+    // floating leaves: on the surface, drifting toward the viewer,
+    // growing as they come, rocking gently on the rain
+    var floats = [], NFL = small ? 9 : 14;
+    function newFloat(seed){
+      return { x: rnd(0.16, 0.97), y: seed ? rnd(0.44, 0.97) : rnd(0.43, 0.52),
+               sp: rnd(0.006, 0.013), img: leafImgs[(Math.random() * leafImgs.length) | 0],
+               rot: rnd(0, 6.28), rp: rnd(0, 6.28), rs: rnd(0.3, 0.7), drift: rnd(-0.004, 0.004) };
+    }
+    for (var fi = 0; fi < NFL; fi++) floats.push(newFloat(true));
+    // falling leaves: spiraling down from the maples, fading where
+    // they meet the water, then another takes their place
+    var falls = [], NFA = small ? 5 : 7;
+    function newFall(seed){
+      return { x: rnd(0.05, 0.98), y: seed ? rnd(-0.02, 0.5) : rnd(-0.06, -0.02),
+               land: rnd(0.46, 0.95), sp: rnd(0.028, 0.05),
+               img: leafImgs[(Math.random() * leafImgs.length) | 0],
+               ph: rnd(0, 6.28), sway: rnd(0.008, 0.02), rot: rnd(0, 6.28), rs: rnd(0.8, 1.6),
+               size: rnd(0.014, 0.024) };
+    }
+    for (var fa = 0; fa < NFA; fa++) falls.push(newFall(true));
+
+    // --- the waterfall's seat, far left: its shimmer lives here
+    var FALLS = [0.234, 0.375];
+
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var t0 = performance.now(), last = performance.now();
+    function frameLoop(now){
+      var t = (now - t0) / 1000;
+      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      var w = weights(((now - t0) % CYCLE) / CYCLE);
+      var wG = w[0], wB = w[1], wD = w[2];
+      pBright.style.opacity = String(wB / Math.max(1e-4, wG + wB));
+      pDusk.style.opacity = String(wD);
+      // the day's shape, in numbers the systems all read
+      var glowAmt = 0.30 * wG + 0.13 * wB + 0.62 * wD;        // lanterns ease in bright, rule at dusk
+      var mistAmt = 0.95 * wG + 0.28 * wB + 0.65 * wD;
+      var rainAmt = 0.78 * wG + 1.15 * wB + 0.92 * wD;        // the fall thickens as the sun presses through
+      ctx.clearRect(0, 0, W, H);
+      var unit = W / 1100;
+      var i, k;
+
+      // --- koi: drifting under the surface, before rings and rain
+      for (i = 0; i < koi.length; i++){
+        var ko = koi[i];
+        if (!ko.img.complete || !ko.img.naturalWidth) continue;
+        var kx = (ko.cx + Math.sin(t * ko.sx + ko.px) * ko.ax) * W;
+        var ky = (ko.cy + Math.sin(t * ko.sy + ko.py) * ko.ay) * H;
+        var kw = ko.w * W, kh = ko.h * H;
+        ctx.save();
+        ctx.translate(kx, ky);
+        ctx.rotate(Math.sin(t * ko.sx * 0.9 + ko.px) * ko.rot);
+        ctx.scale(1 + 0.010 * Math.sin(t * ko.shim + ko.px * 2), 1);
+        ctx.globalAlpha = 0.97;
+        ctx.drawImage(ko.img, -kw / 2, -kh / 2, kw, kh);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+
+      // --- lantern + window glows, breathing through the mist
+      ctx.globalCompositeOperation = 'lighter';
+      for (i = 0; i < glows.length; i++){
+        var gl2 = glows[i];
+        var breathe = 0.84 + 0.16 * Math.sin(t * gl2.br * 2 + gl2.bp);
+        var ga = glowAmt * gl2.s * breathe;
+        if (ga < 0.012) continue;
+        var gx = gl2.x * W, gy = gl2.y * H, gRad = gl2.r * W;
+        var gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, gRad);
+        gg.addColorStop(0, 'rgba(255,186,96,' + (ga * 0.55).toFixed(3) + ')');
+        gg.addColorStop(0.5, 'rgba(255,158,70,' + (ga * 0.20).toFixed(3) + ')');
+        gg.addColorStop(1, 'rgba(255,140,60,0)');
+        ctx.fillStyle = gg; ctx.fillRect(gx - gRad, gy - gRad, gRad * 2, gRad * 2);
+      }
+      // the pavilion's reflection, glinting on the water below it
+      var glintAmt = 0.15 + 0.55 * wD + 0.25 * wB;
+      for (i = 0; i < glints.length; i++){
+        var gt = glints[i];
+        var tw = Math.pow(0.5 + 0.5 * Math.sin(t * gt.f * 2 + gt.p), 2);
+        var ta = tw * glintAmt * 0.45;
+        if (ta < 0.012) continue;
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(255,196,110,' + ta.toFixed(3) + ')';
+        ctx.ellipse(gt.x * W, gt.y * H, gt.len * unit * (0.4 + 0.6 * gt.y), Math.max(0.7, W / 1700), 0, 0, 6.2832);
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+
+      // --- the waterfall shimmers: soft light on falling water
+      var wfA = 0.05 + 0.10 * wB + 0.05 * wD;
+      var wfx = FALLS[0] * W, wfy = FALLS[1] * H;
+      ctx.save();
+      ctx.translate(wfx, wfy); ctx.scale(0.45, 1);
+      var wfr = 0.055 * H;
+      var wfg = ctx.createRadialGradient(0, 0, 0, 0, 0, wfr);
+      wfg.addColorStop(0, 'rgba(240,248,255,' + wfA.toFixed(3) + ')');
+      wfg.addColorStop(1, 'rgba(240,248,255,0)');
+      ctx.fillStyle = wfg; ctx.fillRect(-wfr, -wfr, wfr * 2, wfr * 2);
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(245,250,255,0.5)';
+      for (i = 0; i < 3; i++){
+        var wob = Math.sin(t * (1.3 + i * 0.47) + i * 2.1);
+        ctx.globalAlpha = 0.05 + 0.05 * (0.5 + 0.5 * wob) + 0.04 * wB;
+        ctx.lineWidth = Math.max(0.7, 1.0 * unit);
+        ctx.beginPath();
+        var wx = wfx + (i - 1) * 0.006 * W;
+        ctx.moveTo(wx, wfy - 0.045 * H);
+        ctx.lineTo(wx + 0.002 * W * wob, wfy + 0.045 * H);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // --- mist: broad soft bands sliding between the far trees
+      if (mistAmt > 0.02){
+        for (i = 0; i < mists.length; i++){
+          var mb = mists[i];
+          mb.x += dt * mb.sp;
+          if (mb.x > 1.25) mb.x = -0.45; if (mb.x < -0.45) mb.x = 1.25;
+          var ma = mistAmt * mb.a;
+          if (ma < 0.008) continue;
+          var mx = mb.x * W, my = mb.y * H, mRad = mb.w * W * 0.5;
+          ctx.save();
+          ctx.translate(mx, my); ctx.scale(1, (mb.h * H) / mRad);
+          var mg = ctx.createRadialGradient(0, 0, 0, 0, 0, mRad);
+          mg.addColorStop(0, 'rgba(238,242,246,' + ma.toFixed(3) + ')');
+          mg.addColorStop(0.7, 'rgba(238,242,246,' + (ma * 0.45).toFixed(3) + ')');
+          mg.addColorStop(1, 'rgba(238,242,246,0)');
+          ctx.fillStyle = mg;
+          ctx.fillRect(-mRad, -mRad, mRad * 2, mRad * 2);
+          ctx.restore();
+        }
+      }
+
+      // --- rain rings: the pond answers the rain, ring after ring
+      var ringRate = 0.55 + 0.75 * rainAmt;
+      for (i = 0; i < rings.length; i++){
+        var seat = rings[i];
+        seat.next -= dt * ringRate;
+        if (seat.next <= 0){
+          seat.live.push({ age: 0 });
+          seat.next = rnd(2.5, 7);
+        }
+        for (k = seat.live.length - 1; k >= 0; k--){
+          var rg = seat.live[k];
+          rg.age += dt;
+          var life = 2.6, kk = rg.age / life;
+          if (kk >= 1){ seat.live.splice(k, 1); continue; }
+          var rr = (0.004 + 0.030 * kk) * W;
+          var ra = Math.pow(1 - kk, 1.4) * 0.34;
+          if (ra < 0.008) continue;
+          ctx.beginPath();
+          ctx.strokeStyle = 'rgba(240,246,250,' + ra.toFixed(3) + ')';
+          ctx.lineWidth = Math.max(0.8, 1.1 * unit);
+          ctx.ellipse(seat.x * W, seat.y * H, rr, rr * 0.38, 0, 0, 6.2832);
+          ctx.stroke();
+          if (kk > 0.18){
+            var r2 = rr * 0.6;
+            ctx.beginPath();
+            ctx.strokeStyle = 'rgba(240,246,250,' + (ra * 0.55).toFixed(3) + ')';
+            ctx.ellipse(seat.x * W, seat.y * H, r2, r2 * 0.38, 0, 0, 6.2832);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // --- floating leaves: riding the surface toward the viewer
+      for (i = 0; i < floats.length; i++){
+        var fl = floats[i];
+        fl.y += dt * fl.sp * (0.4 + fl.y);
+        fl.x += dt * fl.drift + Math.sin(t * 0.5 + fl.rp) * 0.00004;
+        if (fl.y > 0.995){ floats[i] = newFloat(false); continue; }
+        var fs = (0.010 + 0.020 * Math.pow(Math.max(0, (fl.y - 0.43) / 0.57), 1.4)) * W;
+        ctx.save();
+        ctx.translate(fl.x * W, fl.y * H);
+        ctx.rotate(fl.rot + Math.sin(t * fl.rs + fl.rp) * 0.35);
+        ctx.globalAlpha = 0.92;
+        ctx.drawImage(fl.img, -fs / 2, -fs / 2, fs, fs);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+
+      // --- falling leaves: spiraling down from the maples
+      for (i = 0; i < falls.length; i++){
+        var fa2 = falls[i];
+        fa2.y += dt * fa2.sp;
+        if (fa2.y >= fa2.land){ falls[i] = newFall(false); continue; }
+        var fade = Math.min(1, (fa2.land - fa2.y) / 0.05);
+        var fx = fa2.x + Math.sin(t * 1.4 + fa2.ph) * fa2.sway * Math.min(1, (fa2.y + 0.06) * 3);
+        var fsz = fa2.size * W * (0.7 + 0.5 * Math.max(0, fa2.y));
+        ctx.save();
+        ctx.translate(fx * W, fa2.y * H);
+        ctx.rotate(fa2.rot + t * fa2.rs);
+        ctx.globalAlpha = 0.95 * Math.max(0, fade);
+        ctx.drawImage(fa2.img, -fsz / 2, -fsz / 2, fsz, fsz);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+
+      // --- rain: three depths of silver threads over everything
+      ctx.lineCap = 'round';
+      for (var rl = 0; rl < rainLayers.length; rl++){
+        var lay = rainLayers[rl];
+        ctx.strokeStyle = 'rgba(222,234,246,' + lay.a.toFixed(3) + ')';
+        ctx.lineWidth = Math.max(0.7, lay.lw * unit * 0.9);
+        ctx.beginPath();
+        for (i = 0; i < rain.length; i++){
+          var dr2 = rain[i];
+          if (dr2.layer !== rl) continue;
+          if (dr2.th > rainAmt) continue;
+          dr2.y += dt * dr2.sp;
+          dr2.x -= dt * dr2.sp * 0.055;
+          if (dr2.y > 1.02){ dr2.y = -0.03; dr2.x = Math.random(); }
+          if (dr2.x < -0.02) dr2.x += 1.04;
+          var dx = dr2.x * W, dy = dr2.y * H, dl = dr2.len * H;
+          ctx.moveTo(dx, dy);
+          ctx.lineTo(dx - dl * 0.055, dy + dl);
+        }
+        ctx.stroke();
+      }
+      if (!reduced) requestAnimationFrame(frameLoop);
+    }
+    requestAnimationFrame(frameLoop);
+  })();
+</script>
+</body>
+</html>

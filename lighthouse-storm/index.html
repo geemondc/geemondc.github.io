@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Storm-Clearing Lighthouse</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; background:#07090f; }
+  body { font-family: Georgia, 'Times New Roman', serif; }
+  #fill { position:fixed; inset:0; background:url('still.jpg') center/cover no-repeat; filter:blur(26px) brightness(.55); transform:scale(1.18); }
+  #wrap { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  #frame { position:relative; aspect-ratio:16/9; width:min(100vw, 177.78dvh); max-height:100dvh; overflow:hidden; box-shadow:0 0 60px rgba(0,0,0,.55); background:#07090f; }
+  .plate { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  #cv { position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:none; }
+  body.wall #caption { display:none; }
+  #caption { position:absolute; left:50%; top:2%; transform:translateX(-50%); white-space:nowrap; z-index:5;
+             background:rgba(10,14,24,.45); color:#ffd9a8; font-size:clamp(10px, 2.6vw, 13px); letter-spacing:2.5px;
+             padding:6px 14px; border-radius:999px; border:1px solid rgba(255,190,110,.45); pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="fill"></div>
+<div id="wrap">
+  <div id="frame">
+    <img class="plate" id="pStorm" src="plate-storm.webp" alt="A lighthouse on its rocky island in storm-gold, the clouds tearing open over a restless sea">
+    <img class="plate" id="pBright" src="plate-bright.webp" alt="The storm cleared, golden light flooding the sea and the lighthouse point">
+    <img class="plate" id="pDusk" src="plate-dusk.webp" alt="Dusk at the lighthouse, the lamp blazing over a dark sea, the cottage windows warm">
+    <canvas id="cv"></canvas>
+    <div id="caption">STORM-CLEARING LIGHTHOUSE</div>
+  </div>
+</div>
+<script>
+  // The clearing, on a 70-second clock. Three registered plates of
+  // the same painting — storm-gold, the tear widened and the light
+  // flooding warm, and a deep dusk where the lamp takes over —
+  // crossfade so the light TRAVELS out and back. Over the plates the
+  // point stays alive: the beam sweeps its slow circle from the
+  // lamp, gulls stream past at three depths, the glitter path
+  // shimmers along the sun line, spray sparkles on the crash rocks
+  // in rhythmic sets, the rainbow ghost breathes in the right-hand
+  // spray, the cottage windows warm, and the torn cloud edges glow.
+  // The camera never moves.
+  (function(){
+    if (/(^|[#&])wall(?:nb)?([&#]|$)/.test(location.hash || '')) document.body.classList.add('wall');
+    var frame = document.getElementById('frame');
+    var pBright = document.getElementById('pBright'), pDusk = document.getElementById('pDusk');
+    var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    var CYCLE = 70000;
+    // phase stops: [t, wStorm, wBright, wDusk] — weights sum to 1
+    var STOPS = [
+      [0.00, 1, 0, 0], [0.16, 1, 0, 0], [0.40, 0, 1, 0],
+      [0.52, 0, 1, 0], [0.74, 0, 0, 1], [0.88, 0, 0, 1],
+      [1.00, 1, 0, 0]
+    ];
+    function weights(p){
+      for (var i = 0; i < STOPS.length - 1; i++){
+        var a = STOPS[i], b = STOPS[i + 1];
+        if (p >= a[0] && p <= b[0]){
+          var k = (p - a[0]) / Math.max(1e-6, b[0] - a[0]);
+          k = k * k * (3 - 2 * k);
+          return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k];
+        }
+      }
+      return [1, 0, 0];
+    }
+    var W = 0, H = 0;
+    function size(){
+      var r = frame.getBoundingClientRect();
+      var dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      W = Math.max(2, Math.round(r.width * dpr)); H = Math.max(2, Math.round(r.height * dpr));
+      cv.width = W; cv.height = H;
+    }
+    size(); window.addEventListener('resize', size);
+    function rnd(a, b){ return a + Math.random() * (b - a); }
+    var small = window.innerWidth < 700;
+
+    // seats measured on the painting itself
+    var LAMP = { x: 0.657, y: 0.179 };
+    var SUN  = { x: 0.335, y: 0.308 };
+
+    // --- the beam: a soft volumetric cone rendered once to a
+    // sprite — bright at the lamp, dissolving along its length,
+    // feathered at both edges — then rotated about the lamp seat.
+    // A fainter counter-cone rides opposite, the way a real
+    // rotating lens throws its spill. One full sweep: 24 seconds.
+    var beamSprite = (function(){
+      var c = document.createElement('canvas'); c.width = 1100; c.height = 260;
+      var x2 = c.getContext('2d');
+      var g = x2.createLinearGradient(0, 0, 1100, 0);
+      g.addColorStop(0.00, 'rgba(255,232,175,0.95)');
+      g.addColorStop(0.25, 'rgba(255,222,150,0.55)');
+      g.addColorStop(0.65, 'rgba(255,214,140,0.20)');
+      g.addColorStop(1.00, 'rgba(255,210,130,0)');
+      x2.fillStyle = g;
+      x2.beginPath();
+      x2.moveTo(6, 130);
+      x2.lineTo(1100, 8);
+      x2.lineTo(1100, 252);
+      x2.closePath();
+      x2.fill();
+      // feather the cone's long edges away
+      x2.globalCompositeOperation = 'destination-in';
+      var v = x2.createLinearGradient(0, 0, 0, 260);
+      v.addColorStop(0.00, 'rgba(0,0,0,0)');
+      v.addColorStop(0.30, 'rgba(0,0,0,1)');
+      v.addColorStop(0.70, 'rgba(0,0,0,1)');
+      v.addColorStop(1.00, 'rgba(0,0,0,0)');
+      x2.fillStyle = v; x2.fillRect(0, 0, 1100, 260);
+      return c;
+    })();
+
+    // --- the rainbow ghost: concentric soft arcs rendered once,
+    // seated in the right-hand spray where the painting keeps its
+    // own faint bow. It breathes with the bright phase only.
+    var bowSprite = (function(){
+      var c = document.createElement('canvas'); c.width = 560; c.height = 560;
+      var x2 = c.getContext('2d');
+      var cols = ['rgba(255,90,70,', 'rgba(255,160,60,', 'rgba(255,225,110,',
+                  'rgba(120,220,130,', 'rgba(90,150,255,', 'rgba(160,110,230,'];
+      x2.lineCap = 'round';
+      for (var pass = 0; pass < 3; pass++){
+        for (var i = 0; i < cols.length; i++){
+          x2.beginPath();
+          x2.strokeStyle = cols[i] + (pass === 1 ? '0.20)' : '0.07)');
+          x2.lineWidth = pass === 1 ? 13 : 22;
+          x2.arc(90, 500, 400 - i * 17, -1.25, -0.18);
+          x2.stroke();
+        }
+      }
+      return c;
+    })();
+
+    // --- gulls: three depths, each bird on its own crossing —
+    // far birds small and slow, near birds large and quick, all
+    // riding a sine bob with their own flap clock. They stream
+    // while the storm and the gold hold; at dusk they settle away.
+    var gullBands = [
+      { n: small ? 4 : 6, size: [0.010, 0.016], sp: [0.008, 0.014], a: 0.50, y: [0.05, 0.30] },
+      { n: small ? 3 : 5, size: [0.019, 0.028], sp: [0.016, 0.024], a: 0.75, y: [0.04, 0.34] },
+      { n: small ? 2 : 3, size: [0.038, 0.052], sp: [0.028, 0.040], a: 0.92, y: [0.03, 0.26] }
+    ];
+    var gulls = [];
+    function newGull(band, seed){
+      var B = gullBands[band];
+      var dir = Math.random() < 0.78 ? 1 : -1;
+      return { band: band, dir: dir,
+               x: seed ? Math.random() : (dir > 0 ? -0.08 : 1.08),
+               y: rnd(B.y[0], B.y[1]), size: rnd(B.size[0], B.size[1]),
+               sp: rnd(B.sp[0], B.sp[1]) * dir, bobF: rnd(0.25, 0.5), bobP: rnd(0, 6.28),
+               bobA: rnd(0.006, 0.016), flapF: rnd(1.5, 2.4), flapP: rnd(0, 6.28) };
+    }
+    for (var gb = 0; gb < gullBands.length; gb++)
+      for (var gn = 0; gn < gullBands[gb].n; gn++) gulls.push(newGull(gb, true));
+
+    // --- the glitter path: gold glints crowded along the sun line,
+    // the path widening as the water nears. Each keeps its own
+    // twinkle clock; the whole path blazes in the bright phase and
+    // dies to near nothing at dusk, when the beam takes the sea.
+    var glints = [], NGL = small ? 70 : 120;
+    for (var g = 0; g < NGL; g++){
+      var gy = 0.385 + 0.585 * Math.pow(Math.random(), 0.8);
+      var gc = SUN.x + (gy - 0.38) * 0.055;
+      var gw = 0.012 + (gy - 0.38) * 0.085;
+      glints.push({ x: gc + rnd(-gw, gw), y: gy, len: rnd(3, 12),
+                    f: rnd(1.4, 4.4), p: rnd(0, 6.28) });
+    }
+
+    // --- spray sparkle: blink clusters seated on the painting's
+    // crash water — the foreground rocks, the mid waves, the
+    // island's feet. Each seat pulses in sets, the way waves
+    // arrive: a slow swell envelope over its own blink clocks.
+    var spraySeats = [
+      [0.065, 0.52, 0.0], [0.17, 0.60, 1.9], [0.30, 0.635, 3.7], [0.47, 0.66, 0.8],
+      [0.62, 0.695, 2.6], [0.78, 0.675, 4.4], [0.93, 0.66, 1.3], [0.60, 0.395, 5.2],
+      [0.86, 0.405, 3.1], [0.40, 0.86, 2.2], [0.70, 0.88, 5.6]
+    ];
+    var sprays = [];
+    for (var ss = 0; ss < spraySeats.length; ss++){
+      var seat = spraySeats[ss], cluster = [];
+      var per = small ? 3 : 5;
+      for (var sp2 = 0; sp2 < per; sp2++){
+        cluster.push({ dx: rnd(-0.028, 0.028), dy: rnd(-0.020, 0.020),
+                       f: rnd(1.8, 4.2), p: rnd(0, 6.28), s: rnd(0.5, 1.0) });
+      }
+      sprays.push({ x: seat[0], y: seat[1], ph: seat[2], dots: cluster });
+    }
+
+    // --- cottage windows: seats measured on the painting, each
+    // breathing on its own slow clock, warming as dusk deepens
+    var glows = [
+      { x: 0.697, y: 0.313, r: 0.011, s: 0.85, br: 0.55, bp: 0.4 },
+      { x: 0.711, y: 0.318, r: 0.011, s: 0.90, br: 0.63, bp: 2.2 },
+      { x: 0.706, y: 0.331, r: 0.009, s: 0.75, br: 0.48, bp: 4.0 },
+      { x: 0.705, y: 0.317, r: 0.034, s: 0.45, br: 0.40, bp: 1.1 }   // the cottage's whole warm halo
+    ];
+
+    // --- torn cloud edges: broad warm glows seated along the
+    // tear's rim, breathing slowly — they blaze as the light
+    // floods through and gutter out at dusk
+    var rims = [
+      { x: 0.13, y: 0.10, r: 0.16, s: 0.55, br: 0.21, bp: 0.0 },
+      { x: 0.25, y: 0.05, r: 0.19, s: 0.65, br: 0.17, bp: 2.4 },
+      { x: 0.37, y: 0.13, r: 0.15, s: 0.60, br: 0.24, bp: 4.2 },
+      { x: 0.46, y: 0.21, r: 0.12, s: 0.45, br: 0.19, bp: 1.3 }
+    ];
+
+    // --- stars: small, soft, round, white — in the cleared sky
+    // only, arriving with the dusk. (Skill law: never squares,
+    // never confetti, sky only.)
+    var stars = [], NST = small ? 70 : 110;
+    for (var st = 0; st < NST; st++){
+      stars.push({ x: Math.random(), y: Math.pow(Math.random(), 1.6) * 0.24,
+                   r: rnd(0.6, 1.5), f: rnd(0.4, 1.6), p: rnd(0, 6.28) });
+    }
+
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var t0 = performance.now(), last = performance.now();
+    function frameLoop(now){
+      var t = (now - t0) / 1000;
+      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      var w = weights(((now - t0) % CYCLE) / CYCLE);
+      var wS = w[0], wB = w[1], wD = w[2];
+      pBright.style.opacity = String(wB / Math.max(1e-4, wS + wB));
+      pDusk.style.opacity = String(wD);
+      // the clearing's shape, in numbers the systems all read
+      var beamAmt   = 0.30 * wS + 0.45 * wB + 1.00 * wD;   // the beam rules the dusk
+      var glitterAmt = 0.55 * wS + 1.00 * wB + 0.08 * wD;  // the sun path dies at dusk
+      var glowAmt   = 0.22 * wS + 0.30 * wB + 0.66 * wD;   // windows warm as it darkens
+      var rimAmt    = 0.50 * wS + 1.00 * wB + 0.12 * wD;   // cloud edges blaze in the flood
+      var gullAmt   = 1.00 * wS + 1.00 * wB + 0.18 * wD;   // gulls settle at dusk
+      ctx.clearRect(0, 0, W, H);
+      var unit = W / 1100;
+      var i;
+
+      // --- torn cloud edges, breathing warm along the tear
+      ctx.globalCompositeOperation = 'lighter';
+      for (i = 0; i < rims.length; i++){
+        var rm = rims[i];
+        var ra = rimAmt * rm.s * (0.82 + 0.18 * Math.sin(t * rm.br * 2 + rm.bp)) * 0.30;
+        if (ra < 0.012) continue;
+        var rx = rm.x * W, ry = rm.y * H, rRad = rm.r * W;
+        var rg = ctx.createRadialGradient(rx, ry, 0, rx, ry, rRad);
+        rg.addColorStop(0, 'rgba(255,176,92,' + ra.toFixed(3) + ')');
+        rg.addColorStop(1, 'rgba(255,150,70,0)');
+        ctx.fillStyle = rg; ctx.fillRect(rx - rRad, ry - rRad, rRad * 2, rRad * 2);
+      }
+
+      // --- the beam: sweeping its slow circle from the lamp
+      var lampX = LAMP.x * W, lampY = LAMP.y * H;
+      var ang = (t / 24) * Math.PI * 2;
+      var beamLen = W * 0.98, beamH = beamLen * 0.235;
+      ctx.save();
+      ctx.translate(lampX, lampY);
+      ctx.rotate(ang);
+      ctx.globalAlpha = Math.max(0, beamAmt) * 0.52;
+      ctx.drawImage(beamSprite, 0, -beamH / 2, beamLen, beamH);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(lampX, lampY);
+      ctx.rotate(ang + Math.PI);
+      ctx.globalAlpha = Math.max(0, beamAmt) * 0.17;
+      ctx.drawImage(beamSprite, 0, -beamH / 2, beamLen, beamH);
+      ctx.restore();
+      ctx.globalAlpha = 1;
+      // the lamp's own halo, breathing at the seat of the light
+      var haloA = (0.16 + 0.50 * beamAmt) * (0.88 + 0.12 * Math.sin(t * 1.7));
+      var hRad = 0.052 * W;
+      var hg = ctx.createRadialGradient(lampX, lampY, 0, lampX, lampY, hRad);
+      hg.addColorStop(0, 'rgba(255,214,130,' + (haloA * 0.75).toFixed(3) + ')');
+      hg.addColorStop(0.4, 'rgba(255,196,105,' + (haloA * 0.30).toFixed(3) + ')');
+      hg.addColorStop(1, 'rgba(255,180,90,0)');
+      ctx.fillStyle = hg; ctx.fillRect(lampX - hRad, lampY - hRad, hRad * 2, hRad * 2);
+
+      // --- cottage windows, breathing warm
+      for (i = 0; i < glows.length; i++){
+        var gl2 = glows[i];
+        var ga = glowAmt * gl2.s * (0.84 + 0.16 * Math.sin(t * gl2.br * 2 + gl2.bp));
+        if (ga < 0.012) continue;
+        var gx = gl2.x * W, gy2 = gl2.y * H, gRad = gl2.r * W;
+        var gg = ctx.createRadialGradient(gx, gy2, 0, gx, gy2, gRad);
+        gg.addColorStop(0, 'rgba(255,190,100,' + (ga * 0.60).toFixed(3) + ')');
+        gg.addColorStop(0.5, 'rgba(255,160,72,' + (ga * 0.22).toFixed(3) + ')');
+        gg.addColorStop(1, 'rgba(255,140,60,0)');
+        ctx.fillStyle = gg; ctx.fillRect(gx - gRad, gy2 - gRad, gRad * 2, gRad * 2);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+
+      // --- stars arrive with the dusk, in the cleared sky only
+      if (wD > 0.03){
+        for (i = 0; i < stars.length; i++){
+          var so = stars[i];
+          var tw = 0.55 + 0.45 * Math.sin(t * so.f * 2 + so.p);
+          var sa = wD * tw * 0.85;
+          if (sa < 0.02) continue;
+          ctx.beginPath();
+          ctx.fillStyle = 'rgba(255,255,255,' + sa.toFixed(3) + ')';
+          ctx.arc(so.x * W, so.y * H, so.r * unit, 0, 6.2832);
+          ctx.fill();
+        }
+      }
+
+      // --- the rainbow ghost breathes in the right-hand spray
+      var bowA = wB * 0.42 * (0.72 + 0.28 * Math.sin(t * 0.45 + 1.0));
+      if (bowA > 0.015){
+        var bw = 0.34 * W, bh = 0.34 * H;
+        ctx.save();
+        ctx.globalAlpha = bowA;
+        ctx.translate(0.995 * W, 0.86 * H);
+        ctx.rotate(-0.10);
+        ctx.drawImage(bowSprite, -bw, -bh, bw, bh);
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+
+      // --- gulls stream past at three depths
+      if (gullAmt > 0.03){
+        ctx.lineCap = 'round';
+        for (i = 0; i < gulls.length; i++){
+          var gu = gulls[i];
+          gu.x += dt * gu.sp;
+          if (gu.dir > 0 && gu.x > 1.09) gulls[i] = newGull(gu.band, false);
+          if (gu.dir < 0 && gu.x < -0.09) gulls[i] = newGull(gu.band, false);
+          var band = gullBands[gu.band];
+          var gxp = gu.x * W;
+          var gyp = (gu.y + Math.sin(t * gu.bobF * 2 + gu.bobP) * gu.bobA) * H;
+          var gs = gu.size * W;
+          var flap = Math.sin(t * gu.flapF * 2 + gu.flapP);
+          var tipY = -flap * gs * 0.42;
+          var shade = gu.band === 2 ? '235,240,246' : '215,222,232';
+          ctx.strokeStyle = 'rgba(' + shade + ',' + (band.a * gullAmt).toFixed(3) + ')';
+          ctx.lineWidth = Math.max(0.8, gs * 0.14);
+          ctx.beginPath();
+          ctx.moveTo(gxp - gs, gyp + tipY);
+          ctx.quadraticCurveTo(gxp - gs * 0.45, gyp - gs * 0.18 - Math.abs(tipY) * 0.4, gxp, gyp);
+          ctx.quadraticCurveTo(gxp + gs * 0.45, gyp - gs * 0.18 - Math.abs(tipY) * 0.4, gxp + gs, gyp + tipY);
+          ctx.stroke();
+        }
+      }
+
+      // --- the glitter path shimmers along the sun line
+      ctx.globalCompositeOperation = 'lighter';
+      for (i = 0; i < glints.length; i++){
+        var gt = glints[i];
+        var tw2 = Math.pow(0.5 + 0.5 * Math.sin(t * gt.f * 2 + gt.p), 2);
+        var ta = tw2 * glitterAmt * 0.50;
+        if (ta < 0.012) continue;
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(255,206,110,' + ta.toFixed(3) + ')';
+        ctx.ellipse(gt.x * W, gt.y * H, gt.len * unit * (0.4 + 0.6 * gt.y), Math.max(0.7, W / 1700), 0, 0, 6.2832);
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+
+      // --- spray sparkle: white blinks on the crash water, in sets
+      var sprayLight = 0.45 + 0.55 * glitterAmt;
+      for (i = 0; i < sprays.length; i++){
+        var sc = sprays[i];
+        var swell = Math.pow(0.5 + 0.5 * Math.sin(t * 0.85 + sc.ph), 3);
+        for (var d = 0; d < sc.dots.length; d++){
+          var dot = sc.dots[d];
+          var blink = Math.pow(0.5 + 0.5 * Math.sin(t * dot.f * 2 + dot.p), 3);
+          var da = swell * blink * sprayLight * 0.75;
+          if (da < 0.03) continue;
+          var dxp = (sc.x + dot.dx) * W, dyp = (sc.y + dot.dy) * H;
+          var dr = dot.s * unit * 3.4 * (0.5 + blink * 0.7);
+          ctx.strokeStyle = 'rgba(246,251,255,' + da.toFixed(3) + ')';
+          ctx.lineWidth = Math.max(0.7, unit * 0.9);
+          ctx.beginPath();
+          ctx.moveTo(dxp - dr, dyp); ctx.lineTo(dxp + dr, dyp);
+          ctx.moveTo(dxp, dyp - dr * 0.62); ctx.lineTo(dxp, dyp + dr * 0.62);
+          ctx.stroke();
+        }
+      }
+      if (!reduced) requestAnimationFrame(frameLoop);
+    }
+    requestAnimationFrame(frameLoop);
+  })();
+</script>
+</body>
+</html>
