@@ -26,6 +26,10 @@
   footer .four { font-family:Didot, "Playfair Display", Georgia, serif; font-size:22px; color:#fdf6e9; }
   footer .small { color:#9a8a6d; font-size:13.5px; margin-top:10px; }
   footer .small a { color:#d9a441; }
+  #lightbox { position:fixed; inset:0; background:#000; display:none; z-index:50; align-items:center; justify-content:center; }
+  #lightbox.open { display:flex; }
+  #lightbox video { width:100%; height:100%; object-fit:contain; }
+  #lightbox .lb-hint { position:absolute; bottom:22px; left:0; right:0; text-align:center; color:#cdbd9c; font-size:13.5px; font-style:italic; pointer-events:none; }
 </style>
 </head>
 <body>
@@ -80,12 +84,48 @@
     <div class="small">Made in Hollywood, Florida</div>
   </footer>
 </div>
+<div id="lightbox"><video id="lbVideo" muted loop playsinline></video><div class="lb-hint">Tap anywhere to go back</div></div>
 <script>
-  document.querySelectorAll('.frame video').forEach(function (v) {
+  var lb = document.getElementById('lightbox');
+  var lbVideo = document.getElementById('lbVideo');
+  function keepMoving(v) {
+    v.addEventListener('ended', function () { v.currentTime = 0; v.play(); });
+  }
+  var pageVideos = Array.prototype.slice.call(document.querySelectorAll('.frame video'));
+  pageVideos.forEach(function (v) {
+    keepMoving(v);
     v.addEventListener('click', function () {
-      if (v.requestFullscreen) { v.requestFullscreen(); }
-      else if (v.webkitEnterFullscreen) { v.webkitEnterFullscreen(); }
+      lbVideo.src = v.getAttribute('src');
+      if (v.getAttribute('poster')) { lbVideo.poster = v.getAttribute('poster'); }
+      lb.classList.add('open');
+      lbVideo.currentTime = v.currentTime || 0;
+      lbVideo.play();
     });
+  });
+  keepMoving(lbVideo);
+  lb.addEventListener('click', function () {
+    lbVideo.pause();
+    lb.classList.remove('open');
+    lbVideo.removeAttribute('src');
+    lbVideo.load();
+  });
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        var v = e.target;
+        if (e.isIntersecting) { var p = v.play(); if (p) { p.catch(function () {}); } }
+        else { v.pause(); }
+      });
+    }, { threshold: 0.12 });
+    pageVideos.forEach(function (v) { io.observe(v); });
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) {
+      pageVideos.forEach(function (v) {
+        var r = v.getBoundingClientRect();
+        if (r.bottom > 0 && r.top < window.innerHeight) { var p = v.play(); if (p) { p.catch(function () {}); } }
+      });
+    }
   });
 </script>
 </body>
