@@ -434,7 +434,9 @@ function renderED(){
   var mv = document.getElementById('edMove');
   mv.textContent = arrow(chgPct) + ' $' + Math.abs(chg).toFixed(2) + ' (' + pctTxt(chgPct) + ')';
   mv.className = 'move ' + cls(chgPct);
-  document.getElementById('edAsof').textContent = ed.live ? 'Updated from the market just now' : 'Last close' + ((typeof DATA !== 'undefined' && DATA && DATA.asof) ? ': ' + DATA.asof : '');
+  var asofEl = document.getElementById('edAsof');
+  if (ed.live && ed.date){ asofEl.textContent = (ed.date === todayStr()) ? 'Updated from the market just now' : 'Last close: ' + fmtAsof(ed.date); }
+  else { asofEl.textContent = 'Last close' + ((typeof DATA !== 'undefined' && DATA && DATA.asof) ? ': ' + DATA.asof : ''); }
   var wk=document.getElementById('edWk'), mo=document.getElementById('edMo'), yr=document.getElementById('edYr');
   wk.textContent=pctTxt(ed.wk); wk.className='pval '+cls(ed.wk);
   mo.textContent=pctTxt(ed.mo); mo.className='pval '+cls(ed.mo);
@@ -516,13 +518,23 @@ function loadSym(stooqSym){
 
 var refreshing = false;
 var LIVE = null;
+function todayStr(){
+  var t = new Date(), pad = function(n){ return (n<10?'0':'') + n; };
+  return t.getFullYear() + '-' + pad(t.getMonth()+1) + '-' + pad(t.getDate());
+}
+function fmtAsof(iso){
+  var p = String(iso).split('-'); if (p.length !== 3) return iso;
+  var d = new Date(Date.UTC(+p[0], +p[1]-1, +p[2]));
+  var wd = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getUTCDay()];
+  var mo = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()];
+  return wd + ', ' + mo + ' ' + d.getUTCDate();
+}
 function fetchLive(){
   return fetch('live.json?t=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     if (!j || !j.ed || !j.date) return false;
     if (DATA && j.date < DATA.date) return false;
-    var t = new Date(), pad = function(n){ return (n<10?'0':'') + n; };
-    var todayStr = t.getFullYear() + '-' + pad(t.getMonth()+1) + '-' + pad(t.getDate());
-    if (j.date !== todayStr) return false;
+    if (j.date > todayStr()) return false;
+    if (j.date < todayStr() && DATA && j.date <= DATA.date) return false; // a stale live file no newer than the morning file adds nothing \u2014 the morning file carries the official close, so it wins // future-dated = a mistake. An older date is simply the last close (weekend, holiday, before the open) \u2014 show it, labeled with its own date, never throw it away.
     LIVE = j; return true;
   }).catch(function(){ return false; });
 }
@@ -531,7 +543,7 @@ function applyLive(){
   var applied = false;
   if (LIVE.ed && LIVE.ed.price > 0){
     var rec = (DATA && DATA.symbols) ? DATA.symbols['ED'] : null;
-    ed = { price:LIVE.ed.price, prev:LIVE.ed.prev,
+    ed = { price:LIVE.ed.price, prev:LIVE.ed.prev, date:LIVE.date,
       wk: rec && rec.w ? (LIVE.ed.price/rec.w - 1) * 100 : ed.wk,
       mo: rec && rec.m ? (LIVE.ed.price/rec.m - 1) * 100 : ed.mo,
       yr: rec && rec.y ? (LIVE.ed.price/rec.y - 1) * 100 : ed.yr,
@@ -544,6 +556,10 @@ function applyLive(){
     if (b.vix){ mkt.vix.val = b.vix.val; if (b.vix.prev) mkt.vix.prev = b.vix.prev; }
     if (b.tnx){ mkt.tnx.val = b.tnx.val; if (b.tnx.prev) mkt.tnx.prev = b.tnx.prev; }
     renderMkt(); applied = true;
+    var bc2 = document.getElementById('boardCap');
+    if (bc2) bc2.textContent = 'From ' + fmtAsof(LIVE.date) + ' \u2014 the last market close.';
+    var dl2 = document.getElementById('dateline');
+    if (dl2) dl2.textContent = 'Your stocks, in one simple place. Prices from ' + fmtAsof(LIVE.date) + '.';
   }
   if (LIVE.quotes){
     watch.forEach(function(w){
@@ -573,7 +589,7 @@ function refresh(){
     var st = document.getElementById('stamp');
     if (!st) return;
     if (applied && LIVE){
-      st.textContent = 'Prices updated ' + LIVE.t + ' today.';
+      st.textContent = (LIVE.date === todayStr()) ? 'Prices updated ' + LIVE.t + ' today.' : 'You have the latest update \u2014 prices from ' + fmtAsof(LIVE.date) + '.';
     } else if (DATA) {
       st.textContent = 'You have the latest update \u2014 prices from ' + DATA.asof + '.';
     } else {
@@ -810,7 +826,7 @@ function statsFromData(r){
 function applyData(){
   if (!DATA || !DATA.symbols) return;
   var r = DATA.symbols['ED'];
-  if (r && DATA.date >= BAKED_DATE){
+  if (r && DATA.date >= BAKED_DATE && !(typeof LIVE !== 'undefined' && LIVE && LIVE.date > DATA.date)){
     var st = statsFromData(r);
     ed = { price:st.price, prev:st.prev, wk:st.wk, mo:st.mo, yr:st.yr, live:false };
     renderED();
@@ -834,7 +850,7 @@ function applyData(){
   });
   renderWatch();
   var st2 = document.getElementById('stamp');
-  if (st2 && !refreshing) st2.textContent = 'Prices from ' + DATA.asof + ' \u2014 this page updates every weekday morning.';
+  if (st2 && !refreshing && !(typeof LIVE !== 'undefined' && LIVE && LIVE.date > DATA.date)) st2.textContent = 'Prices from ' + DATA.asof + ' \u2014 this page updates every weekday morning.';
 }
 fetch('data.json?t=' + Date.now(), {cache:'no-store'}).then(function(resp){ return resp.json(); }).then(function(j){ DATA = j; applyData(); }).catch(function(){});
 
