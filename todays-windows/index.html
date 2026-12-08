@@ -37,6 +37,12 @@
   .close a{color:#f2d98c;text-decoration:none;border-bottom:1px solid rgba(242,217,140,.5)}
   footer{margin-top:40px;text-align:center;font-size:10.5px;letter-spacing:.28em;text-transform:uppercase;color:#8d7c58}
   @media (max-width:480px){h1{font-size:34px}}
+
+  .refwrap{position:relative;margin:22px 0 8px;border:1px solid #3a2f1a;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:2816/1584}
+  .refwrap img{display:block;width:100%;height:100%;object-fit:cover}
+  .warp{position:absolute;left:0;top:0;width:320px;height:180px;transform-origin:0 0;overflow:hidden;pointer-events:none}
+  .warp video{width:100%;height:100%;object-fit:cover;display:block}
+  .refcap{font-size:14.5px;line-height:1.55;color:#a89468;margin:6px 2px 4px;font-style:italic;text-align:center}
 </style>
 </head>
 <body>
@@ -45,6 +51,14 @@
     <div class="eyebrow">Living Photos</div>
     <h1>Today's Windows</h1>
     <p class="promise">Three new windows, painted this morning. Open one and sit — a whole day travels through it while you relax.</p>
+    <div class="refwrap" id="refWrap">
+      <img src="../glow-loops/use-trio.jpg" alt="A living room with today's three windows living in it: the Serengeti on the TV, the Wisteria Tunnel on a tablet, Antelope Canyon in a frame on the wall">
+      <div class="warp" data-c="0.428,0.178 0.601,0.178 0.601,0.373 0.428,0.373"><video autoplay muted loop playsinline preload="metadata" poster="../glow-loops/face-serengeti.jpg" src="../glow-loops/film-serengeti.mp4"></video></div>
+      <div class="warp" data-c="0.480,0.536 0.612,0.556 0.601,0.731 0.443,0.708"><video autoplay muted loop playsinline preload="metadata" poster="../glow-loops/face-wisteria.jpg" src="../glow-loops/film-wisteria.mp4"></video></div>
+      <div class="warp" data-c="0.829,0.137 0.966,0.106 0.960,0.413 0.826,0.395"><video autoplay muted loop playsinline preload="metadata" poster="../glow-loops/face-antelope.jpg" src="../glow-loops/film-antelope.mp4"></video></div>
+    </div>
+    <p class="refcap">One room, three of today's windows — and the films playing in them are the real ones.</p>
+
   </header>
 
   <div class="grid">
@@ -129,6 +143,34 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') document.querySelectorAll('.stage.open').forEach(closeStage);
   });
+</script>
+
+<script>
+(function(){
+  function adj(m){return [m[4]*m[8]-m[5]*m[7], m[2]*m[7]-m[1]*m[8], m[1]*m[5]-m[2]*m[4], m[5]*m[6]-m[3]*m[8], m[0]*m[8]-m[2]*m[6], m[2]*m[3]-m[0]*m[5], m[3]*m[7]-m[4]*m[6], m[1]*m[6]-m[0]*m[7], m[0]*m[4]-m[1]*m[3]];}
+  function mult(a,b){var r=[];for(var i=0;i<3;i++)for(var j=0;j<3;j++){var s=0;for(var k=0;k<3;k++)s+=a[i*3+k]*b[k*3+j];r.push(s);}return r;}
+  function multv(m,v){return [m[0]*v[0]+m[1]*v[1]+m[2]*v[2], m[3]*v[0]+m[4]*v[1]+m[5]*v[2], m[6]*v[0]+m[7]*v[1]+m[8]*v[2]];}
+  function basis(p1,p2,p3,p4){var m=[p1[0],p2[0],p3[0], p1[1],p2[1],p3[1], 1,1,1];var v=multv(adj(m),[p4[0],p4[1],1]);var s=[v[0]/v[2],v[1]/v[2],1];var r=[];for(var i=0;i<3;i++)for(var j=0;j<3;j++)r.push(m[i*3+j]*s[j]);return r;}
+  function warp(el, dst){
+    var w=el.offsetWidth, h=el.offsetHeight;
+    var src=[[0,0],[w,0],[w,h],[0,h]];
+    var a=basis(src[0],src[1],src[2],src[3]), b=basis(dst[0],dst[1],dst[2],dst[3]);
+    var t=mult(b, adj(a)); for(var i=0;i<9;i++) t[i]/=t[8];
+    el.style.transform='matrix3d('+[t[0],t[3],0,t[6], t[1],t[4],0,t[7], 0,0,1,0, t[2],t[5],0,t[8]].join(',')+')';
+  }
+  var wrap=document.getElementById('refWrap');
+  function fit(){
+    var W=wrap.clientWidth, H=wrap.clientHeight;
+    wrap.querySelectorAll('.warp').forEach(function(el){
+      var dst=el.dataset.c.split(' ').map(function(s){var p=s.split(',');return [parseFloat(p[0])*W, parseFloat(p[1])*H];});
+      warp(el, dst);
+    });
+  }
+  window.addEventListener('resize', fit);
+  if(document.readyState==='complete') fit(); else window.addEventListener('load', fit);
+  var img=wrap.querySelector('img'); if(img) img.addEventListener('load', fit);
+  fit(); requestAnimationFrame(fit); setTimeout(fit, 400); setTimeout(fit, 1200);
+})();
 </script>
 </body>
 </html>
