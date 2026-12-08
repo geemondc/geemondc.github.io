@@ -52,6 +52,39 @@
     color: #5a4632;
   }
 
+  .pickrow {
+    margin-top: 14px;
+    display: flex;
+    gap: 10px;
+  }
+  .pick {
+    flex: 1 1 0;
+    font-family: inherit;
+    background: #fffcf4;
+    border: 2px solid #e8d5ae;
+    border-radius: 14px;
+    padding: 8px;
+    cursor: pointer;
+    color: #43301d;
+  }
+  .pick img { display: block; width: 100%; height: 92px; object-fit: cover; border-radius: 9px; }
+  .pick span {
+    display: block;
+    margin-top: 7px;
+    font-size: clamp(0.95rem, 4.2vw, 1.05rem);
+    font-weight: bold;
+    text-align: center;
+  }
+  .pick.sel { border-color: #b8860b; outline: 3px solid rgba(184, 134, 11, 0.45); }
+  .pick:active { filter: brightness(1.05); }
+  .picknote {
+    text-align: center;
+    margin-top: 8px;
+    font-size: clamp(0.92rem, 4vw, 1rem);
+    font-style: italic;
+    color: #5a4632;
+  }
+
   .scene {
     margin-top: 14px;
     border-radius: 18px;
@@ -186,6 +219,18 @@
     <h1 class="cardname" id="cardName">Tonight's Painting</h1>
     <p class="free">This card is free tonight. Send it to someone who'd love a little light.</p>
 
+    <div class="pickrow" id="pickRow">
+      <button type="button" class="pick sel" id="pickPaint">
+        <img id="pickPaintImg" src="" alt="">
+        <span>Tonight&rsquo;s painting</span>
+      </button>
+      <button type="button" class="pick" id="pickMen">
+        <img id="pickMenImg" src="" alt="">
+        <span>Tonight&rsquo;s menorah</span>
+      </button>
+    </div>
+    <p class="picknote">One free send tonight — pick the card.</p>
+
     <div class="scene">
       <img id="sceneImg" src="" alt="">
     </div>
@@ -287,10 +332,43 @@
     img.alt = title + ' — the Hanukkah painting for night ' + night;
     document.getElementById('backLink').href = 'index.html' + (q.get('preview') ? '?preview=' + encodeURIComponent(q.get('preview')) : '');
 
+    /* Gary, Dec 8: the sender picks the card — tonight's painting or tonight's
+       menorah. One free send either way; the pick only changes the scene. */
+    var menSceneId = 'menorah' + night;
+    var paintTitle = title;
+    var wordsEdited = false;
+    var pickPaint = document.getElementById('pickPaint');
+    var pickMen = document.getElementById('pickMen');
+    document.getElementById('pickPaintImg').src = '../' + sceneId + '-scene/still.jpg';
+    document.getElementById('pickMenImg').src = 'menorah/stage' + night + '.jpg';
+    window.__hanScene = sceneId;
+    function pickScene(which){
+      var men = (which === 'menorah');
+      sceneId = men ? menSceneId : ('hannight' + night);
+      window.__hanScene = sceneId;
+      document.getElementById('cardName').textContent = men ? "Tonight's Menorah" : paintTitle;
+      img.src = men ? ('menorah/stage' + night + '.jpg') : ('../' + sceneId + '-scene/still.jpg');
+      img.alt = men ? ('The menorah for night ' + night + ' of Hanukkah') : (paintTitle + ' — the Hanukkah painting for night ' + night);
+      pickPaint.classList.toggle('sel', !men);
+      pickMen.classList.toggle('sel', men);
+      if (!wordsEdited) {
+        document.getElementById('fWords').value = men
+          ? "Happy Hanukkah! Tonight's menorah made me think of you."
+          : "Happy Hanukkah! Tonight's Hanukkah painting made me think of you.";
+      }
+      build();
+    }
+    pickPaint.addEventListener('click', function(){ pickScene('painting'); });
+    pickMen.addEventListener('click', function(){ pickScene('menorah'); });
+
     var form = document.getElementById('sendForm');
     var notice = document.getElementById('notice');
     function showNotice(msg){
       form.style.display = 'none';
+      var pr = document.getElementById('pickRow');
+      if (pr) pr.style.display = 'none';
+      var pn = document.querySelector('.picknote');
+      if (pn) pn.style.display = 'none';
       notice.hidden = false;
       notice.textContent = msg;
     }
@@ -338,6 +416,7 @@
       el.addEventListener('input', build);
       el.addEventListener('change', build);
     });
+    fWords.addEventListener('input', function(){ wordsEdited = true; });
     build();
 
     function useFreeSend() {
@@ -400,7 +479,7 @@
         fetch('https://api.web3forms.com/submit', {method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
           body: JSON.stringify({access_key: CAPTURE_KEY,
             subject: 'Hanukkah free send' + (previewMode ? ' TEST' : ''),
-            source: 'Hanukkah free send', email: em, night: night, scene: sceneId,
+            source: 'Hanukkah free send', email: em, night: night, scene: (window.__hanScene || sceneId),
             when: new Date().toISOString(), page: location.href.split('?')[0]})
         }).catch(function(){});
       } catch (e) {}
