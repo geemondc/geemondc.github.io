@@ -32,8 +32,8 @@
   .bd{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;transition:filter 1.3s ease}
   .glowbd{opacity:0;transition:opacity 1.4s ease}
   #stage[data-mode="glow"] .glowbd{opacity:1}
-  #stage[data-mode="out"] .bd{filter:brightness(.34) saturate(1.25) hue-rotate(-12deg)}
-  #stage[data-mode="out"] .glowbd{opacity:.28}
+  #stage[data-mode="out"] .bd{filter:brightness(.48) saturate(1.25) hue-rotate(-12deg)}
+  #stage[data-mode="out"] .glowbd{opacity:.34}
   #rays{
     position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:.55;
     background:
@@ -54,11 +54,11 @@
       radial-gradient(circle at 48% 88%, rgba(255,150,80,.45), transparent 9%);
   }
   #stage[data-mode="glow"] #glowspots{opacity:.85}
-  #stage[data-mode="out"] #glowspots{opacity:.30}
+  #stage[data-mode="out"] #glowspots{opacity:.48}
   #water{position:absolute;left:5%;top:8%;width:91%;height:83.5%;overflow:hidden;cursor:pointer}
   .sprite{position:absolute;pointer-events:none;will-change:transform;transition:filter 1.3s ease}
   #stage[data-mode="glow"] .sprite{filter:saturate(1.55) brightness(1.14) drop-shadow(0 0 7px rgba(160,130,255,.55))}
-  #stage[data-mode="out"] .sprite{filter:brightness(.52) saturate(1.35)}
+  #stage[data-mode="out"] .sprite{filter:brightness(.58) saturate(1.35)}
   #octopus{
     position:absolute;left:14.5%;top:62.5%;width:23%;pointer-events:none;
     transform-origin:50% 88%;will-change:transform;transition:filter 1.3s ease;
@@ -85,7 +85,7 @@
   }
   @keyframes rip{from{width:8px;height:8px;opacity:.9}to{width:130px;height:130px;opacity:0}}
   #veil{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 1.4s ease;background:#040a22}
-  #stage[data-mode="out"] #veil{opacity:.34}
+  #stage[data-mode="out"] #veil{opacity:.20}
   #stage[data-mode="glow"] #veil{opacity:.16}
   #controls{
     display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;
@@ -122,7 +122,7 @@
   <div class="seg" role="group" aria-label="Tank light">
     <button id="mLight" class="on">Light</button>
     <button id="mGlow">Glow</button>
-    <button id="mOut">Out</button>
+    <button id="mOut">OFF</button>
   </div>
   <button class="cbtn" id="feedBtn">Feed</button>
   <button class="cbtn" id="fsBtn" aria-label="Full screen">&#9974;</button>
@@ -238,72 +238,32 @@ function angDiff(a,b){
   return d;
 }
 
-// clownfish: home-anchored
-function Clown(src, anchor, wPct, dir){
-  this.el = el(src,'sprite');
-  this.el.style.width = wPct + '%';
-  this.ax = anchor[0]; this.ay = anchor[1];
-  this.x = this.ax; this.y = this.ay;
-  this.baseDir = dir; this.face = dir;
-  this.state = 'hover'; this.timer = rnd(2.5,6);
-  this.tx = this.ax; this.ty = this.ay;
-  this.p1 = rnd(0,9); this.p2 = rnd(0,9);
-}
-Clown.prototype.step = function(dt, t, spMul){
-  this.timer -= dt;
-  var sp = .16 * spMul;
-  if (this.state === 'hover'){
-    this.x = this.ax + Math.sin(t*.8+this.p1)*.012;
-    this.y = this.ay + Math.cos(t*1.1+this.p2)*.010;
-    if (this.timer <= 0){
-      var a = rnd(0, Math.PI*2), r = rnd(.05,.13);
-      this.tx = Math.max(.05, Math.min(.95, this.ax + Math.cos(a)*r));
-      this.ty = Math.max(.06, Math.min(.92, this.ay + Math.sin(a)*r*.7));
-      this.state = 'dart'; this.timer = rnd(1,2);
-    }
-  } else {
-    var tgt = null, td = 1e9;
-    for (var i=0;i<flakes.length;i++){
-      var dx = flakes[i].x - this.x, dy = flakes[i].y - this.y, dd = dx*dx+dy*dy;
-      if (dd < td){ td = dd; tgt = flakes[i]; }
-    }
-    var gx = tgt ? tgt.x : this.tx, gy = tgt ? tgt.y : this.ty;
-    var dx2 = gx - this.x, dy2 = gy - this.y;
-    var dist = Math.sqrt(dx2*dx2 + dy2*dy2);
-    if (tgt && dist < .03) eatFlake(tgt);
-    if (dist < .012){
-      if (this.state === 'dart'){ this.state = 'return'; }
-      else { this.state = 'hover'; this.timer = rnd(3,7.5); }
-    } else {
-      var s = sp * (this.state==='dart' ? 1.5 : 1.0) * dt;
-      this.x += dx2/dist * Math.min(s, dist);
-      this.y += dy2/dist * Math.min(s, dist);
-      var wantFace = (dx2 > 0 ? 1 : -1) * this.baseDir;
-      this.face += (wantFace - this.face) * Math.min(1, dt*8);
-      if (Math.abs(this.face) < .12) this.face = .12 * (wantFace>0?1:-1);
-    }
-  }
-  var wig = Math.sin(t*8 + this.p1) * 3.5;
-  this.el.style.left = (this.x*100) + '%';
-  this.el.style.top = (this.y*100) + '%';
-  this.el.style.transform = 'translate(-50%,-50%) scale(' + this.face + ',1) rotate(' + wig + 'deg)';
-};
-
-// jellyfish: pinned near their painted homes (stage coords handled by water-relative math)
+// jellyfish: slow drifters — they wander the full width of the tank in a
+// broad upper band; range is wide, speed stays jellyfish-slow
 function Jelly(src, home, wPct, op){
   this.el = el(src,'jelly');
   this.el.style.width = wPct + '%';
   if (op) this.el.style.opacity = op;
-  this.hx = home[0]; this.hy = home[1];
+  this.x = home[0]; this.y = home[1];
+  this.heading = rnd(0, Math.PI*2);
+  this.speed = rnd(.006,.010);           // fraction of width / sec
   this.p1 = rnd(0,9); this.p2 = rnd(0,9); this.pulse = rnd(0,9);
 }
 Jelly.prototype.step = function(dt, t, spMul){
-  var x = this.hx + Math.sin(t*.11*spMul + this.p1)*.014;
-  var y = this.hy + Math.sin(t*.16*spMul + this.p2)*.022;
+  this.heading += (Math.sin(t*.23+this.p1)*.6 + Math.sin(t*.11+this.p2)*.4) * dt * .5;
+  var m = .10;
+  if (this.x < m || this.x > 1-m || this.y < .07 || this.y > .58){
+    var want = Math.atan2(.32 - this.y, (.5 - this.x) * (H/W));
+    this.heading += angDiff(want, this.heading) * Math.min(1, dt*1.2);
+  }
+  this.x += Math.cos(this.heading) * this.speed * spMul * dt;
+  this.y += Math.sin(this.heading) * this.speed * spMul * (W/H) * dt;
+  this.x = Math.max(.04, Math.min(.96, this.x));
+  this.y = Math.max(.04, Math.min(.64, this.y));
   var pu = 1 + .055*Math.sin(t*1.5*spMul + this.pulse);
   var sway = Math.sin(t*.4 + this.p1) * 2.4;
-  this.el.style.left = (x*100) + '%';
-  this.el.style.top = (y*100) + '%';
+  this.el.style.left = (this.x*100) + '%';
+  this.el.style.top = (this.y*100) + '%';
   this.el.style.transform = 'translate(-50%,-12%) scale(' + (2-pu)*.985 + ',' + pu + ') rotate(' + sway + 'deg)';
 };
 
@@ -350,8 +310,8 @@ SchoolFish.prototype.step = function(dt, t, spMul){
 function stepSchool(dt, t, spMul){
   var sp = .036 * spMul * (flakes.length ? 1.3 : 1);
   school.heading += (Math.sin(t*.7+school.p1)*.5 + Math.sin(t*.29+school.p2)*.42) * dt * 1.05;
-  var m = .17, cx = .5 - school.x, cy = .34 - school.y;
-  if (school.x < m || school.x > 1-m || school.y < .13 || school.y > .52){
+  var m = .17, cx = .5 - school.x, cy = .48 - school.y;
+  if (school.x < m || school.x > 1-m || school.y < .12 || school.y > .85){
     var want = Math.atan2(cy, cx * (H/W));
     school.heading += angDiff(want, school.heading) * Math.min(1, dt*2.0);
   }
@@ -370,20 +330,20 @@ function stepSchool(dt, t, spMul){
   school.x += (Math.cos(school.heading) * sp + school.fleeX) * dt;
   school.y += (Math.sin(school.heading) * sp * (W/H) + school.fleeY) * dt;
   school.fleeX *= Math.pow(.12, dt); school.fleeY *= Math.pow(.12, dt);
-  school.x = Math.max(.08, Math.min(.92, school.x));
-  school.y = Math.max(.07, Math.min(.60, school.y));
+  school.x = Math.max(.09, Math.min(.91, school.x));
+  school.y = Math.max(.07, Math.min(.88, school.y));
   for (var j=0;j<school.members.length;j++) school.members[j].step(dt, t, spMul);
 }
 
+// every fish is a full roamer: same wander, full glass, no home anchors.
+// the clownfish swim the whole tank like the tangs (Gary, Dec 8).
 var fishes = [
-  new Fish('assets/sprites/tang-a.png',      {w:10.5, x:.55, y:.34, speed:.030, dir: 1, yBand:[.14,.62]}),
-  new Fish('assets/sprites/tang-b.png',      {w:10.5, x:.34, y:.48, speed:.026, dir:-1, yBand:[.16,.70]}),
-  new Fish('assets/sprites/tang-yellow.png', {w:11.5, x:.63, y:.55, speed:.024, dir: 1, yBand:[.18,.78]}),
-  new Fish('assets/sprites/angel.png',       {w: 9.0, x:.44, y:.28, speed:.020, dir: 1, yBand:[.14,.66]})
-];
-var clowns = [
-  new Clown('assets/sprites/clown-a.png', [.245,.445], 9.5,  1),
-  new Clown('assets/sprites/clown-b.png', [.782,.610], 8.0, -1)
+  new Fish('assets/sprites/tang-a.png',      {w:10.5, x:.55, y:.34, speed:.030, dir: 1, yBand:[.09,.87]}),
+  new Fish('assets/sprites/tang-b.png',      {w:10.5, x:.34, y:.48, speed:.026, dir:-1, yBand:[.09,.87]}),
+  new Fish('assets/sprites/tang-yellow.png', {w:11.5, x:.63, y:.55, speed:.024, dir: 1, yBand:[.09,.87]}),
+  new Fish('assets/sprites/angel.png',       {w: 9.0, x:.44, y:.28, speed:.020, dir: 1, yBand:[.09,.87]}),
+  new Fish('assets/sprites/clown-a.png',     {w: 9.5, x:.245, y:.445, speed:.028, dir: 1, yBand:[.09,.87]}),
+  new Fish('assets/sprites/clown-b.png',     {w: 8.0, x:.782, y:.610, speed:.025, dir:-1, yBand:[.09,.87]})
 ];
 var schoolSprites = [
   ['assets/sprites/school-a.png', 1], ['assets/sprites/school-b.png', -1],
@@ -403,7 +363,7 @@ var jellies = [
   new Jelly('assets/sprites/jelly-d.png', [.763,.147], 9.0, .85),
   new Jelly('assets/sprites/jelly-e.png', [.600,.160], 8.2, .80)
 ];
-var creatures = fishes.concat(clowns, jellies);
+var creatures = fishes.concat(jellies);
 
 // octopus: barely-there sway + breathing
 var octo = document.getElementById('octopus');
@@ -475,9 +435,6 @@ water.addEventListener('pointerdown', function(e){
       var push = (.22 - d) * 1.4;
       c.fleeX += (dx/(d+.02)) * push * .35;
       c.fleeY += (dy/(d+.02)) * push * .35;
-    }
-    if (c instanceof Clown && d < .25){
-      c.state = 'return'; c.timer = rnd(2,4);
     }
   });
   // the school startles as one body
