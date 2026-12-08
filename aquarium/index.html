@@ -290,9 +290,10 @@ Clown.prototype.step = function(dt, t, spMul){
 };
 
 // jellyfish: pinned near their painted homes (stage coords handled by water-relative math)
-function Jelly(src, home, wPct){
+function Jelly(src, home, wPct, op){
   this.el = el(src,'jelly');
   this.el.style.width = wPct + '%';
+  if (op) this.el.style.opacity = op;
   this.hx = home[0]; this.hy = home[1];
   this.p1 = rnd(0,9); this.p2 = rnd(0,9); this.pulse = rnd(0,9);
 }
@@ -306,20 +307,101 @@ Jelly.prototype.step = function(dt, t, spMul){
   this.el.style.transform = 'translate(-50%,-12%) scale(' + (2-pu)*.985 + ',' + pu + ') rotate(' + sway + 'deg)';
 };
 
+// the school: seven small blue fish, one shared wander, breathing formation
+var school = {
+  x:.52, y:.30, heading: rnd(0, Math.PI*2),
+  p1: rnd(0,9), p2: rnd(0,9), p3: rnd(0,9),
+  fleeX: 0, fleeY: 0, members: []
+};
+function SchoolFish(src, dir, slot){
+  this.el = el(src,'sprite');
+  this.el.style.width = '5.3%';
+  this.baseDir = dir; this.face = dir;
+  this.sx = slot[0]; this.sy = slot[1];
+  this.x = school.x + this.sx; this.y = school.y + this.sy;
+  this.p1 = rnd(0,9); this.p2 = rnd(0,9);
+  this.lag = rnd(1.4, 2.6);
+}
+SchoolFish.prototype.step = function(dt, t, spMul){
+  var morph = Math.sin(t*.06 + this.p2) * .55;          // formation slowly reshapes
+  var breathe = 1 + .16*Math.sin(t*.3 + this.p1);
+  var ca = Math.cos(morph), sa = Math.sin(morph);
+  var ox = (this.sx*ca - this.sy*sa*1.6) * breathe;
+  var oy = (this.sx*sa/1.6 + this.sy*ca) * breathe;
+  var gx = school.x + ox, gy = school.y + oy;
+  var k = Math.min(1, dt * this.lag * (1 + .3*Math.sin(t*.23 + this.p2)));
+  var px = this.x, py = this.y;
+  this.x += (gx - this.x) * k;
+  this.y += (gy - this.y) * k;
+  var vx = dt > 0 ? (this.x - px)/dt : 0;
+  if (Math.abs(vx) > .006){
+    var wantFace = (vx > 0 ? 1 : -1) * this.baseDir;
+    this.face += (wantFace - this.face) * Math.min(1, dt*6);
+    if (Math.abs(this.face) < .15) this.face = .15 * (wantFace>0?1:-1);
+  }
+  var wig = Math.sin(t*9 + this.p1) * 4;
+  var bob = Math.sin(t*1.6 + this.p2) * 1.5;
+  this.el.style.left = (this.x*100) + '%';
+  this.el.style.top = (this.y*100) + '%';
+  this.el.style.transform =
+    'translate(-50%,-50%) translateY(' + bob + 'px) ' +
+    'scale(' + this.face + ',1) rotate(' + wig + 'deg)';
+};
+function stepSchool(dt, t, spMul){
+  var sp = .036 * spMul * (flakes.length ? 1.3 : 1);
+  school.heading += (Math.sin(t*.7+school.p1)*.5 + Math.sin(t*.29+school.p2)*.42) * dt * 1.05;
+  var m = .17, cx = .5 - school.x, cy = .34 - school.y;
+  if (school.x < m || school.x > 1-m || school.y < .13 || school.y > .52){
+    var want = Math.atan2(cy, cx * (H/W));
+    school.heading += angDiff(want, school.heading) * Math.min(1, dt*2.0);
+  }
+  if (flakes.length){
+    var target = null, td = 1e9;
+    for (var i=0;i<flakes.length;i++){
+      var dx = flakes[i].x - school.x, dy = (flakes[i].y - school.y) * (H/W);
+      var dd = dx*dx + dy*dy;
+      if (dd < td){ td = dd; target = flakes[i]; }
+    }
+    if (target){
+      var want2 = Math.atan2((target.y - school.y)*(H/W), target.x - school.x);
+      school.heading += angDiff(want2, school.heading) * Math.min(1, dt*1.6);
+    }
+  }
+  school.x += (Math.cos(school.heading) * sp + school.fleeX) * dt;
+  school.y += (Math.sin(school.heading) * sp * (W/H) + school.fleeY) * dt;
+  school.fleeX *= Math.pow(.12, dt); school.fleeY *= Math.pow(.12, dt);
+  school.x = Math.max(.08, Math.min(.92, school.x));
+  school.y = Math.max(.07, Math.min(.60, school.y));
+  for (var j=0;j<school.members.length;j++) school.members[j].step(dt, t, spMul);
+}
+
 var fishes = [
   new Fish('assets/sprites/tang-a.png',      {w:10.5, x:.55, y:.34, speed:.030, dir: 1, yBand:[.14,.62]}),
-  new Fish('assets/sprites/tang-b.png',      {w:10.5, x:.34, y:.48, speed:.026, dir: 1, yBand:[.16,.70]}),
+  new Fish('assets/sprites/tang-b.png',      {w:10.5, x:.34, y:.48, speed:.026, dir:-1, yBand:[.16,.70]}),
   new Fish('assets/sprites/tang-yellow.png', {w:11.5, x:.63, y:.55, speed:.024, dir: 1, yBand:[.18,.78]}),
-  new Fish('assets/sprites/angel.png',       {w: 9.0, x:.44, y:.28, speed:.020, dir:-1, yBand:[.14,.66]})
+  new Fish('assets/sprites/angel.png',       {w: 9.0, x:.44, y:.28, speed:.020, dir: 1, yBand:[.14,.66]})
 ];
 var clowns = [
   new Clown('assets/sprites/clown-a.png', [.245,.445], 9.5,  1),
   new Clown('assets/sprites/clown-b.png', [.782,.610], 8.0, -1)
 ];
-// jelly homes converted from image coords to water coords
+var schoolSprites = [
+  ['assets/sprites/school-a.png', 1], ['assets/sprites/school-b.png', -1],
+  ['assets/sprites/school-c.png', 1]
+];
+var schoolSlots = [[0,0],[.05,.022],[-.05,.026],[.10,-.012],[-.10,-.008],[.15,.03],[-.155,.034]];
+schoolSlots.forEach(function(s, i){
+  var sp = schoolSprites[i % schoolSprites.length];
+  school.members.push(new SchoolFish(sp[0], sp[1], s));
+});
+// five jellyfish: one from the cast sheet in open water, four cut from the
+// framed master at their painted homes (sprite geometry = crop geometry)
 var jellies = [
-  new Jelly('assets/sprites/jelly-a.png', [.688,.20], 11),
-  new Jelly('assets/sprites/jelly-b.png', [.872,.19], 13)
+  new Jelly('assets/sprites/jelly-a.png', [.36,.14],  10,   .95),
+  new Jelly('assets/sprites/jelly-b.png', [.877,.05], 18,   .95),
+  new Jelly('assets/sprites/jelly-c.png', [.688,.04], 14.6, .90),
+  new Jelly('assets/sprites/jelly-d.png', [.763,.147], 9.0, .85),
+  new Jelly('assets/sprites/jelly-e.png', [.600,.160], 8.2, .80)
 ];
 var creatures = fishes.concat(clowns, jellies);
 
@@ -398,6 +480,14 @@ water.addEventListener('pointerdown', function(e){
       c.state = 'return'; c.timer = rnd(2,4);
     }
   });
+  // the school startles as one body
+  var sdx = school.x - fx, sdy = (school.y - fy)*(H/W);
+  var sd = Math.sqrt(sdx*sdx + sdy*sdy);
+  if (sd < .30){
+    var spush = (.30 - sd) * 1.2;
+    school.fleeX += (sdx/(sd+.02)) * spush * .30;
+    school.fleeY += (sdy/(sd+.02)) * spush * .30;
+  }
 });
 
 /* ---------- main loop ---------- */
@@ -408,6 +498,7 @@ function frame(now){
   var t = now/1000;
   var spMul = MODES[mode].speed;
   for (var i=0;i<creatures.length;i++) creatures[i].step(dt, t, spMul);
+  stepSchool(dt, t, spMul);
   octo.style.transform = 'rotate(' + (Math.sin(t*.13)*.7) + 'deg) scale(' + (1 + .005*Math.sin(t*.5)) + ')';
   stepBubbles(dt, t);
   stepFlakes(dt, t);
