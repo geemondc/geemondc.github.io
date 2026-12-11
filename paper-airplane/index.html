@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Paper Airplane — School Gym</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#2a1c3f;font-family:Georgia,'Times New Roman',serif;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none;overscroll-behavior:none}
+  #scene{position:fixed;inset:0;background:url(scene.jpg) center/cover no-repeat;filter:brightness(.94) saturate(1.06)}
+  #shade{position:fixed;inset:0;background:linear-gradient(180deg,rgba(20,10,4,.42),transparent 26%,transparent 74%,rgba(20,10,4,.45));pointer-events:none}
+  #markers{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+  #trail{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+  #marker{position:fixed;left:0;top:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .3s;
+    transform:translate(-50%,-100%);text-align:center}
+  #marker .flag{font-size:26px;line-height:1;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}
+  #marker .ring{width:44px;height:14px;margin:-4px auto 0;border:3px solid #ffdf5e;border-radius:50%;
+    box-shadow:0 0 0 2px rgba(120,60,0,.55),0 4px 10px rgba(0,0,0,.4)}
+  #plane{position:fixed;left:0;top:0;width:132px;height:76px;margin:-38px 0 0 -66px;pointer-events:none;z-index:4;
+    filter:drop-shadow(0 12px 14px rgba(30,10,0,.45));will-change:transform,opacity}
+  #plane svg{display:none;width:132px;height:76px}
+  #plane svg.on{display:block}
+  #top{position:fixed;left:0;right:0;top:max(14px,env(safe-area-inset-top));text-align:center;z-index:5;padding:0 12px;pointer-events:none}
+  h1{color:#fff6da;font-size:clamp(25px,6vw,42px);font-weight:700;letter-spacing:.01em;
+     text-shadow:0 2px 0 #7a2d12,0 4px 18px rgba(0,0,0,.75)}
+  #hint{color:#ffe9ae;font-size:clamp(15px,3.9vw,19px);font-style:italic;margin-top:3px;text-shadow:0 1px 10px rgba(0,0,0,.9)}
+  #readout{margin-top:8px;min-height:52px}
+  #dist{color:#fff;font-size:clamp(34px,9vw,54px);font-weight:800;line-height:1;
+        text-shadow:0 3px 0 #b3391e,0 6px 22px rgba(0,0,0,.7);opacity:0;transform:scale(.8);transition:opacity .25s,transform .25s}
+  #dist.show{opacity:1;transform:scale(1)}
+  #best{color:#ffe9ae;font-size:clamp(14px,3.8vw,18px);font-weight:700;margin-top:2px;text-shadow:0 1px 8px rgba(0,0,0,.9)}
+  #banner{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%) scale(.9);z-index:6;pointer-events:none;
+    background:linear-gradient(180deg,#ffdf5e,#f59e2d);color:#5a2405;border:2px solid #fff3c4;border-radius:999px;
+    padding:12px 26px;font-size:clamp(17px,4.8vw,25px);font-weight:800;white-space:nowrap;
+    box-shadow:0 12px 34px rgba(0,0,0,.55);opacity:0;transition:opacity .4s,transform .4s}
+  #banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  #ui{position:fixed;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;z-index:5;padding:0 10px}
+  #pills{display:flex;gap:8px;justify-content:center;margin-bottom:10px}
+  .pill{font-family:inherit;cursor:pointer;border-radius:999px;padding:8px 14px 7px;line-height:1.15;
+    background:rgba(26,16,44,.72);color:#ffe9ae;border:2px solid rgba(255,233,174,.45);
+    font-size:clamp(14px,3.9vw,17px);font-weight:800;box-shadow:0 5px 16px rgba(0,0,0,.45)}
+  .pill small{display:block;font-size:11px;font-weight:600;font-style:italic;opacity:.85}
+  .pill.on{background:linear-gradient(180deg,#fff0b3,#f5a83d);color:#4a1e04;border-color:#fff3c4}
+  .pill:active{transform:scale(.96)}
+  #send{display:inline-block;background:linear-gradient(180deg,#ffe9b0,#f5a83d);color:#3a1c05;
+    border:2px solid rgba(255,240,200,.85);border-radius:999px;padding:12px 28px;text-decoration:none;font-weight:700;
+    font-size:clamp(15px,4.2vw,19px);box-shadow:0 8px 28px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.7)}
+  #send:active{transform:scale(.97)}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="shade"></div>
+<svg id="markers" aria-hidden="true"></svg>
+<canvas id="trail"></canvas>
+<div id="marker"><div class="flag">🚩</div><div class="ring"></div></div>
+
+<div id="plane" aria-hidden="true">
+  <!-- DART: sleek, red/teal/yellow -->
+  <svg id="svg-dart" class="on" viewBox="0 0 140 80">
+    <polygon points="136,40 14,10 52,42" fill="#e63b2e"/>
+    <polygon points="136,40 52,42 34,70" fill="#12a5a0"/>
+    <polygon points="136,40 52,42 66,54" fill="#0b6e73"/>
+    <polygon points="14,10 52,42 38,26" fill="#ffcf3f"/>
+    <polygon points="96,31 136,40 52,42 74,36" fill="#ff7a3d"/>
+    <polyline points="136,40 52,42" stroke="#7c1d12" stroke-width="2" fill="none"/>
+    <polyline points="14,10 136,40" stroke="#ffd9a0" stroke-width="1.6" fill="none"/>
+    <polyline points="34,70 52,42" stroke="#06484c" stroke-width="1.6" fill="none"/>
+    <polygon points="70,24 74,33 83,33 76,38 79,47 70,42 61,47 64,38 57,33 66,33" fill="#fff3c4" stroke="#b3391e" stroke-width="1.2"/>
+  </svg>
+  <!-- GLIDER: wide wings, blue/purple/pink -->
+  <svg id="svg-glider" viewBox="0 0 140 80">
+    <polygon points="132,42 6,26 46,44" fill="#3d7be0"/>
+    <polygon points="132,42 46,44 22,72" fill="#8b4fd8"/>
+    <polygon points="132,42 46,44 62,56" fill="#5b2ea6"/>
+    <polygon points="6,26 46,44 26,34" fill="#ff6fb5"/>
+    <polygon points="88,36 132,42 46,44 66,40" fill="#57c7ff"/>
+    <polyline points="132,42 46,44" stroke="#241254" stroke-width="2" fill="none"/>
+    <polyline points="6,26 132,42" stroke="#cfe9ff" stroke-width="1.6" fill="none"/>
+    <polyline points="22,72 46,44" stroke="#3a1a6e" stroke-width="1.6" fill="none"/>
+    <circle cx="66" cy="36" r="7" fill="#ffe95e" stroke="#b3391e" stroke-width="1.4"/>
+    <circle cx="66" cy="36" r="3" fill="#ff6fb5"/>
+  </svg>
+  <!-- LOOPER: chunky, orange/green, upturned tips -->
+  <svg id="svg-looper" viewBox="0 0 140 80">
+    <polygon points="130,38 22,2 54,40" fill="#ff8a1e"/>
+    <polygon points="130,38 54,40 30,74" fill="#22b573"/>
+    <polygon points="130,38 54,40 68,54" fill="#127a4a"/>
+    <polygon points="22,2 54,40 36,20" fill="#ffe95e"/>
+    <polygon points="22,2 34,16 24,22" fill="#e63b2e"/>
+    <polygon points="30,74 44,60 52,68" fill="#e63b2e"/>
+    <polygon points="92,32 130,38 54,40 74,36" fill="#ffb03d"/>
+    <polyline points="130,38 54,40" stroke="#7c3a06" stroke-width="2" fill="none"/>
+    <polyline points="22,2 130,38" stroke="#fff0b3" stroke-width="1.6" fill="none"/>
+    <polygon points="72,22 76,31 85,31 78,36 81,45 72,40 63,45 66,36 59,31 68,31" fill="#ffffff" stroke="#127a4a" stroke-width="1.2"/>
+  </svg>
+</div>
+
+<div id="top">
+  <h1>Paper Airplane — School Gym</h1>
+  <div id="hint">Flick it! How far can you throw?</div>
+  <div id="readout"><div id="dist"></div><div id="best"></div></div>
+</div>
+<div id="banner"></div>
+
+<div id="ui">
+  <div id="pills">
+    <button class="pill on" data-type="dart" type="button">✈ Dart<small>fast &amp; far</small></button>
+    <button class="pill" data-type="glider" type="button">✈ Glider<small>floaty</small></button>
+    <button class="pill" data-type="looper" type="button">✈ Looper<small>stunt loops</small></button>
+  </div>
+  <a id="send" href="https://geemondc.github.io/living-cards-site/envelopes.html">Send a card like this — $1</a>
+</div>
+
+<script>
+(function(){
+  var plane=document.getElementById('plane'), hint=document.getElementById('hint'),
+      banner=document.getElementById('banner'), distEl=document.getElementById('dist'),
+      bestEl=document.getElementById('best'), marker=document.getElementById('marker'),
+      gym=document.getElementById('markers'), sceneEl=document.getElementById('scene'), cv=document.getElementById('trail'),
+      ctx=cv.getContext('2d');
+  var W=0,H=0,dpr=Math.min(window.devicePixelRatio||1,2);
+  var MAXFT=90;
+
+  // ----- gym geometry: painting cover-rect -> screen -----
+  // Painting (1600x900): far wall base / 90ft line at image y .568,
+  // throw line (0ft) at image y .82, hoop center x .50.
+  var IMG={w:1600,h:900}, rect={x:0,y:0,w:0,h:0};
+  function coverRect(){
+    var sc=Math.max(W/IMG.w,H/IMG.h);
+    rect.w=IMG.w*sc; rect.h=IMG.h*sc;
+    rect.x=(W-rect.w)/2; rect.y=(H-rect.h)*0.42;
+    sceneEl.style.backgroundSize=rect.w+'px '+rect.h+'px';
+    sceneEl.style.backgroundPosition=rect.x+'px '+rect.y+'px';
+  }
+  function floorY(d){
+    var t=Math.max(0,Math.min(1,d/MAXFT));
+    return rect.y+rect.h*(0.82-(0.82-0.568)*Math.pow(t,0.55));
+  }
+  function depthScale(d){ var t=Math.max(0,Math.min(1,d/MAXFT)); return 1-0.64*Math.pow(t,0.7); }
+  function courtHalf(d){ return rect.w*(0.10+0.30*Math.pow(1-Math.min(1,d/MAXFT),1.15)); }
+
+  function drawGym(){
+    // distance markers overlaid on the painted court floor
+    var s='', d, cx=W/2;
+    s+='<g font-family="Georgia,serif" font-weight="bold">';
+    for(d=10;d<=90;d+=10){
+      var y=floorY(d), hw=Math.min(courtHalf(d), W/2-6);
+      var big=(d%30===0);
+      s+='<line x1="'+(cx-hw)+'" y1="'+y+'" x2="'+(cx+hw)+'" y2="'+y+'" stroke="'+(big?'#ffdf5e':'#ffffff')+'" stroke-width="'+(big?3.5:2)+'" opacity="'+(big?0.9:0.5)+'" stroke-dasharray="'+(big?'':'7 6')+'"/>';
+      var fs=Math.max(11,Math.min(19,W*0.04*depthScale(d)+7));
+      var lx=Math.min(hw, W/2-36);
+      s+='<text x="'+(cx-lx-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="'+fs+'" fill="#fff6da" stroke="rgba(90,40,0,.7)" stroke-width="3.5" paint-order="stroke">'+d+'</text>';
+      s+='<text x="'+(cx+lx+6)+'" y="'+(y+4)+'" font-size="'+fs+'" fill="#fff6da" stroke="rgba(90,40,0,.7)" stroke-width="3.5" paint-order="stroke">'+d+'</text>';
+    }
+    s+='</g>';
+    s+='<text x="'+cx+'" y="'+(floorY(0)+24)+'" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="14" fill="#fff3c4" stroke="rgba(90,40,0,.65)" stroke-width="3" paint-order="stroke">feet — throw from here!</text>';
+    gym.setAttribute('viewBox','0 0 '+W+' '+H);
+    gym.innerHTML=s;
+  }
+
+  // ----- plane types -----
+  var TYPES={
+    dart:  {vf:20, climb:0.62, grav:30, lift:0.34, drag:0.16, sinkCap:16, loopAt:99,  name:'Dart'},
+    glider:{vf:12, climb:0.50, grav:17, lift:0.60, drag:0.30, sinkCap:7,loopAt:99,  name:'Glider'},
+    looper:{vf:16, climb:0.72, grav:23, lift:0.50, drag:0.20, sinkCap:13, loopAt:0.95,name:'Looper'}
+  };
+  var type='dart';
+  var pills=document.querySelectorAll('.pill');
+  pills.forEach(function(p){
+    p.addEventListener('click',function(){
+      type=p.getAttribute('data-type');
+      pills.forEach(function(q){q.classList.toggle('on',q===p);});
+      ['dart','glider','looper'].forEach(function(t){
+        document.getElementById('svg-'+t).classList.toggle('on',t===type);
+      });
+      if(state==='rest') hint.textContent=TYPES[type].name+' ready — flick it! How far can you throw?';
+    });
+  });
+
+  // ----- state -----
+  var state='rest'; // rest|drag|fly|loop|land
+  var depth=0, alt=0, lat=0;         // feet, feet, -1..1
+  var vf=0, va=0, vlat=0;            // ft/s
+  var angle=-8, alpha=1, airtime=0, bounces=0, looped=false, landT=0, bobT=0;
+  var best=0, lastDist=null;
+  var trail=[], loop=null, samples=[], dragPos=null;
+  window.__planeState=function(){return {state:state,type:type,depth:depth,alt:alt,best:best,lastDist:lastDist};};
+
+  function screenPos(){
+    var sc=depthScale(depth);
+    return { x: W/2 + lat*courtHalf(depth)*0.92,
+             y: floorY(depth) - alt*(rect.h*0.030)*sc,
+             sc: sc };
+  }
+
+  // ----- sound -----
+  var AC=null;
+  function audio(){
+    if(AC){ if(AC.state==='suspended') AC.resume(); return AC; }
+    try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
+    return AC;
+  }
+  function whoosh(strength){
+    var ac=audio(); if(!ac) return;
+    var dur=0.7+strength*0.6, n=Math.floor(ac.sampleRate*dur);
+    var buf=ac.createBuffer(1,n,ac.sampleRate), d=buf.getChannelData(0);
+    for(var i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n);
+    var src=ac.createBufferSource(); src.buffer=buf;
+    var bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=1.1;
+    var t=ac.currentTime;
+    bp.frequency.setValueAtTime(500,t);
+    bp.frequency.exponentialRampToValueAtTime(2400,t+dur*0.35);
+    bp.frequency.exponentialRampToValueAtTime(600,t+dur);
+    var g=ac.createGain();
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.15+strength*0.14,t+0.09);
+    var lfo=ac.createOscillator(), lg=ac.createGain();
+    lfo.frequency.value=26; lg.gain.value=0.045;
+    lfo.connect(lg); lg.connect(g.gain);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    src.connect(bp); bp.connect(g); g.connect(ac.destination);
+    src.start(t); lfo.start(t); src.stop(t+dur); lfo.stop(t+dur);
+  }
+  function thud(){
+    var ac=audio(); if(!ac) return;
+    var dur=0.18,n=Math.floor(ac.sampleRate*dur);
+    var buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
+    for(var i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
+    var src=ac.createBufferSource(); src.buffer=buf;
+    var hp=ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=1600;
+    var g=ac.createGain(); g.gain.value=0.09;
+    src.connect(hp); hp.connect(g); g.connect(ac.destination); src.start();
+  }
+  function cheer(){
+    var ac=audio(); if(!ac) return;
+    [523,659,784,1047].forEach(function(f,i){
+      var o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*0.11;
+      o.type='triangle'; o.frequency.value=f;
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(0.14,t+0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+0.34);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+0.36);
+    });
+  }
+
+  // ----- throw / land -----
+  function throwPlane(flickUp, flickSide){ // flickUp: S-normalized upward speed
+    var T=TYPES[type];
+    depth=0; alt=2.2; lat=0; airtime=0; bounces=0; looped=false; trail.length=0;
+    vf = T.vf*(0.35+flickUp*0.62);
+    va = 4 + flickUp*11*T.climb*1.55;
+    vlat = flickSide*0.55;
+    state='fly';
+    marker.style.opacity=0;
+    banner.classList.remove('show');
+    distEl.classList.remove('show');
+    whoosh(Math.min(1,flickUp/2.4));
+    hint.textContent = type==='glider' ? 'Float, float, float…' :
+                       type==='looper' ? 'Here comes the loop!' : 'Zoom — down the gym!';
+    if(flickUp > T.loopAt && type==='looper') startLoop();
+  }
+  function startLoop(){
+    loop={t:0, dur:0.95, baseAlt:Math.max(alt,5), r:3.6};
+    state='loop'; looped=true;
+  }
+  function land(hit){
+    state='land'; landT=0; thud();
+    lastDist=Math.round(Math.min(depth,MAXFT));
+    if(lastDist>best) best=lastDist;
+    distEl.textContent=lastDist+' feet!';
+    distEl.classList.add('show');
+    bestEl.textContent='Best: '+best+' feet';
+    var p=screenPos();
+    marker.style.left=p.x+'px'; marker.style.top=(floorY(depth)+6)+'px';
+    marker.style.opacity=1;
+    if(hit==='hoop'){ banner.textContent='🏀 Off the hoop — 90 feet!'; banner.classList.add('show'); cheer(); }
+    else if(hit==='wall'){ banner.textContent='💥 Hit the far wall — 90 feet!'; banner.classList.add('show'); cheer(); }
+    else if(lastDist>=70){ banner.textContent='🌟 Almost the whole gym!'; banner.classList.add('show'); cheer(); }
+    else if(looped){ banner.textContent='🌀 Loop-the-loop!'; banner.classList.add('show'); }
+    hint.textContent = lastDist<15 ? 'A little harder — flick it up and away!' :
+                       lastDist<40 ? 'Nice — throw another!' :
+                       lastDist<70 ? 'Great throw — beat it!' : 'Wow — throw another!';
+  }
+  function resetPlane(){
+    state='rest'; depth=0; alt=0; lat=0; vf=va=vlat=0; angle=-8; alpha=1; trail.length=0; loop=null;
+  }
+
+  // ----- pointer -----
+  window.addEventListener('pointerdown',function(e){
+    if(e.target.closest && (e.target.closest('#send')||e.target.closest('.pill'))) return;
+    audio();
+    if(state!=='rest') return;
+    var p=screenPos();
+    if(Math.hypot(e.clientX-p.x,e.clientY-p.y) > Math.max(120,W*0.32)) return;
+    state='drag'; dragPos={x:e.clientX,y:e.clientY};
+    samples=[{x:e.clientX,y:e.clientY,t:performance.now()}];
+    banner.classList.remove('show');
+    hint.textContent='Flick it! How far can you throw?';
+    e.preventDefault();
+  },{passive:false});
+  window.addEventListener('pointermove',function(e){
+    if(state!=='drag') return;
+    dragPos={x:e.clientX,y:e.clientY};
+    var now=performance.now();
+    samples.push({x:e.clientX,y:e.clientY,t:now});
+    while(samples.length>2 && now-samples[0].t>110) samples.shift();
+    e.preventDefault();
+  },{passive:false});
+  function release(){
+    if(state!=='drag') return;
+    var now=performance.now();
+    while(samples.length>2 && now-samples[0].t>110) samples.shift();
+    var a=samples[0], b=samples[samples.length-1];
+    var dt=Math.max(16,b.t-a.t)/1000, S=Math.min(W,H);
+    var up=-(b.y-a.y)/dt/S, side=(b.x-a.x)/dt/S;
+    if(up<0.18 && Math.abs(side)<0.3){
+      state='rest'; hint.textContent='Flick it! How far can you throw?'; return;
+    }
+    throwPlane(Math.max(0.25,Math.min(2.6,up)), Math.max(-1.4,Math.min(1.4,side)));
+  }
+  window.addEventListener('pointerup',release);
+  window.addEventListener('pointercancel',release);
+  document.addEventListener('gesturestart',function(e){e.preventDefault();});
+  document.addEventListener('touchmove',function(e){e.preventDefault();},{passive:false});
+
+  // ----- main loop -----
+  var last=performance.now(), trailClock=0;
+  function frame(now){
+    var dt=Math.min(0.033,(now-last)/1000); last=now; bobT+=dt;
+    var T=TYPES[type];
+
+    if(state==='rest'){
+      depth=0; lat=0; alt=1.1+Math.sin(bobT*2.1)*0.22;
+      angle=-8+Math.sin(bobT*2.1+0.6)*4; alpha=Math.min(1,alpha+dt*2);
+    } else if(state==='drag' && dragPos){
+      // plane follows finger a little, in depth/alt terms
+      lat=Math.max(-0.8,Math.min(0.8,(dragPos.x-W/2)/(W*0.42)));
+      alt=Math.max(0.4,Math.min(6,(floorY(0)-dragPos.y)/(rect.h*0.03)));
+      depth=Math.max(0,Math.min(14,(floorY(0)-dragPos.y)/H*26));
+      angle=-16;
+    } else if(state==='loop' && loop){
+      airtime+=dt; loop.t+=dt;
+      var ph=loop.t/loop.dur*Math.PI*2;
+      depth+=vf*0.55*dt;
+      alt=loop.baseAlt+loop.r*(1-Math.cos(ph));
+      lat+=vlat*dt*0.4;
+      angle=-ph*180/Math.PI;
+      if(loop.t>=loop.dur){
+        loop=null; state='fly'; va=6; vf*=0.92; angle=-6;
+        hint.textContent='It looped! Now glide…';
+      }
+      if(depth>=MAXFT){ depth=MAXFT; land(Math.abs(lat)<0.22&&alt>5?'hoop':'wall'); }
+    } else if(state==='fly'){
+      airtime+=dt;
+      var liftF=Math.min(1,vf/38);
+      va-=T.grav*(1-T.lift*liftF)*dt;
+      if(va<-T.sinkCap) va=-T.sinkCap;
+      vf*=Math.pow(1-T.drag,dt);
+      depth+=vf*dt; alt+=va*dt; lat+=vlat*dt;
+      vlat*=Math.pow(0.5,dt);
+      if(lat>0.92){lat=0.92; vlat=-Math.abs(vlat)*0.6;}
+      if(lat<-0.92){lat=-0.92; vlat=Math.abs(vlat)*0.6;}
+      if(depth>=MAXFT){
+        depth=MAXFT;
+        land(Math.abs(lat)<0.22&&alt>5?'hoop':'wall');
+      } else if(alt<=0 && airtime>0.25){
+        alt=0;
+        if(vf>26 && va>-9 && bounces<2){ // skid/bounce down the court
+          bounces++; va=3.2; vf*=0.58; thud();
+          hint.textContent='It skipped!';
+        } else land(null);
+      }
+      var target=Math.atan2(-va,Math.max(6,vf))*180/Math.PI;
+      angle+=(target-angle)*Math.min(1,dt*6);
+    } else if(state==='land'){
+      landT+=dt;
+      angle+=(0-angle)*Math.min(1,dt*5);
+      if(landT>1.5) alpha=Math.max(0,alpha-dt*1.5);
+      if(landT>2.2) resetPlane();
+    }
+
+    var p=screenPos();
+    if(state==='fly'||state==='loop'){
+      trailClock+=dt;
+      if(trailClock>0.03){ trailClock=0; trail.push({x:p.x,y:p.y,t:now}); }
+    }
+    ctx.clearRect(0,0,W,H);
+    for(var i=trail.length-1;i>=0;i--){
+      var age=(now-trail[i].t)/1000;
+      if(age>1.3){ trail.splice(i,1); continue; }
+      ctx.beginPath();
+      ctx.arc(trail[i].x,trail[i].y,3.6*(1-age/1.7)+0.8,0,Math.PI*2);
+      ctx.fillStyle='rgba(255,244,205,'+(0.8*(1-age/1.3)).toFixed(3)+')';
+      ctx.fill();
+    }
+    plane.style.opacity=alpha;
+    plane.style.transform='translate('+p.x+'px,'+p.y+'px) rotate('+angle+'deg) scale('+p.sc+')';
+    requestAnimationFrame(frame);
+  }
+
+  function layout(){
+    W=window.innerWidth; H=window.innerHeight;
+    cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    coverRect();
+    drawGym();
+  }
+  window.addEventListener('resize',layout);
+  layout();
+  requestAnimationFrame(frame);
+
+  if(/[?&]sim=1/.test(location.search)){
+    setTimeout(function(){ throwPlane(2.15,0.12); },600);
+  }
+})();
+</script>
+</body>
+</html>
