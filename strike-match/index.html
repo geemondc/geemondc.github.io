@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Strike a Match</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#0b1026;font-family:Georgia,'Times New Roman',serif;overscroll-behavior:none}
+  #cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+  #top{position:fixed;left:0;right:0;top:max(14px,env(safe-area-inset-top));text-align:center;z-index:5;padding:0 16px;pointer-events:none}
+  h1{color:#f7e8c3;font-size:clamp(28px,7vw,46px);font-weight:600;text-shadow:0 2px 16px rgba(0,0,0,.95);letter-spacing:.01em}
+  #hint{color:#ffe9b8;font-size:clamp(15px,4vw,19px);font-style:italic;margin-top:4px;text-shadow:0 1px 12px rgba(0,0,0,.98)}
+  #banner{position:fixed;left:0;right:0;top:42%;text-align:center;z-index:6;pointer-events:none;
+    color:#fff3cf;font-size:clamp(26px,7vw,44px);font-weight:700;text-shadow:0 2px 22px rgba(255,150,40,.85),0 2px 10px rgba(0,0,0,.9);
+    opacity:0;transform:scale(.92);transition:transform .7s}
+  #banner.show{opacity:1;transform:scale(1)}
+  #bottom{position:fixed;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;z-index:5;padding:0 16px;pointer-events:none}
+  #again{pointer-events:auto;display:none;margin:0 auto 10px;background:rgba(20,16,8,.6);color:#f2d98c;
+    border:1px solid rgba(242,217,140,.7);border-radius:999px;padding:9px 22px;font-family:inherit;
+    font-size:clamp(14px,3.8vw,17px);cursor:pointer}
+  #again.show{display:block}
+  #again:active{transform:scale(.97)}
+  #send{display:inline-block;pointer-events:auto;background:linear-gradient(180deg,#ffe9b0,#f5a83d);color:#3a1c05;
+    border:2px solid rgba(255,240,200,.85);border-radius:999px;padding:12px 28px;text-decoration:none;font-weight:700;
+    font-size:clamp(15px,4vw,19px);box-shadow:0 8px 28px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.7)}
+  #send:active{transform:scale(.97)}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="top"><h1>Strike a Match</h1><div id="hint">Swipe the match across the box!</div></div>
+<div id="banner">You lit up the harbor!</div>
+<div id="bottom">
+  <button id="again" type="button">Strike another</button>
+  <a id="send" href="https://geemondc.github.io/living-cards-site/envelopes.html?pick=firefly">Send a card like this — $1</a>
+</div>
+<script>
+(function(){
+  var cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+  var hint=document.getElementById('hint'), banner=document.getElementById('banner'),
+      again=document.getElementById('again');
+  var img=new Image(); img.src='scene.jpg';
+  var W=0,H=0,dpr=Math.min(window.devicePixelRatio||1,2);
+  function layout(){
+    W=window.innerWidth; H=window.innerHeight;
+    cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    place();
+  }
+
+  // --- scene state ---
+  var lanterns=[], litCount=0, warmth=0;
+  var match={x:0,y:0,angle:-0.5,lit:false,burn:1,charred:0};
+  var dragging=false, dragTarget=null, sparks=[], sparkles=[];
+  var swipe={dist:0,peak:0,lastX:0,lastY:0,lastT:0,onStrip:false,tried:false};
+  var sim=false, simT=0, simStart=0;
+  var box={x:0,y:0,w:0,h:0}, strip={x:0,y:0,w:0,h:0};
+  var home={x:0,y:0};
+
+  function place(){
+    var bw=Math.min(250,W*0.62), bh=bw*0.34;
+    box={x:W/2-bw/2, y:H-bh-Math.max(148,H*0.185), w:bw, h:bh};
+    strip={x:box.x+bw*0.06, y:box.y+bh*0.62, w:bw*0.88, h:Math.max(16,bh*0.30)};
+    home={x:box.x+bw*0.30, y:strip.y+strip.h/2};
+    if(!dragging && !match.lit && !sim){ match.x=home.x; match.y=home.y; }
+    var ly=[0.30,0.24,0.30], lx=[0.20,0.50,0.80];
+    lanterns=lanterns.length?lanterns:[{lit:0,bloom:0},{lit:0,bloom:0},{lit:0,bloom:0}];
+    for(var i=0;i<3;i++){ lanterns[i].x=lx[i]*W; lanterns[i].y=ly[i]*H; }
+  }
+  window.addEventListener('resize',layout);
+
+  // --- audio: scratch, whoosh, crackle (after first touch only) ---
+  var AC=null, crackleTimer=null;
+  function audio(){
+    if(AC){ if(AC.state==='suspended') AC.resume(); return AC; }
+    try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; }
+    return AC;
+  }
+  function noiseBuf(){
+    var b=AC.createBuffer(1,AC.sampleRate*1.2,AC.sampleRate), d=b.getChannelData(0);
+    for(var i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    return b;
+  }
+  function scratch(){
+    if(!audio())return;
+    var src=AC.createBufferSource(); src.buffer=noiseBuf();
+    var bp=AC.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=1.1;
+    bp.frequency.setValueAtTime(900,AC.currentTime);
+    bp.frequency.exponentialRampToValueAtTime(3400,AC.currentTime+0.16);
+    var g=AC.createGain();
+    g.gain.setValueAtTime(0.0001,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.5,AC.currentTime+0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+0.22);
+    src.connect(bp); bp.connect(g); g.connect(AC.destination);
+    src.start(); src.stop(AC.currentTime+0.25);
+  }
+  function whoosh(){
+    if(!audio())return;
+    var src=AC.createBufferSource(); src.buffer=noiseBuf();
+    var lp=AC.createBiquadFilter(); lp.type='lowpass';
+    lp.frequency.setValueAtTime(400,AC.currentTime);
+    lp.frequency.exponentialRampToValueAtTime(1800,AC.currentTime+0.18);
+    lp.frequency.exponentialRampToValueAtTime(500,AC.currentTime+0.6);
+    var g=AC.createGain();
+    g.gain.setValueAtTime(0.0001,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.42,AC.currentTime+0.14);
+    g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+0.7);
+    src.connect(lp); lp.connect(g); g.connect(AC.destination);
+    src.start(); src.stop(AC.currentTime+0.75);
+  }
+  function crackle(on){
+    if(crackleTimer){ clearInterval(crackleTimer); crackleTimer=null; }
+    if(!on || !audio()) return;
+    crackleTimer=setInterval(function(){
+      if(!match.lit || Math.random()<0.35) return;
+      var src=AC.createBufferSource(); src.buffer=noiseBuf();
+      var hp=AC.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=2200;
+      var g=AC.createGain(), t=AC.currentTime;
+      g.gain.setValueAtTime(0.10+Math.random()*0.10,t);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+0.03+Math.random()*0.04);
+      src.connect(hp); hp.connect(g); g.connect(AC.destination);
+      src.start(); src.stop(t+0.09);
+    },240);
+  }
+
+  // --- actions ---
+  function burst(x,y,n,power){
+    for(var i=0;i<n;i++){
+      var a=Math.random()*Math.PI*2, s=(0.3+Math.random())*power;
+      sparks.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-60,life:0.5+Math.random()*0.6});
+    }
+  }
+  function ignite(){
+    if(match.lit) return;
+    match.lit=true; match.burn=1; match.charred=0;
+    burst(match.x,match.y,42,190);
+    if(AC){ scratch(); setTimeout(whoosh,60); crackle(true); }
+    hint.textContent='Now light the three lanterns!';
+    again.classList.add('show');
+  }
+  function fizzle(){
+    burst(match.x,match.y,12,90);
+    scratch();
+    hint.textContent='Faster — strike it!';
+  }
+  function lightLantern(L){
+    if(L.lit) return;
+    L.lit=1; L.bloom=1; litCount++;
+    burst(L.x,L.y,26,130);
+    if(AC) whoosh();
+    if(litCount>=3){
+      banner.classList.add('show');
+      hint.textContent='Every lantern glowing.';
+      for(var i=0;i<60;i++) sparkles.push({
+        x:Math.random()*W, y:H*0.15+Math.random()*H*0.5,
+        vx:(Math.random()-0.5)*24, vy:-14-Math.random()*26,
+        life:1.6+Math.random()*1.6, ph:Math.random()*6.28});
+    } else {
+      hint.textContent=(3-litCount)+(3-litCount===1?' lantern':' lanterns')+' to go…';
+    }
+  }
+  function reset(){
+    match.lit=false; match.burn=1; match.charred=0; match.angle=-0.5;
+    match.x=home.x; match.y=home.y;
+    lanterns.forEach(function(L){L.lit=0;L.bloom=0;});
+    litCount=0; warmth=0;
+    banner.classList.remove('show');
+    again.classList.remove('show');
+    hint.textContent='Swipe the match across the box!';
+    crackle(false);
+  }
+  again.addEventListener('click',function(){ audio(); reset(); });
+
+  // --- pointer ---
+  function pos(e){ return {x:e.clientX, y:e.clientY}; }
+  cv.addEventListener('pointerdown',function(e){
+    e.preventDefault(); audio();
+    if(sim) return;
+    dragging=true;
+    try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+    var p=pos(e);
+    dragTarget={x:p.x, y:p.y-46}; // head rides above the finger so you can see it
+    swipe={dist:0,peak:0,lastX:match.x,lastY:match.y,lastT:performance.now(),onStrip:false,tried:false};
+  });
+  cv.addEventListener('pointermove',function(e){
+    if(!dragging || sim) return;
+    e.preventDefault();
+    var p=pos(e);
+    dragTarget={x:p.x, y:p.y-46};
+  });
+  function endDrag(){
+    if(!dragging) return;
+    dragging=false; dragTarget=null;
+    if(!match.lit && swipe.tried && swipe.dist>26) fizzle();
+    if(!match.lit){ /* drift home in frame loop */ }
+  }
+  cv.addEventListener('pointerup',endDrag);
+  cv.addEventListener('pointercancel',endDrag);
+
+  function trackSwipe(now){
+    var dt=Math.max(1,now-swipe.lastT)/1000;
+    var dx=match.x-swipe.lastX, dy=match.y-swipe.lastY;
+    var speed=Math.sqrt(dx*dx+dy*dy)/dt;
+    var onStrip = match.x>strip.x-8 && match.x<strip.x+strip.w+8 &&
+                  match.y>strip.y-16 && match.y<strip.y+strip.h+16;
+    if(onStrip && !match.lit){
+      swipe.tried=true;
+      swipe.dist+=Math.abs(dx);
+      if(speed>swipe.peak) swipe.peak=speed;
+      if(Math.random()<0.5) burst(match.x,match.y,2,70);
+      // fast + far across the striker = fire
+      if(swipe.peak>820 && swipe.dist>64) ignite();
+    }
+    swipe.lastX=match.x; swipe.lastY=match.y; swipe.lastT=now;
+  }
+
+  // --- drawing ---
+  function drawScene(){
+    if(img.complete && img.naturalWidth){
+      var s=Math.max(W/img.naturalWidth,H/img.naturalHeight);
+      var w=img.naturalWidth*s, h=img.naturalHeight*s;
+      ctx.drawImage(img,(W-w)/2,(H-h)/2,w,h);
+    } else { ctx.fillStyle='#16204a'; ctx.fillRect(0,0,W,H); }
+    // evening dark; lifts as lanterns catch
+    var dark=0.58-warmth*0.30;
+    ctx.fillStyle='rgba(4,7,28,'+dark.toFixed(3)+')';
+    ctx.fillRect(0,0,W,H);
+    if(warmth>0.01){
+      ctx.fillStyle='rgba(255,150,50,'+(0.10*warmth).toFixed(3)+')';
+      ctx.fillRect(0,0,W,H);
+    }
+  }
+  function glow(x,y,r,alpha){
+    var g=ctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,'rgba(255,214,130,'+alpha+')');
+    g.addColorStop(0.35,'rgba(255,166,66,'+(alpha*0.55)+')');
+    g.addColorStop(1,'rgba(255,140,40,0)');
+    ctx.fillStyle=g;
+    ctx.beginPath(); ctx.arc(x,y,r,0,6.2832); ctx.fill();
+  }
+  function drawLantern(L,t){
+    var sway=Math.sin(t*0.9+L.x)*4;
+    var x=L.x+sway, y=L.y, s=Math.min(W,H)*0.055+16;
+    ctx.strokeStyle='rgba(20,14,8,0.85)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(L.x,0);
+    ctx.quadraticCurveTo(L.x+sway*0.4,y-s*1.5,x,y-s*1.05); ctx.stroke();
+    if(L.lit) glow(x,y,s*4.6,0.55+0.45*L.bloom);
+    // cap + base
+    ctx.fillStyle='#2b1c10';
+    ctx.beginPath();
+    ctx.moveTo(x-s*0.55,y-s*0.72); ctx.lineTo(x+s*0.55,y-s*0.72);
+    ctx.lineTo(x+s*0.34,y-s*1.08); ctx.lineTo(x-s*0.34,y-s*1.08);
+    ctx.closePath(); ctx.fill();
+    ctx.fillRect(x-s*0.5,y+s*0.72,s,s*0.16);
+    // glass
+    var flick=L.lit?0.9+0.1*Math.sin(t*11+L.x):0;
+    var gg=ctx.createRadialGradient(x,y,1,x,y,s*0.85);
+    if(L.lit){
+      gg.addColorStop(0,'rgba(255,246,200,'+flick+')');
+      gg.addColorStop(0.55,'rgba(255,190,90,0.95)');
+      gg.addColorStop(1,'rgba(230,110,30,0.9)');
+    } else {
+      gg.addColorStop(0,'rgba(190,205,230,0.30)');
+      gg.addColorStop(1,'rgba(120,140,180,0.16)');
+    }
+    ctx.fillStyle=gg;
+    ctx.beginPath();
+    ctx.moveTo(x-s*0.5,y-s*0.72); ctx.lineTo(x+s*0.5,y-s*0.72);
+    ctx.lineTo(x+s*0.42,y+s*0.72); ctx.lineTo(x-s*0.42,y+s*0.72);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(30,18,8,0.9)'; ctx.lineWidth=2; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x-s*0.5,y-s*0.72); ctx.lineTo(x-s*0.42,y+s*0.72);
+    ctx.moveTo(x+s*0.5,y-s*0.72); ctx.lineTo(x+s*0.42,y+s*0.72);
+    ctx.moveTo(x,y-s*0.72); ctx.lineTo(x,y+s*0.72);
+    ctx.stroke();
+    if(L.lit){
+      ctx.fillStyle='rgba(255,252,230,0.95)';
+      ctx.beginPath(); ctx.ellipse(x,y+s*0.08,s*0.13,s*0.30,0,0,6.2832); ctx.fill();
+    }
+    L.cx=x; L.cy=y;
+  }
+  function drawBox(){
+    var x=box.x,y=box.y,w=box.w,h=box.h;
+    ctx.save();
+    ctx.shadowColor='rgba(0,0,0,0.6)'; ctx.shadowBlur=18; ctx.shadowOffsetY=8;
+    // body
+    var g=ctx.createLinearGradient(x,y,x,y+h);
+    g.addColorStop(0,'#e8d9b0'); g.addColorStop(0.55,'#d9c28c'); g.addColorStop(1,'#b99c5e');
+    ctx.fillStyle=g;
+    roundRect(x,y,w,h,8); ctx.fill();
+    ctx.shadowColor='transparent';
+    // label
+    ctx.fillStyle='#a83226';
+    roundRect(x+w*0.16,y+h*0.10,w*0.68,h*0.42,6); ctx.fill();
+    ctx.fillStyle='#ffe9b8';
+    ctx.font='700 '+Math.round(h*0.30)+'px Georgia,serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('HARBOR',x+w/2,y+h*0.32);
+    // striker strip
+    var sg=ctx.createLinearGradient(strip.x,strip.y,strip.x,strip.y+strip.h);
+    sg.addColorStop(0,'#7a3b22'); sg.addColorStop(0.5,'#93502c'); sg.addColorStop(1,'#65301b');
+    ctx.fillStyle=sg;
+    roundRect(strip.x,strip.y,strip.w,strip.h,5); ctx.fill();
+    ctx.fillStyle='rgba(255,220,170,0.35)';
+    for(var i=0;i<90;i++){
+      var px=strip.x+((i*37)%Math.max(1,strip.w-4))+2;
+      var py=strip.y+((i*53)%Math.max(1,strip.h-3))+1.5;
+      ctx.fillRect(px,py,1.6,1.6);
+    }
+    ctx.strokeStyle='rgba(70,40,14,0.7)'; ctx.lineWidth=1.5;
+    roundRect(x,y,w,h,8); ctx.stroke();
+    ctx.restore();
+  }
+  function roundRect(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+  function drawMatch(t){
+    var len=Math.min(150,W*0.36)*(0.55+0.45*match.burn);
+    var a=match.angle;
+    var tailX=match.x-Math.cos(a)*len, tailY=match.y-Math.sin(a)*len;
+    if(match.lit){
+      var fl=0.82+0.18*Math.sin(t*13)+0.10*Math.sin(t*29+1.7);
+      var fs=(0.45+0.55*Math.min(1,match.burn*2.2))*fl;
+      glow(match.x,match.y-14*fs,Math.min(W,H)*0.42*fs+40,0.62);
+    }
+    // stick
+    ctx.strokeStyle='#e6c98f'; ctx.lineWidth=6; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(tailX,tailY); ctx.lineTo(match.x,match.y); ctx.stroke();
+    ctx.strokeStyle='rgba(160,110,50,0.55)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(tailX,tailY+1.5); ctx.lineTo(match.x,match.y+1.5); ctx.stroke();
+    // charred part near head
+    if(match.charred>0.01){
+      var cl=len*0.4*match.charred;
+      ctx.strokeStyle='#241a12'; ctx.lineWidth=6;
+      ctx.beginPath();
+      ctx.moveTo(match.x-Math.cos(a)*cl,match.y-Math.sin(a)*cl);
+      ctx.lineTo(match.x,match.y); ctx.stroke();
+    }
+    // head
+    ctx.fillStyle=match.lit?'#3a2415':'#b03324';
+    ctx.beginPath(); ctx.ellipse(match.x,match.y,8,6,a,0,6.2832); ctx.fill();
+    if(!match.lit){
+      ctx.fillStyle='rgba(255,190,160,0.7)';
+      ctx.beginPath(); ctx.ellipse(match.x-2,match.y-2,3,2,a,0,6.2832); ctx.fill();
+    }
+    // flame: layered teardrops, leaning with motion
+    if(match.lit){
+      var fl2=0.82+0.18*Math.sin(t*13)+0.10*Math.sin(t*29+1.7);
+      var fs2=(0.45+0.55*Math.min(1,match.burn*2.2))*fl2;
+      var lean=Math.max(-0.5,Math.min(0.5,(match.vx||0)*-0.0006))+Math.sin(t*7)*0.06;
+      flame(match.x,match.y-4,44*fs2,lean,'rgba(255,120,26,0.85)');
+      flame(match.x,match.y-4,30*fs2,lean,'rgba(255,186,64,0.92)');
+      flame(match.x,match.y-4,17*fs2,lean,'rgba(255,246,205,0.97)');
+    }
+  }
+  function flame(x,y,h,lean,color){
+    var w=h*0.42, tipX=x+lean*h, tipY=y-h;
+    ctx.fillStyle=color;
+    ctx.beginPath();
+    ctx.moveTo(x-w/2,y);
+    ctx.quadraticCurveTo(x-w*0.62,y-h*0.45,tipX,tipY);
+    ctx.quadraticCurveTo(x+w*0.62,y-h*0.45,x+w/2,y);
+    ctx.quadraticCurveTo(x,y+h*0.14,x-w/2,y);
+    ctx.fill();
+  }
+
+  // --- sim: strike, then visit each lantern (~3s) ---
+  var simPath=[];
+  function startSim(){
+    sim=true; simT=0; simStart=performance.now();
+    var sy=strip.y+strip.h/2;
+    simPath=[
+      {t:0.0,x:strip.x+14,y:sy},{t:0.45,x:strip.x+strip.w-14,y:sy},
+      {t:0.9,x:lanterns[0].x,y:lanterns[0].y},
+      {t:1.7,x:lanterns[1].x,y:lanterns[1].y},
+      {t:2.5,x:lanterns[2].x,y:lanterns[2].y},
+      {t:3.2,x:W/2,y:H*0.55}
+    ];
+    match.x=simPath[0].x; match.y=simPath[0].y;
+  }
+  function simStep(dt){
+    simT=(performance.now()-simStart)/1000;
+    var p=simPath[simPath.length-1];
+    for(var i=1;i<simPath.length;i++){
+      if(simT<=simPath[i].t){
+        var a=simPath[i-1], b=simPath[i];
+        var k=(simT-a.t)/Math.max(0.001,b.t-a.t);
+        k=k*k*(3-2*k);
+        p={x:a.x+(b.x-a.x)*k, y:a.y+(b.y-a.y)*k};
+        break;
+      }
+    }
+    match.vx=(p.x-match.x)/Math.max(dt,0.001);
+    match.x=p.x; match.y=p.y;
+    match.angle=-0.5+Math.sin(simT*2)*0.12;
+    if(simT>0.42 && !match.lit) ignite();
+    // deterministic lantern schedule (sparse frames can't skip a lantern)
+    if(simT>0.95) lightLantern(lanterns[0]);
+    if(simT>1.75) lightLantern(lanterns[1]);
+    if(simT>2.55) lightLantern(lanterns[2]);
+  }
+
+  layout();
+  if(/[?&]sim=1/.test(location.search)) startSim();
+
+  var last=performance.now();
+  function frame(now){
+    var dt=Math.min(0.05,(now-last)/1000); last=now;
+    var t=now/1000;
+
+    if(sim) simStep(dt);
+    else if(dragging && dragTarget){
+      var px=match.x, py=match.y;
+      var k=Math.min(1,dt*22);
+      match.x+=(dragTarget.x-match.x)*k;
+      match.y+=(dragTarget.y-match.y)*k;
+      match.vx=(match.x-px)/Math.max(dt,0.001);
+      match.angle+=((-0.5+Math.max(-0.35,Math.min(0.35,match.vx*0.00022)))-match.angle)*Math.min(1,dt*8);
+      trackSwipe(now);
+    } else {
+      match.vx=(match.vx||0)*0.9;
+      if(!match.lit){
+        match.x+=(home.x-match.x)*Math.min(1,dt*5);
+        match.y+=(home.y-match.y)*Math.min(1,dt*5);
+        match.angle+=(-0.5-match.angle)*Math.min(1,dt*5);
+      }
+    }
+
+    if(match.lit){
+      match.burn-=dt/25;
+      match.charred=Math.min(1,match.charred+dt/9);
+      if(Math.random()<0.35) sparks.push({
+        x:match.x+(Math.random()-0.5)*8, y:match.y-16,
+        vx:(Math.random()-0.5)*22, vy:-34-Math.random()*36, life:0.7+Math.random()*0.7});
+      lanterns.forEach(function(L){
+        if(!L.lit){
+          var dx=match.x-(L.cx||L.x), dy=match.y-(L.cy||L.y);
+          if(dx*dx+dy*dy<78*78) lightLantern(L);
+        }
+      });
+      if(match.burn<=0){
+        match.lit=false; match.burn=0; crackle(false);
+        burst(match.x,match.y,10,60);
+        hint.textContent=litCount>=3?'The harbor stays lit.':'The match burned down — strike another!';
+        again.classList.add('show');
+      }
+    }
+    lanterns.forEach(function(L){ if(L.bloom>0) L.bloom=Math.max(0,L.bloom-dt*0.7); });
+    warmth+=((litCount/3)-warmth)*Math.min(1,Math.max(dt*1.6,sim?0.25:0));
+
+    drawScene();
+    lanterns.forEach(function(L){ drawLantern(L,t); });
+    drawBox();
+    drawMatch(t);
+
+    sparks=sparks.filter(function(s){return s.life>0;});
+    sparks.forEach(function(s){
+      s.life-=dt*1.5; s.x+=s.vx*dt; s.y+=s.vy*dt; s.vy+=190*dt; s.vx*=0.985;
+      ctx.fillStyle='rgba(255,'+Math.round(170+60*Math.max(0,s.life))+',70,'+Math.max(0,s.life)+')';
+      ctx.beginPath(); ctx.arc(s.x,s.y,1.8,0,6.2832); ctx.fill();
+    });
+    sparkles=sparkles.filter(function(s){return s.life>0;});
+    sparkles.forEach(function(s){
+      s.life-=dt*0.55; s.x+=s.vx*dt; s.y+=s.vy*dt;
+      var a=Math.max(0,Math.min(1,s.life))*(0.55+0.45*Math.sin(t*5+s.ph));
+      ctx.fillStyle='rgba(255,240,180,'+a+')';
+      ctx.beginPath(); ctx.arc(s.x,s.y,2.4,0,6.2832); ctx.fill();
+    });
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  window.__matchState=function(){
+    return {lit:match.lit,burn:match.burn,litCount:litCount,warmth:warmth,
+            match:{x:match.x,y:match.y},strip:strip,box:box,
+            lanterns:lanterns.map(function(L){return {x:L.x,y:L.y,lit:!!L.lit};})};
+  };
+})();
+</script>
+</body>
+</html>
