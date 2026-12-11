@@ -132,7 +132,7 @@ function finish(){
   },850);
 }
 relightBtn.addEventListener('click',function(){
-  done=false; celebrating=false; breath=0; breathTarget=0;
+  done=false; celebrating=false; breath=0; breathTarget=0; blowTime=0;
   resetCandles();
   celebrate.classList.remove('show');
   dark.style.opacity='0';
@@ -144,6 +144,24 @@ relightBtn.addEventListener('click',function(){
 
 /* ---- microphone breath detection ---- */
 var analyser=null, freqData=null, baseline=0.02;
+var calibrating=false, calibSamples=[], micLevel=0, micBreathValue=0, blowTime=0;
+function breathThreshold(){
+  /* A real blow close to the mic must clear BOTH an absolute floor and
+     well over twice the ambient (calibrated) level — beach wind, room
+     noise and handling rumble stay under this. */
+  return Math.max(0.18, baseline*2.3, baseline+0.09);
+}
+function finishCalibration(){
+  if(!calibrating) return;
+  calibrating=false;
+  if(calibSamples.length){
+    calibSamples.sort(function(a,b){return a-b;});
+    /* 75th percentile: gusts during calibration count toward ambient */
+    baseline=Math.max(0.03, calibSamples[Math.floor(calibSamples.length*0.75)]);
+  }
+  calibSamples=[];
+  hint.textContent='Now blow — nice and steady.';
+}
 micBtn.addEventListener('click',function(ev){
   ev.stopPropagation();
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
@@ -160,7 +178,11 @@ micBtn.addEventListener('click',function(ev){
     src.connect(analyser);
     freqData=new Uint8Array(analyser.frequencyBinCount);
     micOn=true; micBtn.style.display='none';
-    hint.textContent='Blow at your phone — nice and steady.';
+    /* 1.5s calibration: learn the ambient level first. No breath is
+       registered and no candle can go out during this window. */
+    calibrating=true; calibSamples=[]; blowTime=0;
+    hint.textContent='Listening…';
+    setTimeout(finishCalibration,1500);
   })
   .catch(function(){
     micBtn.style.display='none';
@@ -175,9 +197,18 @@ function micBreath(){
   var lo=Math.max(1,Math.floor(30/binHz)), hi=Math.min(freqData.length-1,Math.ceil(450/binHz));
   var sum=0; for(var i=lo;i<=hi;i++) sum+=freqData[i];
   var level=(sum/(hi-lo+1))/255;
-  baseline=baseline*0.995+Math.min(level,baseline+0.004)*0.005; /* slow ambient tracking */
-  var over=level-baseline*1.6;
-  return Math.max(0,Math.min(1,over*4.2));
+  micLevel=level;
+  if(calibrating){ calibSamples.push(level); return 0; }
+  var threshold=breathThreshold();
+  if(level<threshold && level>baseline){
+    /* Ambient rose (wind picked up): creep the baseline up slowly,
+       only while clearly not blowing. Never adapt downward, and
+       never chase a blow. */
+    baseline+=(level-baseline)*0.002;
+    threshold=breathThreshold();
+  }
+  var over=level-threshold;
+  return Math.max(0,Math.min(1,over*3.0));
 }
 
 /* ---- hold-to-blow fallback ---- */
@@ -254,22 +285,42 @@ function frame(now){
   var dt=Math.min(0.05,(now-last)/1000); last=now;
   var t=now/1000;
   var target=0;
+  micBreathValue=0;
   if(!done){
     if(holding) target=0.88;
-    target=Math.max(target,micBreath());
+    micBreathValue=micBreath();
+    target=Math.max(target,micBreathValue);
     if(window.__simBreath) target=Math.max(target,window.__simBreath);
   }
   breathTarget=target;
   breath+=(breathTarget-breath)*Math.min(1,dt*(breathTarget>breath?7:3.2));
 
-  if(!done&&breath>0.42){
-    /* weakest / nearest candles give up first, one by one */
+  /* Sustained-breath gate (microphone only; press-and-hold and the sim
+     hook are unchanged): a gust that spikes and dies never accumulates
+     the 0.35s of strong breath required before any candle can go out.
+     Brief dips in a real blow decay the timer instead of resetting it. */
+  if(micBreathValue>0.5) blowTime+=dt;
+  else blowTime=Math.max(0,blowTime-dt*2);
+  var micAllowed=blowTime>=0.35;
+  var canExtinguish=!calibrating && (holding || !!window.__simBreath || micAllowed);
+
+  /* Press-and-hold / sim keep their original damage numbers; the
+     stricter floor and two-at-a-time rule apply to microphone breath. */
+  var holdMode=holding||!!window.__simBreath;
+  var dmgFloor=holdMode?0.42:0.5;
+  if(!done&&canExtinguish&&breath>dmgFloor){
+    /* Mic: only the two weakest lit candles take damage at once, so
+       every candle needs continued breath — one gust can't clear it. */
     var lit=candles.filter(function(c){return c.lit;})
                    .sort(function(a,b){return a.toughness-b.toughness;});
     lit.forEach(function(c,idx){
-      var rate=(breath-0.35)*2.3/(c.toughness*(1+idx*0.85));
-      c.health-=rate*dt;
-      if(c.health<=0) extinguish(c);
+      if(holdMode||idx<2){
+        var rate=(breath-(holdMode?0.35:0.4))*2.3/(c.toughness*(1+idx*0.85));
+        c.health-=rate*dt;
+        if(c.health<=0) extinguish(c);
+      } else if(c.lit){
+        c.health=Math.min(1,c.health+dt*0.25);
+      }
     });
   } else if(!done){
     candles.forEach(function(c){ if(c.lit) c.health=Math.min(1,c.health+dt*0.25); });
@@ -288,7 +339,9 @@ if(/[?&]sim=blow/.test(location.search)){
   setTimeout(function(){ window.__simBreath=0.9; },600);
 }
 window.__blowState=function(){
-  return {lit:candles.filter(function(c){return c.lit;}).length,breath:breath,done:done,celebrating:celebrating};
+  return {lit:candles.filter(function(c){return c.lit;}).length,breath:breath,done:done,celebrating:celebrating,
+          micOn:micOn,calibrating:calibrating,baseline:baseline,threshold:breathThreshold(),
+          micLevel:micLevel,micBreath:micBreathValue,blowTime:blowTime};
 };
 })();
 </script>
