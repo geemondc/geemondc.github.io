@@ -29,6 +29,10 @@
   #cta.show{opacity:1;transform:none}
   #hint{font-size:14.5px;color:#ffedcb;text-shadow:0 1px 8px rgba(0,0,0,.95)}
   #privacy{font-size:11.5px;color:rgba(255,240,214,.75);text-shadow:0 1px 6px rgba(0,0,0,.95);max-width:520px;line-height:1.35}
+  #brushRow{display:flex;gap:8px;pointer-events:none}
+  .brushPill{pointer-events:auto;font-size:15px;font-weight:700;color:#ffedcb;background:rgba(20,14,4,.5);
+    border:1px solid rgba(242,217,140,.55);border-radius:999px;padding:9px 20px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.45)}
+  .brushPill.sel{color:#241505;background:linear-gradient(180deg,#ffd98a,#f5a83d);border-color:transparent}
 </style>
 </head>
 <body>
@@ -49,6 +53,11 @@
     <a id="cta" href="https://geemondc.github.io/all-windows/">Send a window like this — $1</a>
     <button id="micBtn" type="button">Tap, then breathe</button>
     <div id="hint">No microphone? Press and hold to breathe, drag to draw.</div>
+    <div id="brushRow" role="group" aria-label="Writing thickness">
+      <button class="brushPill" type="button" data-scale="0.45" aria-pressed="false">Thin</button>
+      <button class="brushPill sel" type="button" data-scale="1" aria-pressed="true">Medium</button>
+      <button class="brushPill" type="button" data-scale="1.9" aria-pressed="false">Thick</button>
+    </div>
     <div id="privacy">Your microphone is only listened to on this device to feel your breath — nothing is recorded, saved, or sent anywhere.</div>
   </div>
 </div>
@@ -121,6 +130,19 @@ var breath=0, breathTarget=0;
 var holding=false, holdTime=0, drawing=false, micOn=false;
 var foggedOnce=false, drawnOnce=false, drawLen=0;
 var lastPt=null, downPt=null, downAt=0;
+var brushScale=1;        /* Thin 0.45 · Medium 1 (original) · Thick 1.9 */
+var brushPills=document.querySelectorAll('.brushPill');
+brushPills.forEach(function(pill){
+  pill.addEventListener('click',function(ev){
+    ev.stopPropagation();
+    brushScale=parseFloat(pill.getAttribute('data-scale'));
+    brushPills.forEach(function(p){
+      var on=(p===pill);
+      p.classList.toggle('sel',on);
+      p.setAttribute('aria-pressed',on?'true':'false');
+    });
+  });
+});
 
 function maybeCTA(){
   if(foggedOnce&&drawnOnce) cta.classList.add('show');
@@ -171,7 +193,7 @@ function toBox(e){
 function wipe(a,b){
   /* soft brush erasing the mask, in device pixels */
   var c=mask.getContext('2d');
-  var r=Math.max(14,H*0.045)*DPR;
+  var r=Math.max(14,H*0.045)*brushScale*DPR;
   var dist=Math.hypot(b.x-a.x,b.y-a.y);
   var steps=Math.max(1,Math.ceil(dist/6));
   c.globalCompositeOperation='destination-out';
@@ -188,7 +210,7 @@ function wipe(a,b){
   if(drawLen>90&&fog>0.25){ drawnOnce=true; maybeCTA(); }
 }
 window.addEventListener('pointerdown',function(e){
-  if(e.target===micBtn||e.target===cta) return;
+  if(e.target===micBtn||e.target===cta||e.target.classList.contains('brushPill')) return;
   holding=true; holdTime=0; drawing=false;
   downPt=toBox(e); lastPt=downPt; downAt=performance.now();
 });
@@ -272,8 +294,19 @@ if(/[?&]sim=draw/.test(location.search)){
     drawnOnce=true; maybeCTA();
   },800);
 }
+if(/[?&]sim=sizes/.test(location.search)){
+  setTimeout(function(){
+    fog=0.96; foggedOnce=true;
+    [0.45,1,1.9].forEach(function(sc,i){
+      brushScale=sc;
+      var y=H*(0.30+i*0.20);
+      wipe({x:W*0.18,y:y},{x:W*0.82,y:y});
+    });
+    brushScale=1; drawnOnce=true; maybeCTA();
+  },800);
+}
 window.__fogState=function(){
-  return {fog:fog,breath:breath,foggedOnce:foggedOnce,drawnOnce:drawnOnce,cta:cta.classList.contains('show')};
+  return {fog:fog,breath:breath,foggedOnce:foggedOnce,drawnOnce:drawnOnce,cta:cta.classList.contains('show'),brushScale:brushScale};
 };
 })();
 </script>
