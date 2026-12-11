@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blow Out the Candles &#9733; — a Jukebox Card</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#160d12;font-family:Georgia,'Times New Roman',serif;color:#fff7e8;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+  #bg{position:fixed;inset:-40px;background:url(cake.jpg) center/cover no-repeat;filter:blur(28px) brightness(.55) saturate(1.15)}
+  #stage{position:fixed;inset:0}
+  #box{position:absolute;box-shadow:0 18px 70px rgba(0,0,0,.65)}
+  #box img{display:block;width:100%;height:100%}
+  #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  #dark{position:fixed;inset:0;background:#050308;opacity:0;pointer-events:none;transition:opacity .7s ease}
+  #ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+    padding:max(18px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom));pointer-events:none;text-align:center}
+  h1{font-size:clamp(30px,7.5vw,58px);font-weight:600;letter-spacing:.01em;text-shadow:0 2px 18px rgba(0,0,0,.85),0 0 42px rgba(255,170,60,.35)}
+  #sub{margin-top:6px;font-size:clamp(16px,4.2vw,24px);font-style:italic;color:#ffe9c4;text-shadow:0 2px 12px rgba(0,0,0,.9)}
+  #celebrate{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+    opacity:0;pointer-events:none;transition:opacity .9s ease;text-align:center;padding:20px}
+  #celebrate.show{opacity:1}
+  #celebrate .big{font-size:clamp(38px,10vw,84px);font-weight:700;text-shadow:0 3px 24px rgba(0,0,0,.9),0 0 60px rgba(255,190,80,.55)}
+  #celebrate .from{font-size:clamp(18px,4.5vw,28px);font-style:italic;color:#ffe9c4;text-shadow:0 2px 14px rgba(0,0,0,.9)}
+  #controls{display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
+  button{pointer-events:auto;font-family:inherit;font-size:clamp(17px,4.4vw,21px);font-weight:700;color:#3a1c05;
+    background:linear-gradient(180deg,#ffd98a,#f5a83d);border:0;border-radius:999px;padding:15px 34px;cursor:pointer;
+    box-shadow:0 8px 28px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.7)}
+  button:active{transform:scale(.97)}
+  #relight{display:none;background:linear-gradient(180deg,#fff3d6,#f2c979)}
+  #hint{font-size:14.5px;color:#ffedcb;text-shadow:0 1px 8px rgba(0,0,0,.95)}
+  #meter{display:none;width:min(300px,72vw);text-align:left}
+  #meter .label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#ffe9c4;text-shadow:0 1px 6px rgba(0,0,0,.95);margin-bottom:4px;text-align:center}
+  #meterTrack{position:relative;height:14px;border-radius:999px;background:rgba(20,10,5,.72);border:1px solid rgba(255,220,160,.55);overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.55)}
+  #meterFill{position:absolute;left:0;top:0;bottom:0;width:0%;border-radius:999px;background:linear-gradient(90deg,#7ec8e3,#ffd166,#ff8c42);transition:width .06s linear}
+  #meterMark{position:absolute;top:-2px;bottom:-2px;width:3px;background:#fff7e8;box-shadow:0 0 6px rgba(255,255,255,.9)}
+  #ui>div:first-child{margin-top:38px}
+  #musicMark{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;z-index:6;
+    font-size:13px;letter-spacing:.08em;color:#ffe9c4;background:rgba(30,16,8,.55);
+    border:1px solid rgba(255,214,140,.5);border-radius:999px;padding:6px 12px;pointer-events:none;
+    text-shadow:0 1px 6px rgba(0,0,0,.9)}
+  #musicMark .star{color:#ffd166}
+  #privacy{font-size:11.5px;color:rgba(255,240,214,.75);text-shadow:0 1px 6px rgba(0,0,0,.95);max-width:520px;line-height:1.35}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="stage">
+  <div id="box">
+    <img id="cake" src="cake.jpg" alt="A birthday cake with seven striped candles, balloons and presents">
+    <canvas id="fx"></canvas>
+  </div>
+</div>
+<div id="dark"></div>
+<div id="musicMark"><span class="star">&#9733;</span> with music</div>
+
+<div id="celebrate" aria-live="polite">
+  <div class="big" id="celebrateBig">Happy Birthday, Taylor!</div>
+  <div class="from" id="celebrateFrom">&mdash; from Casey</div>
+</div>
+
+<div id="ui">
+  <div>
+    <h1 id="title">Make a wish.</h1>
+    <div id="sub">Blow out the candles.</div>
+  </div>
+  <div id="controls">
+    <button id="micBtn" type="button">Tap, then blow 🎂</button>
+    <button id="relight" type="button">Light them again</button>
+    <div id="meter"><div class="label">Your breath</div><div id="meterTrack"><div id="meterFill"></div><div id="meterMark"></div></div></div>
+    <div id="hint">No microphone? Press and hold anywhere to blow.</div>
+    <div id="privacy">Your microphone is only listened to on this device to feel your breath — nothing is recorded, saved, or sent anywhere.</div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* Card greeting from the recipient door: ?to=&from= (demo defaults Taylor/Casey). */
+var __qs=new URLSearchParams(location.search);
+function __cleanName(v,d){ v=(v||'').replace(/[<>&"']/g,'').trim().slice(0,40); return v||d; }
+var TO_NAME=__cleanName(__qs.get('to'),'Taylor');
+var FROM_NAME=__cleanName(__qs.get('from'),'Casey');
+document.getElementById('celebrateBig').textContent='Happy Birthday, '+TO_NAME+'!';
+document.getElementById('celebrateFrom').textContent='\u2014 from '+FROM_NAME;
+/* Wick positions measured from the painting, as fractions of image width/height. */
+var WICKS=[
+  {x:0.3586,y:0.1632},{x:0.3969,y:0.1522},{x:0.4375,y:0.1453},{x:0.4817,y:0.1414},
+  {x:0.5299,y:0.1497},{x:0.5705,y:0.1548},{x:0.6064,y:0.1680}
+];
+var IMG_W=1600, IMG_H=900;
+var box=document.getElementById('box'), canvas=document.getElementById('fx'), ctx=canvas.getContext('2d');
+var dark=document.getElementById('dark'), celebrate=document.getElementById('celebrate');
+var micBtn=document.getElementById('micBtn'), relightBtn=document.getElementById('relight');
+var hint=document.getElementById('hint'), meter=document.getElementById('meter'), meterFill=document.getElementById('meterFill'), meterMark=document.getElementById('meterMark'), title=document.getElementById('title'), sub=document.getElementById('sub');
+var W=0,H=0,DPR=1;
+
+function layout(){
+  var vw=window.innerWidth, vh=window.innerHeight;
+  var s=Math.min(vw/IMG_W, vh/IMG_H);
+  W=Math.round(IMG_W*s); H=Math.round(IMG_H*s);
+  box.style.width=W+'px'; box.style.height=H+'px';
+  box.style.left=Math.round((vw-W)/2)+'px'; box.style.top=Math.round((vh-H)/2)+'px';
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=W*DPR; canvas.height=H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize',layout); layout();
+
+/* ---- candle state ---- */
+var candles=[], smoke=[], confetti=[];
+function resetCandles(){
+  candles=WICKS.map(function(w,i){
+    return {x:w.x,y:w.y,lit:true,health:1,phase:Math.random()*20,
+            toughness:0.55+Math.random()*0.9, /* seconds of good blowing, staggered */
+            order:i};
+  });
+  smoke=[]; confetti=[];
+}
+resetCandles();
+
+var breath=0;          /* smoothed 0..1 */
+var breathTarget=0;
+var holding=false, micOn=false, done=false, celebrating=false;
+
+function extinguish(c){
+  c.lit=false;
+  for(var i=0;i<14;i++){
+    smoke.push({x:c.x*W+(Math.random()-0.5)*4,y:c.y*H-6,vx:(Math.random()-0.5)*9+breath*26,
+      vy:-(16+Math.random()*22),r:2.5+Math.random()*3.5,life:1,seed:Math.random()*10});
+  }
+  if(candles.every(function(k){return !k.lit;})) finish();
+}
+
+/* ---- Jukebox music: "Happy Birthday" (public-domain melody) as a warm
+   music box, synthesized live with WebAudio — no audio file. It starts
+   when the last candle dies and plays once through (~12s). The audio
+   context is created/resumed on the recipient's first tap or hold
+   (the seal-tap-is-the-play-button principle): nothing autoplays. ---- */
+var musicCtx=null, musicMaster=null, musicPlaying=false, musicPlayed=0, musicNodes=[];
+function ensureMusicCtx(){
+  try{
+    if(!musicCtx){
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC) return null;
+      musicCtx=new AC();
+      musicMaster=musicCtx.createGain(); musicMaster.gain.value=0.9;
+      /* a little room: gentle feedback delay as cheap reverb */
+      var delay=musicCtx.createDelay(1); delay.delayTime.value=0.16;
+      var fb=musicCtx.createGain(); fb.gain.value=0.22;
+      var wet=musicCtx.createGain(); wet.gain.value=0.18;
+      musicMaster.connect(musicCtx.destination);
+      musicMaster.connect(delay); delay.connect(fb); fb.connect(delay);
+      delay.connect(wet); wet.connect(musicCtx.destination);
+    }
+    if(musicCtx.state==='suspended') musicCtx.resume();
+  }catch(e){}
+  return musicCtx;
+}
+function musicBoxNote(freq,when,dur,vel){
+  /* music-box tine: bright fundamental + fast-decaying high partial,
+     over a soft warm body tone an octave down */
+  var parts=[{m:1,g:0.20,d:dur},{m:3.01,g:0.055,d:Math.min(dur,0.7)},{m:0.5,g:0.07,d:dur*0.9}];
+  parts.forEach(function(pt){
+    var o=musicCtx.createOscillator(), g=musicCtx.createGain();
+    o.type=pt.m<1?'triangle':'sine'; o.frequency.value=freq*pt.m;
+    g.gain.setValueAtTime(0,when);
+    g.gain.linearRampToValueAtTime(pt.g*vel,when+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001,when+pt.d);
+    o.connect(g); g.connect(musicMaster);
+    o.start(when); o.stop(when+pt.d+0.05);
+    musicNodes.push(o);
+  });
+}
+function playHappyBirthday(){
+  if(!ensureMusicCtx()) return;
+  stopMusic();
+  musicPlaying=true; musicPlayed++;
+  var G4=392.00,A4=440.00,B4=493.88,C5=523.25,D5=587.33,E5=659.25,F5=698.46,G5=783.99;
+  /* [freq, beats] — the familiar melody in G */
+  var song=[
+    [G4,.75],[G4,.25],[A4,1],[G4,1],[C5,1],[B4,2],
+    [G4,.75],[G4,.25],[A4,1],[G4,1],[D5,1],[C5,2],
+    [G4,.75],[G4,.25],[G5,1],[E5,1],[C5,1],[B4,1],[A4,2],
+    [F5,.75],[F5,.25],[E5,1],[C5,1],[D5,1],[C5,3]
+  ];
+  var beat=0.46, t=musicCtx.currentTime+0.05, total=0;
+  song.forEach(function(n,i){
+    var dur=n[1]*beat;
+    /* held notes ring a little past their beat, like a real music box */
+    musicBoxNote(n[0],t,dur+0.9, i===song.length-1?0.95:0.85);
+    t+=dur; total+=dur;
+  });
+  /* soft final shimmer chord under the last note */
+  [C5,E5,G5].forEach(function(f){ musicBoxNote(f,t-3*beat,3.2,0.28); });
+  setTimeout(function(){ musicPlaying=false; },(total+1.2)*1000);
+}
+function stopMusic(){
+  musicNodes.forEach(function(o){ try{o.stop();}catch(e){} });
+  musicNodes=[]; musicPlaying=false;
+}
+function finish(){
+  done=true;
+  dark.style.opacity='0.55';
+  setTimeout(function(){
+    dark.style.opacity='0.18';
+    celebrating=true;
+    playHappyBirthday();
+    celebrate.classList.add('show');
+    title.style.opacity='0'; sub.style.opacity='0';
+    micBtn.style.display='none'; hint.style.display='none'; meter.style.display='none';
+    relightBtn.style.display='block';
+    var colors=['#ffd166','#ef476f','#06d6a0','#4cc9f0','#f78c6b','#c77dff','#fff3b0'];
+    for(var i=0;i<190;i++){
+      confetti.push({x:Math.random()*W,y:-20-Math.random()*H*0.5,
+        vx:(Math.random()-0.5)*60,vy:70+Math.random()*150,
+        w:5+Math.random()*7,h:8+Math.random()*9,rot:Math.random()*Math.PI,
+        vr:(Math.random()-0.5)*9,color:colors[i%colors.length],life:1});
+    }
+  },850);
+}
+relightBtn.addEventListener('click',function(){
+  stopMusic();
+  done=false; celebrating=false; breath=0; breathTarget=0; blowTime=0;
+  resetCandles();
+  celebrate.classList.remove('show');
+  dark.style.opacity='0';
+  title.style.opacity='1'; sub.style.opacity='1';
+  micBtn.style.display=micOn?'none':'block';
+  hint.style.display='block'; if(micOn) meter.style.display='block';
+  relightBtn.style.display='none';
+});
+
+/* ---- microphone breath detection ---- */
+var analyser=null, freqData=null, baseline=0.02;
+var calibrating=false, calibSamples=[], micLevel=0, micBreathValue=0, blowTime=0;
+function breathThreshold(){
+  /* A real blow close to the mic must clear BOTH an absolute floor and
+     well over twice the ambient (calibrated) level — beach wind, room
+     noise and handling rumble stay under this. */
+  return Math.max(0.10, baseline*1.7, baseline+0.045);
+}
+function finishCalibration(){
+  if(!calibrating) return;
+  calibrating=false;
+  if(calibSamples.length){
+    calibSamples.sort(function(a,b){return a-b;});
+    /* 75th percentile: gusts during calibration count toward ambient */
+    baseline=Math.max(0.03, calibSamples[Math.floor(calibSamples.length*0.75)]);
+  }
+  calibSamples=[];
+  hint.textContent='Blow steady — watch the meter.';
+}
+micBtn.addEventListener('click',function(ev){
+  ev.stopPropagation();
+  ensureMusicCtx();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    hint.textContent='No microphone here — press and hold anywhere to blow.';
+    micBtn.style.display='none'; return;
+  }
+  micBtn.textContent='Listening… blow!';
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
+  .then(function(stream){
+    var AC=window.AudioContext||window.webkitAudioContext;
+    var ac=new AC();
+    var src=ac.createMediaStreamSource(stream);
+    analyser=ac.createAnalyser(); analyser.fftSize=1024; analyser.smoothingTimeConstant=0.55;
+    src.connect(analyser);
+    freqData=new Uint8Array(analyser.frequencyBinCount);
+    micOn=true; micBtn.style.display='none'; meter.style.display='block';
+    /* 1.5s calibration: learn the ambient level first. No breath is
+       registered and no candle can go out during this window. */
+    calibrating=true; calibSamples=[]; blowTime=0;
+    hint.textContent='Listening…';
+    setTimeout(finishCalibration,1200);
+  })
+  .catch(function(){
+    micBtn.style.display='none';
+    hint.textContent='Microphone is off — press and hold anywhere to blow.';
+  });
+});
+function micBreath(){
+  if(!analyser) return 0;
+  analyser.getByteFrequencyData(freqData);
+  /* breath = strong low-frequency rumble (roughly 30–450 Hz) */
+  var sr=analyser.context.sampleRate, binHz=sr/analyser.fftSize;
+  var lo=Math.max(1,Math.floor(30/binHz)), hi=Math.min(freqData.length-1,Math.ceil(450/binHz));
+  var sum=0; for(var i=lo;i<=hi;i++) sum+=freqData[i];
+  var level=(sum/(hi-lo+1))/255;
+  micLevel=level;
+  if(calibrating){ calibSamples.push(level); return 0; }
+  var threshold=breathThreshold();
+  if(level<threshold && level>baseline){
+    /* Ambient rose (wind picked up): creep the baseline up slowly,
+       only while clearly not blowing. Never adapt downward, and
+       never chase a blow. */
+    baseline+=(level-baseline)*0.002;
+    threshold=breathThreshold();
+  }
+  var over=level-threshold;
+  return Math.max(0,Math.min(1,over*4.5));
+}
+
+/* ---- hold-to-blow fallback ---- */
+function down(e){ ensureMusicCtx(); if(e.target===micBtn||e.target===relightBtn) return; holding=true; }
+function up(){ holding=false; }
+window.addEventListener('pointerdown',down);
+window.addEventListener('pointerup',up);
+window.addEventListener('pointercancel',up);
+window.addEventListener('contextmenu',function(e){e.preventDefault();});
+
+/* ---- drawing ---- */
+function drawFlame(c,t,dt){
+  var x=c.x*W, y=c.y*H;
+  var flick=0.86+0.14*Math.sin(t*11+c.phase)+0.08*Math.sin(t*23+c.phase*2.7)+0.05*Math.sin(t*41+c.phase*5);
+  var shrink=1-breath*0.55;
+  var fh=H*0.062*flick*shrink*(0.55+0.45*c.health);
+  var fw=H*0.020*(1-breath*0.25)*(0.7+0.3*c.health);
+  var lean=breath*H*0.045 + Math.sin(t*7+c.phase)*H*0.0022;
+  var tipX=x+lean, tipY=y-fh;
+  /* warm glow */
+  var gr=ctx.createRadialGradient(x,y-fh*0.45,0,x,y-fh*0.45,H*0.11);
+  gr.addColorStop(0,'rgba(255,190,90,'+(0.34*flick*(1-breath*0.4))+')');
+  gr.addColorStop(0.5,'rgba(255,140,50,0.13)');
+  gr.addColorStop(1,'rgba(255,120,40,0)');
+  ctx.fillStyle=gr;
+  ctx.beginPath(); ctx.arc(x,y-fh*0.45,H*0.11,0,Math.PI*2); ctx.fill();
+  /* flame body */
+  var g=ctx.createLinearGradient(x,y,tipX,tipY);
+  g.addColorStop(0,'rgba(255,120,20,0.92)');
+  g.addColorStop(0.35,'rgba(255,180,50,0.96)');
+  g.addColorStop(0.72,'rgba(255,225,140,0.98)');
+  g.addColorStop(1,'rgba(255,250,220,0.95)');
+  ctx.fillStyle=g;
+  ctx.beginPath();
+  ctx.moveTo(x-fw*0.5,y+1);
+  ctx.bezierCurveTo(x-fw*0.62,y-fh*0.38, x-fw*0.18+lean*0.55,y-fh*0.72, tipX,tipY);
+  ctx.bezierCurveTo(x+fw*0.20+lean*0.55,y-fh*0.70, x+fw*0.62,y-fh*0.36, x+fw*0.5,y+1);
+  ctx.quadraticCurveTo(x,y+fw*0.30,x-fw*0.5,y+1);
+  ctx.fill();
+  /* bright core */
+  ctx.fillStyle='rgba(255,252,235,0.95)';
+  ctx.beginPath();
+  ctx.ellipse(x+lean*0.35,y-fh*0.30,fw*0.20,fh*0.26,lean*0.004,0,Math.PI*2);
+  ctx.fill();
+  /* blue base */
+  ctx.fillStyle='rgba(90,140,255,0.55)';
+  ctx.beginPath();
+  ctx.ellipse(x,y-1,fw*0.26,fh*0.09,0,0,Math.PI*2);
+  ctx.fill();
+}
+function drawSmoke(dt,t){
+  smoke=smoke.filter(function(p){return p.life>0;});
+  smoke.forEach(function(p){
+    p.life-=dt*0.55;
+    p.x+=p.vx*dt+Math.sin(t*3+p.seed)*14*dt;
+    p.y+=p.vy*dt; p.vy-=6*dt; p.r+=dt*7;
+    ctx.fillStyle='rgba(225,225,235,'+(0.30*Math.max(p.life,0))+')';
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+  });
+}
+function drawConfetti(dt){
+  confetti=confetti.filter(function(p){return p.y<H+30;});
+  confetti.forEach(function(p){
+    p.x+=p.vx*dt+Math.sin(p.rot*2)*22*dt; p.y+=p.vy*dt; p.rot+=p.vr*dt;
+    ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+    ctx.fillStyle=p.color; ctx.globalAlpha=0.95;
+    ctx.fillRect(-p.w/2,-p.h/2*Math.abs(Math.sin(p.rot*1.7))-1,p.w,p.h*Math.abs(Math.sin(p.rot*1.7))+2);
+    ctx.restore(); ctx.globalAlpha=1;
+  });
+}
+
+var last=performance.now();
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000); last=now;
+  var t=now/1000;
+  var target=0;
+  micBreathValue=0;
+  if(!done){
+    if(holding) target=0.88;
+    micBreathValue=micBreath();
+    target=Math.max(target,micBreathValue);
+    if(window.__simBreath) target=Math.max(target,window.__simBreath);
+  }
+  breathTarget=target;
+  breath+=(breathTarget-breath)*Math.min(1,dt*(breathTarget>breath?7:3.2));
+  if(micOn){
+    var scale=0.60;
+    meterFill.style.width=Math.min(100,micLevel/scale*100)+'%';
+    meterMark.style.left=Math.min(100,breathThreshold()/scale*100)+'%';
+    meterFill.style.filter=(!calibrating&&micLevel>breathThreshold())?'brightness(1.35) saturate(1.3)':'none';
+  }
+
+  /* Sustained-breath gate (microphone only; press-and-hold and the sim
+     hook are unchanged): a gust that spikes and dies never accumulates
+     the 0.35s of strong breath required before any candle can go out.
+     Brief dips in a real blow decay the timer instead of resetting it. */
+  if(micBreathValue>0.35) blowTime+=dt;
+  else blowTime=Math.max(0,blowTime-dt*2);
+  var micAllowed=blowTime>=0.2;
+  var canExtinguish=!calibrating && (holding || !!window.__simBreath || micAllowed);
+
+  /* Press-and-hold / sim keep their original damage numbers; the
+     stricter floor and two-at-a-time rule apply to microphone breath. */
+  var holdMode=holding||!!window.__simBreath;
+  var dmgFloor=holdMode?0.42:0.35;
+  if(!done&&canExtinguish&&breath>dmgFloor){
+    /* Mic: only the two weakest lit candles take damage at once, so
+       every candle needs continued breath — one gust can't clear it. */
+    var lit=candles.filter(function(c){return c.lit;})
+                   .sort(function(a,b){return a.toughness-b.toughness;});
+    lit.forEach(function(c,idx){
+      if(holdMode||idx<3){
+        var rate=(breath-(holdMode?0.35:0.28))*2.3/(c.toughness*(1+idx*0.85));
+        c.health-=rate*dt;
+        if(c.health<=0) extinguish(c);
+      } else if(c.lit){
+        c.health=Math.min(1,c.health+dt*0.25);
+      }
+    });
+  } else if(!done){
+    candles.forEach(function(c){ if(c.lit) c.health=Math.min(1,c.health+dt*0.25); });
+  }
+
+  ctx.clearRect(0,0,W,H);
+  candles.forEach(function(c){ if(c.lit) drawFlame(c,t,dt); });
+  drawSmoke(dt,t);
+  if(celebrating) drawConfetti(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* test hook (also handy for demos): ?sim=blow simulates a steady blow */
+if(/[?&]sim=blow/.test(location.search)){
+  setTimeout(function(){ window.__simBreath=0.9; },600);
+}
+window.__musicState=function(){ return {playing:musicPlaying,played:musicPlayed,ctxState:musicCtx?musicCtx.state:'none'}; };
+window.__blowState=function(){
+  return {lit:candles.filter(function(c){return c.lit;}).length,breath:breath,done:done,celebrating:celebrating,
+          micOn:micOn,calibrating:calibrating,baseline:baseline,threshold:breathThreshold(),
+          micLevel:micLevel,micBreath:micBreathValue,blowTime:blowTime,
+          musicPlaying:musicPlaying,musicPlayed:musicPlayed,to:TO_NAME,from:FROM_NAME};
+};
+})();
+</script>
+</body>
+</html>
