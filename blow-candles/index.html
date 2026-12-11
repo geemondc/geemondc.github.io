@@ -155,7 +155,7 @@ function breathThreshold(){
   /* A real blow close to the mic must clear BOTH an absolute floor and
      just over the ambient (calibrated) level — a normal puff clears it easily; steady ambient, room
      noise and handling rumble stay under this. */
-  return Math.max(0.06, baseline*1.35);
+  return Math.max(0.045, baseline*1.18);
 }
 function finishCalibration(){
   if(!calibrating) return;
@@ -214,7 +214,7 @@ function micBreath(){
     threshold=breathThreshold();
   }
   var over=level-threshold;
-  return Math.max(0,Math.min(1,over*6));
+  return Math.max(0,Math.min(1,over*8));
 }
 
 /* ---- hold-to-blow fallback ---- */
@@ -309,30 +309,26 @@ function frame(now){
 
   /* Sustained-breath gate (microphone only; press-and-hold and the sim
      hook are unchanged): a gust that spikes and dies never accumulates
-     the 0.12s of breath required before any candle can go out.
+     the 0.06s of breath required before any candle can go out.
      Brief dips in a real blow decay the timer instead of resetting it. */
-  if(micBreathValue>0.22) blowTime+=dt;
+  if(micBreathValue>0.15) blowTime+=dt;
   else blowTime=Math.max(0,blowTime-dt*2);
-  var micAllowed=blowTime>=0.12;
+  var micAllowed=blowTime>=0.06;
   var canExtinguish=!calibrating && (holding || !!window.__simBreath || micAllowed);
 
   /* Press-and-hold / sim keep their original damage numbers; the
-     easy floor and three-at-a-time rule apply to microphone breath. */
+     easy floor and all-candles rule apply to microphone breath. */
   var holdMode=holding||!!window.__simBreath;
-  var dmgFloor=holdMode?0.42:0.22;
+  var dmgFloor=holdMode?0.42:0.15;
   if(!done&&canExtinguish&&breath>dmgFloor){
-    /* Mic: only the two weakest lit candles take damage at once, so
-       every candle needs continued breath — one gust can't clear it. */
+    /* Mic: every lit candle takes damage, weakest fastest, so one
+       steady gentle breath can clear the cake in about a second. */
     var lit=candles.filter(function(c){return c.lit;})
                    .sort(function(a,b){return a.toughness-b.toughness;});
     lit.forEach(function(c,idx){
-      if(holdMode||idx<3){
-        var rate=(breath-(holdMode?0.35:0.15))*3.6/(c.toughness*(1+idx*0.55));
-        c.health-=rate*dt;
-        if(c.health<=0) extinguish(c);
-      } else if(c.lit){
-        c.health=Math.min(1,c.health+dt*0.25);
-      }
+      var rate=(breath-(holdMode?0.35:0.15))*(holdMode?3.6:7.2)/(c.toughness*(1+idx*(holdMode?0.55:0.30)));
+      c.health-=rate*dt;
+      if(c.health<=0) extinguish(c);
     });
   } else if(!done){
     candles.forEach(function(c){ if(c.lit) c.health=Math.min(1,c.health+dt*0.25); });
