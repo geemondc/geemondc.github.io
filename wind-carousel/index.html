@@ -29,7 +29,7 @@
 </div></div>
 <div id="ui">
   <h1>Wind up the carousel.</h1>
-  <div id="hint">Drag in a circle to wind the key — or press and hold.</div>
+  <div id="hint">Drag in a circle, clockwise, to wind the key.</div>
   <a id="send" href="https://geemondc.github.io/all-windows/">Send a window like this — $1</a>
 </div>
 <script>
@@ -50,31 +50,37 @@
   }
   window.addEventListener('resize',layout); layout();
 
-  var energy=0, wound=false, keyAngle=0, chase=0; // energy 0 idle .. 1 fully wound
+  var energy=0, wound=false, chase=0; // energy 0 idle .. 1 fully wound
+  // Ratchet state: finger earns clockwise "credit"; key consumes it at a
+  // capped speed (slower as the spring tightens), clicking every quarter-turn.
+  var credit=0, clickAcc=0, clicks=0, tick=0, jiggle=0;
+  var targetAngle=0, keyAngle=0; // display angle lags target = resistance feel
   function addEnergy(a){
     energy=Math.min(1, energy+a);
     if(energy>0.92 && !wound){ wound=true; send.classList.add('show');
       hint.textContent='Listen to it run down… then wind it again.'; }
   }
-  window.__windState=function(){return {energy:energy, wound:wound, keyAngle:keyAngle};};
+  window.__windState=function(){return {energy:energy, wound:wound, keyAngle:keyAngle,
+    targetAngle:targetAngle, credit:credit, clicks:clicks};};
 
   // Sparkle bulbs: wheel ring (2 rings), carousel band (2 rows), string lights.
   var bulbs=[];
   (function(){
     var i,a;
     for(i=0;i<56;i++){ a=i/56*Math.PI*2;
-      bulbs.push({x:WHEEL.cx+Math.cos(a)*WHEEL.rx, y:WHEEL.cy+Math.sin(a)*WHEEL.ry, ph:i*0.7, s:1}); }
+      bulbs.push({x:WHEEL.cx+Math.cos(a)*WHEEL.rx, y:WHEEL.cy+Math.sin(a)*WHEEL.ry, ph:i*0.7, s:1, seq:i/56}); }
     for(i=0;i<40;i++){ a=i/40*Math.PI*2;
-      bulbs.push({x:WHEEL.cx+Math.cos(a)*WHEEL.rx*0.72, y:WHEEL.cy+Math.sin(a)*WHEEL.ry*0.72, ph:i*0.9+2, s:0.75}); }
+      bulbs.push({x:WHEEL.cx+Math.cos(a)*WHEEL.rx*0.72, y:WHEEL.cy+Math.sin(a)*WHEEL.ry*0.72, ph:i*0.9+2, s:0.75, seq:i/40}); }
     for(i=0;i<34;i++){ var t=i/33;
-      bulbs.push({x:CARO.x0+(CARO.x1-CARO.x0)*t, y:CARO.y+Math.sin(t*Math.PI*7)*0.012, ph:i*0.8, s:1}); }
+      bulbs.push({x:CARO.x0+(CARO.x1-CARO.x0)*t, y:CARO.y+Math.sin(t*Math.PI*7)*0.012, ph:i*0.8, s:1, seq:t}); }
     for(i=0;i<30;i++){ t=i/29;
-      bulbs.push({x:CARO.x0+0.01+(CARO.x1-CARO.x0-0.02)*t, y:CARO.y+0.045+Math.sin(t*Math.PI*7+0.4)*0.010, ph:i*0.8+1.5, s:0.8}); }
+      bulbs.push({x:CARO.x0+0.01+(CARO.x1-CARO.x0-0.02)*t, y:CARO.y+0.045+Math.sin(t*Math.PI*7+0.4)*0.010, ph:i*0.8+1.5, s:0.8, seq:t}); }
     // string lights sweeping across the fair
     for(i=0;i<44;i++){ t=i/43;
-      bulbs.push({x:0.10+0.82*t, y:0.27+Math.sin(t*Math.PI*3.2)*0.035+ t*0.10, ph:i*0.6+4, s:0.65}); }
+      bulbs.push({x:0.10+0.82*t, y:0.27+Math.sin(t*Math.PI*3.2)*0.035+ t*0.10, ph:i*0.6+4, s:0.65, seq:t}); }
   })();
 
+  function now0(){ return performance.now()/1000; }
   function drawKey(){
     var kx=KEY.x*W, ky=KEY.y*H, r=KEY.r*W;
     ctx.save(); ctx.translate(kx,ky);
@@ -83,7 +89,10 @@
     g.addColorStop(0,'rgba(255,190,90,'+(0.16+0.30*energy)+')');
     g.addColorStop(1,'rgba(255,190,90,0)');
     ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,r*1.7,0,Math.PI*2); ctx.fill();
-    ctx.rotate(keyAngle);
+    if(tick>0){ ctx.strokeStyle='rgba(255,220,150,'+(0.55*tick).toFixed(3)+')';
+      ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,0,r*(1.25+0.5*(1-tick)),0,Math.PI*2); ctx.stroke(); }
+    ctx.rotate(keyAngle + Math.sin(now0()*40)*0.05*jiggle);
+    var ks=1+0.07*tick; ctx.scale(ks,ks); // ratchet tick pulse
     ctx.lineCap='round';
     // stem
     var brass=ctx.createLinearGradient(-r,-r,r,r);
@@ -105,10 +114,26 @@
   var last=performance.now();
   function frame(now){
     var dt=Math.min(0.05,(now-last)/1000); last=now;
-    // wind-up toy run-down: energy decays over ~12s once winding stops
-    if(!winding){ energy*=Math.pow(0.5, dt/3.4); if(energy<0.002) energy=0; }
-    keyAngle -= dt*(0.25+2.6*energy)*(winding?0:1); // counter-rotates as it unwinds
-    chase += dt*(0.6+7.5*energy);                    // bulb chase speed follows energy
+    tick=Math.max(0,tick-dt*5); jiggle*=Math.pow(0.001,dt);
+    if(credit>0){
+      // Key consumes finger credit at capped speed; spring resistance grows
+      // with energy, so the last turns are visibly harder and slower.
+      var maxSpeed=6.5-3.5*energy;                 // rad/s: 6.5 loose -> 3.0 tight
+      var step=Math.min(credit, maxSpeed*dt);
+      credit-=step; targetAngle+=step; clickAcc+=step;
+      while(clickAcc>=Math.PI/2){                  // ratchet click every quarter-turn
+        clickAcc-=Math.PI/2; clicks++; tick=1;
+        addEnergy(0.085*(1-0.4*energy));          // energy per click, tapering near full
+      }
+    } else if(energy>0 && !winding){
+      // Run-down: spring unwinds the key counter-clockwise in quarter clicks.
+      energy*=Math.pow(0.5, dt/3.4); if(energy<0.002) energy=0;
+      clickAcc+=dt*(0.35+1.9*energy);
+      while(clickAcc>=Math.PI/2){ clickAcc-=Math.PI/2; targetAngle-=Math.PI/2; tick=Math.max(tick,0.6); }
+    }
+    // Display key lags target (heavier lag as spring tightens) + tick pulse/jiggle.
+    keyAngle += (targetAngle-keyAngle)*Math.min(1, dt*(7-3.5*energy));
+    chase += dt*(0.25+2.6*energy);                 // chase laps/sec follows energy
     ctx.clearRect(0,0,W,H);
     // warm scene glow, pulsing gently with energy
     var pulse=0.5+0.5*Math.sin(now/1000*(1.2+2.2*energy));
@@ -120,8 +145,11 @@
     // bulb sparkles
     ctx.globalCompositeOperation='lighter';
     for(var i=0;i<bulbs.length;i++){ var b=bulbs[i];
-      var tw=0.5+0.5*Math.sin(chase*2.2+b.ph*2.4);
-      var a=(0.10+0.55*energy)*tw + 0.05;
+      // Directional chase: a bright wave travels around the wheel ring and
+      // along the carousel band, lap speed proportional to energy.
+      var wave=Math.pow(0.5+0.5*Math.sin((chase-b.seq)*Math.PI*2),3);
+      var tw=0.25+0.75*wave;
+      var a=(0.08+0.75*energy)*tw + 0.04;
       var r=(1.1+2.6*energy*tw)*b.s*(W/1000+0.35);
       var x=b.x*W, y=b.y*H;
       var rg=ctx.createRadialGradient(x,y,0,x,y,r*3.2);
@@ -130,6 +158,20 @@
       rg.addColorStop(1,'rgba(255,170,60,0)');
       ctx.fillStyle=rg;
       ctx.beginPath(); ctx.arc(x,y,r*3.2,0,Math.PI*2); ctx.fill();
+    }
+    // Carousel horses area: horizontal motion streaks streaming past,
+    // speed and brightness proportional to energy (the ride is turning).
+    if(energy>0.03){
+      ctx.lineCap='round';
+      for(var s2=0;s2<16;s2++){
+        var row=s2%4, yy=H*(0.52+row*0.045);
+        var xx=((s2*0.173 + chase*(0.35+0.9*energy))%1.15-0.07)*W;
+        var len=W*(0.03+0.10*energy);
+        if(xx<W*0.09||xx>W*0.42) continue;
+        ctx.strokeStyle='rgba(255,214,150,'+(0.35*energy*(0.5+0.5*Math.sin(s2*2.7))).toFixed(3)+')';
+        ctx.lineWidth=2+3*energy;
+        ctx.beginPath(); ctx.moveTo(xx,yy); ctx.lineTo(xx+len,yy); ctx.stroke();
+      }
     }
     ctx.globalCompositeOperation='source-over';
     drawKey();
@@ -155,24 +197,26 @@
     var d=ang-lastAng;
     while(d>Math.PI)d-=Math.PI*2; while(d<-Math.PI)d+=Math.PI*2;
     lastAng=ang; moved+=Math.abs(d);
-    if(Math.abs(d)>0.001){
-      keyAngle+=d;                       // key follows the circling finger
-      addEnergy(Math.abs(d)/(Math.PI*2)*0.34); // ~3 full circles = fully wound
+    if(d>0.001){
+      credit=Math.min(2.2,credit+d); // clockwise only; small bank so finger must keep circling
+    } else if(d<-0.02){
+      jiggle=Math.min(1,jiggle+0.5);     // counter-clockwise: pawl catches, key jiggles, no wind
+      if(!wound) hint.textContent='Clockwise — like winding a toy.';
     }
   });
   function endWind(){ winding=false; lastAng=null; }
   window.addEventListener('pointerup',endWind);
   window.addEventListener('pointercancel',endWind);
-  // Press-and-hold fallback: holding still winds slowly.
+  // Press-and-hold fallback: holding still feeds slow clockwise credit.
   setInterval(function(){
-    if(winding && moved<0.6 && Date.now()-downAt>350){
-      keyAngle+=0.09; addEnergy(0.011);
-    }
+    if(winding && moved<0.6 && Date.now()-downAt>350) credit+=0.11;
   },50);
 
+  // Test hooks: sim=wind feeds clockwise credit; sim=counter feeds counter drag.
+  window.__feed=function(rad){ if(rad>0) credit=Math.min(2.2,credit+rad); else jiggle=1; };
   if(/[?&]sim=wind/.test(location.search)){
-    var n=0, iv=setInterval(function(){ keyAngle+=0.35; addEnergy(0.09);
-      if(++n>14) clearInterval(iv); },90);
+    var n=0, iv=setInterval(function(){ credit+=Math.PI/2;
+      if(++n>26) clearInterval(iv); },110);
   }
 })();
 </script>
