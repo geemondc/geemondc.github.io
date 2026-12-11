@@ -33,7 +33,7 @@
   #meter{display:none;width:min(300px,72vw);text-align:left}
   #meter .label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#ffe9c4;text-shadow:0 1px 6px rgba(0,0,0,.95);margin-bottom:4px;text-align:center}
   #meterTrack{position:relative;height:14px;border-radius:999px;background:rgba(20,10,5,.72);border:1px solid rgba(255,220,160,.55);overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.55)}
-  #meterFill{position:absolute;left:0;top:0;bottom:0;width:0%;border-radius:999px;background:linear-gradient(90deg,#7ec8e3,#ffd166,#ff8c42);transition:width .06s linear}
+  #meterFill{position:absolute;left:0;top:0;bottom:0;width:0%;border-radius:999px;background:linear-gradient(90deg,#7ec8e3,#ffd166,#ff8c42);transition:width .09s linear}
   #meterMark{position:absolute;top:-2px;bottom:-2px;width:3px;background:#fff7e8;box-shadow:0 0 6px rgba(255,255,255,.9)}
   #privacy{font-size:11.5px;color:rgba(255,240,214,.75);text-shadow:0 1px 6px rgba(0,0,0,.95);max-width:520px;line-height:1.35}
 </style>
@@ -59,11 +59,11 @@
     <div id="sub">Blow out the candles.</div>
   </div>
   <div id="controls">
-    <button id="micBtn" type="button">Tap, then blow 🎂</button>
+    <button id="micBtn" type="button">Tap, then blow or sing 🎂</button>
     <button id="relight" type="button">Light them again</button>
-    <div id="meter"><div class="label">Your breath</div><div id="meterTrack"><div id="meterFill"></div><div id="meterMark"></div></div></div>
+    <div id="meter"><div class="label">Your sound</div><div id="meterTrack"><div id="meterFill"></div><div id="meterMark"></div></div></div>
     <div id="hint">No microphone? Press and hold anywhere to blow.</div>
-    <div id="privacy">Your microphone is only listened to on this device to feel your breath — nothing is recorded, saved, or sent anywhere.</div>
+    <div id="privacy">Your microphone is only listened to on this device to hear how loud you are — nothing is recorded, saved, or sent anywhere.</div>
   </div>
 </div>
 
@@ -149,13 +149,14 @@ relightBtn.addEventListener('click',function(){
 });
 
 /* ---- microphone breath detection ---- */
-var analyser=null, freqData=null, baseline=0.02;
+var analyser=null, timeData=null, baseline=0.01, smoothLevel=0;
 var calibrating=false, calibSamples=[], micLevel=0, micBreathValue=0, blowTime=0;
 function breathThreshold(){
-  /* A real blow close to the mic must clear BOTH an absolute floor and
-     just over the ambient (calibrated) level — a normal puff clears it easily; steady ambient, room
-     noise and handling rumble stay under this. */
-  return Math.max(0.045, baseline*1.18);
+  /* Sound level is overall RMS volume (0..~0.5). The tick sits well
+     above the calibrated ambient volume, so room/beach noise alone
+     stays under it, while a blow, a voice, or singing close to the
+     phone crosses it easily — and louder crosses it by more. */
+  return Math.max(0.025, baseline*1.8, baseline+0.015);
 }
 function finishCalibration(){
   if(!calibrating) return;
@@ -163,10 +164,10 @@ function finishCalibration(){
   if(calibSamples.length){
     calibSamples.sort(function(a,b){return a-b;});
     /* 75th percentile: gusts during calibration count toward ambient */
-    baseline=Math.max(0.03, calibSamples[Math.floor(calibSamples.length*0.75)]);
+    baseline=Math.max(0.008, calibSamples[Math.floor(calibSamples.length*0.75)]);
   }
   calibSamples=[];
-  hint.textContent='Blow steady — watch the meter.';
+  hint.textContent='Blow or sing — louder puts them out!';
 }
 micBtn.addEventListener('click',function(ev){
   ev.stopPropagation();
@@ -174,15 +175,15 @@ micBtn.addEventListener('click',function(ev){
     hint.textContent='No microphone here — press and hold anywhere to blow.';
     micBtn.style.display='none'; return;
   }
-  micBtn.textContent='Listening… blow!';
+  micBtn.textContent='Listening…';
   navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
   .then(function(stream){
     var AC=window.AudioContext||window.webkitAudioContext;
     var ac=new AC();
     var src=ac.createMediaStreamSource(stream);
-    analyser=ac.createAnalyser(); analyser.fftSize=1024; analyser.smoothingTimeConstant=0.55;
+    analyser=ac.createAnalyser(); analyser.fftSize=2048;
     src.connect(analyser);
-    freqData=new Uint8Array(analyser.frequencyBinCount);
+    timeData=new Float32Array(analyser.fftSize);
     micOn=true; micBtn.style.display='none'; meter.style.display='block';
     /* 1.5s calibration: learn the ambient level first. No breath is
        registered and no candle can go out during this window. */
@@ -195,26 +196,37 @@ micBtn.addEventListener('click',function(ev){
     hint.textContent='Microphone is off — press and hold anywhere to blow.';
   });
 });
-function micBreath(){
+function micBreath(dt){
   if(!analyser) return 0;
-  analyser.getByteFrequencyData(freqData);
-  /* breath = strong low-frequency rumble (roughly 30–450 Hz) */
-  var sr=analyser.context.sampleRate, binHz=sr/analyser.fftSize;
-  var lo=Math.max(1,Math.floor(30/binHz)), hi=Math.min(freqData.length-1,Math.ceil(450/binHz));
-  var sum=0; for(var i=lo;i<=hi;i++) sum+=freqData[i];
-  var level=(sum/(hi-lo+1))/255;
+  /* Overall volume: RMS of the raw waveform. ANY sound counts —
+     blowing, singing, talking, clapping — not one frequency band.
+     The old low-frequency-only reading bounced with rumble and
+     ignored a voice; volume is what Gary asked for: louder = more. */
+  analyser.getFloatTimeDomainData(timeData);
+  var sum=0;
+  for(var i=0;i<timeData.length;i++) sum+=timeData[i]*timeData[i];
+  var rms=Math.sqrt(sum/timeData.length);
+  /* Heavy smoothing so the meter moves WITH the sound instead of
+     jittering frame to frame: fast attack (it jumps up when you
+     start), slow release (it eases down when you stop). */
+  var tau=(rms>smoothLevel)?0.06:0.35;
+  smoothLevel+=(rms-smoothLevel)*(1-Math.exp(-dt/tau));
+  var level=smoothLevel;
   micLevel=level;
   if(calibrating){ calibSamples.push(level); return 0; }
   var threshold=breathThreshold();
   if(level<threshold && level>baseline){
     /* Ambient rose (wind picked up): creep the baseline up slowly,
-       only while clearly not blowing. Never adapt downward, and
-       never chase a blow. */
-    baseline+=(level-baseline)*0.002;
+       only while clearly not making sound. Never adapt downward,
+       and never chase a blow or a note. */
+    baseline+=(level-baseline)*0.001;
     threshold=breathThreshold();
   }
+  /* How far past the tick you are = how hard the flames lean and
+     how fast candles die. A gentle sound just over the tick leans
+     them; a loud one flattens them. */
   var over=level-threshold;
-  return Math.max(0,Math.min(1,over*8));
+  return Math.max(0,Math.min(1,over*7));
 }
 
 /* ---- hold-to-blow fallback ---- */
@@ -294,14 +306,14 @@ function frame(now){
   micBreathValue=0;
   if(!done){
     if(holding) target=0.88;
-    micBreathValue=micBreath();
+    micBreathValue=micBreath(dt);
     target=Math.max(target,micBreathValue);
     if(window.__simBreath) target=Math.max(target,window.__simBreath);
   }
   breathTarget=target;
   breath+=(breathTarget-breath)*Math.min(1,dt*(breathTarget>breath?7:3.2));
   if(micOn){
-    var scale=0.60;
+    var scale=0.35;
     meterFill.style.width=Math.min(100,micLevel/scale*100)+'%';
     meterMark.style.left=Math.min(100,breathThreshold()/scale*100)+'%';
     meterFill.style.filter=(!calibrating&&micLevel>breathThreshold())?'brightness(1.35) saturate(1.3)':'none';
