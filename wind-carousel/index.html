@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wind Up the Carousel</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#170d08;font-family:Georgia,'Times New Roman',serif;touch-action:none}
+  #bg{position:fixed;inset:-40px;background:url(fair.jpg) center/cover no-repeat;filter:blur(28px) brightness(.55);transform:scale(1.1)}
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  #box{position:relative}
+  #pic{display:block;width:100%;height:100%;border-radius:6px;box-shadow:0 18px 60px rgba(0,0,0,.65)}
+  #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  #ui{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;z-index:5;padding:0 16px;pointer-events:none}
+  h1{color:#f7e8c3;font-size:clamp(26px,6vw,44px);font-weight:600;text-shadow:0 2px 14px rgba(0,0,0,.85);letter-spacing:.01em}
+  #hint{color:#e8d5a8;font-size:clamp(14px,3.6vw,18px);font-style:italic;margin-top:4px;text-shadow:0 1px 10px rgba(0,0,0,.9)}
+  #send{display:block;margin-top:12px;color:#f2d98c;font-size:clamp(15px,4vw,19px);text-decoration:none;pointer-events:auto;
+        opacity:0;transition:opacity 1.2s;text-shadow:0 1px 10px rgba(0,0,0,.95)}
+  #send.show{opacity:1}
+  #send:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="stage"><div id="box">
+  <img id="pic" src="fair.jpg" alt="A county fair at dusk seen through a wooden window — carousel on the left, a lit ferris wheel against a pink and violet sunset">
+  <canvas id="fx"></canvas>
+</div></div>
+<div id="ui">
+  <h1>Wind up the carousel.</h1>
+  <div id="hint">Drag in a circle to wind the key — or press and hold.</div>
+  <a id="send" href="https://geemondc.github.io/all-windows/">Send a window like this — $1</a>
+</div>
+<script>
+(function(){
+  // Overlay anchors measured on the master (fractions of image W/H).
+  var WHEEL={cx:0.615, cy:0.265, rx:0.133, ry:0.205};       // ferris wheel ring
+  var CARO={x0:0.105, x1:0.390, y:0.445};                     // carousel scalloped bulb band
+  var KEY={x:0.885, y:0.865, r:0.042};                        // brass key, lower-right sill (r frac of W)
+  var box=document.getElementById('box'), cv=document.getElementById('fx'),
+      ctx=cv.getContext('2d'), hint=document.getElementById('hint'),
+      send=document.getElementById('send');
+  var W=0,H=0,dpr=Math.min(window.devicePixelRatio||1,2);
+  function layout(){
+    var vw=window.innerWidth, vh=window.innerHeight, ar=16/9;
+    var w=vw, h=w/ar; if(h>vh){h=vh;w=h*ar;}
+    box.style.width=w+'px'; box.style.height=h+'px';
+    W=w; H=h; cv.width=w*dpr; cv.height=h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  window.addEventListener('resize',layout); layout();
+
+  var energy=0, wound=false, keyAngle=0, chase=0; // energy 0 idle .. 1 fully wound
+  function addEnergy(a){
+    energy=Math.min(1, energy+a);
+    if(energy>0.92 && !wound){ wound=true; send.classList.add('show');
+      hint.textContent='Listen to it run down… then wind it again.'; }
+  }
+  window.__windState=function(){return {energy:energy, wound:wound, keyAngle:keyAngle};};
+
+  // Sparkle bulbs: wheel ring (2 rings), carousel band (2 rows), string lights.
+  var bulbs=[];
+  (function(){
+    var i,a;
+    for(i=0;i<56;i++){ a=i/56*Math.PI*2;
+      bulbs.push({x:WHEEL.cx+Math.cos(a)*WHEEL.rx, y:WHEEL.cy+Math.sin(a)*WHEEL.ry, ph:i*0.7, s:1}); }
+    for(i=0;i<40;i++){ a=i/40*Math.PI*2;
+      bulbs.push({x:WHEEL.cx+Math.cos(a)*WHEEL.rx*0.72, y:WHEEL.cy+Math.sin(a)*WHEEL.ry*0.72, ph:i*0.9+2, s:0.75}); }
+    for(i=0;i<34;i++){ var t=i/33;
+      bulbs.push({x:CARO.x0+(CARO.x1-CARO.x0)*t, y:CARO.y+Math.sin(t*Math.PI*7)*0.012, ph:i*0.8, s:1}); }
+    for(i=0;i<30;i++){ t=i/29;
+      bulbs.push({x:CARO.x0+0.01+(CARO.x1-CARO.x0-0.02)*t, y:CARO.y+0.045+Math.sin(t*Math.PI*7+0.4)*0.010, ph:i*0.8+1.5, s:0.8}); }
+    // string lights sweeping across the fair
+    for(i=0;i<44;i++){ t=i/43;
+      bulbs.push({x:0.10+0.82*t, y:0.27+Math.sin(t*Math.PI*3.2)*0.035+ t*0.10, ph:i*0.6+4, s:0.65}); }
+  })();
+
+  function drawKey(){
+    var kx=KEY.x*W, ky=KEY.y*H, r=KEY.r*W;
+    ctx.save(); ctx.translate(kx,ky);
+    // soft shadow / glow seat
+    var g=ctx.createRadialGradient(0,0,r*0.2,0,0,r*1.7);
+    g.addColorStop(0,'rgba(255,190,90,'+(0.16+0.30*energy)+')');
+    g.addColorStop(1,'rgba(255,190,90,0)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,r*1.7,0,Math.PI*2); ctx.fill();
+    ctx.rotate(keyAngle);
+    ctx.lineCap='round';
+    // stem
+    var brass=ctx.createLinearGradient(-r,-r,r,r);
+    brass.addColorStop(0,'#f3d27a'); brass.addColorStop(0.5,'#c9973f'); brass.addColorStop(1,'#8a5f1d');
+    ctx.strokeStyle=brass; ctx.fillStyle=brass;
+    ctx.lineWidth=r*0.30;
+    ctx.beginPath(); ctx.moveTo(-r*0.95,0); ctx.lineTo(r*0.25,0); ctx.stroke();
+    // bow: two wings (classic wind-up key)
+    ctx.lineWidth=r*0.24;
+    ctx.beginPath(); ctx.ellipse(r*0.55,-r*0.52,r*0.42,r*0.52,0.5,0,Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(r*0.55, r*0.52,r*0.42,r*0.52,-0.5,0,Math.PI*2); ctx.stroke();
+    // hub
+    ctx.beginPath(); ctx.arc(r*0.25,0,r*0.24,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(60,38,8,0.85)';
+    ctx.beginPath(); ctx.arc(r*0.25,0,r*0.10,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  var last=performance.now();
+  function frame(now){
+    var dt=Math.min(0.05,(now-last)/1000); last=now;
+    // wind-up toy run-down: energy decays over ~12s once winding stops
+    if(!winding){ energy*=Math.pow(0.5, dt/3.4); if(energy<0.002) energy=0; }
+    keyAngle -= dt*(0.25+2.6*energy)*(winding?0:1); // counter-rotates as it unwinds
+    chase += dt*(0.6+7.5*energy);                    // bulb chase speed follows energy
+    ctx.clearRect(0,0,W,H);
+    // warm scene glow, pulsing gently with energy
+    var pulse=0.5+0.5*Math.sin(now/1000*(1.2+2.2*energy));
+    var ga=0.05+0.20*energy*(0.7+0.3*pulse);
+    var g=ctx.createRadialGradient(W*0.48,H*0.42,10,W*0.48,H*0.42,W*0.62);
+    g.addColorStop(0,'rgba(255,186,92,'+ga.toFixed(3)+')');
+    g.addColorStop(1,'rgba(255,186,92,0)');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    // bulb sparkles
+    ctx.globalCompositeOperation='lighter';
+    for(var i=0;i<bulbs.length;i++){ var b=bulbs[i];
+      var tw=0.5+0.5*Math.sin(chase*2.2+b.ph*2.4);
+      var a=(0.10+0.55*energy)*tw + 0.05;
+      var r=(1.1+2.6*energy*tw)*b.s*(W/1000+0.35);
+      var x=b.x*W, y=b.y*H;
+      var rg=ctx.createRadialGradient(x,y,0,x,y,r*3.2);
+      rg.addColorStop(0,'rgba(255,232,170,'+Math.min(1,a+0.25*energy).toFixed(3)+')');
+      rg.addColorStop(0.35,'rgba(255,190,90,'+(a*0.55).toFixed(3)+')');
+      rg.addColorStop(1,'rgba(255,170,60,0)');
+      ctx.fillStyle=rg;
+      ctx.beginPath(); ctx.arc(x,y,r*3.2,0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalCompositeOperation='source-over';
+    drawKey();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // --- Winding input ---
+  var winding=false, lastAng=null, downAt=0, moved=0;
+  function keyCenterPx(){
+    var r=box.getBoundingClientRect();
+    return {x:r.left+KEY.x*r.width, y:r.top+KEY.y*r.height};
+  }
+  window.addEventListener('pointerdown',function(e){
+    if(e.target===send) return;
+    winding=true; downAt=Date.now(); moved=0;
+    var c=keyCenterPx(); lastAng=Math.atan2(e.clientY-c.y, e.clientX-c.x);
+  });
+  window.addEventListener('pointermove',function(e){
+    if(!winding) return;
+    var c=keyCenterPx();
+    var ang=Math.atan2(e.clientY-c.y, e.clientX-c.x);
+    var d=ang-lastAng;
+    while(d>Math.PI)d-=Math.PI*2; while(d<-Math.PI)d+=Math.PI*2;
+    lastAng=ang; moved+=Math.abs(d);
+    if(Math.abs(d)>0.001){
+      keyAngle+=d;                       // key follows the circling finger
+      addEnergy(Math.abs(d)/(Math.PI*2)*0.34); // ~3 full circles = fully wound
+    }
+  });
+  function endWind(){ winding=false; lastAng=null; }
+  window.addEventListener('pointerup',endWind);
+  window.addEventListener('pointercancel',endWind);
+  // Press-and-hold fallback: holding still winds slowly.
+  setInterval(function(){
+    if(winding && moved<0.6 && Date.now()-downAt>350){
+      keyAngle+=0.09; addEnergy(0.011);
+    }
+  },50);
+
+  if(/[?&]sim=wind/.test(location.search)){
+    var n=0, iv=setInterval(function(){ keyAngle+=0.35; addEnergy(0.09);
+      if(++n>14) clearInterval(iv); },90);
+  }
+})();
+</script>
+</body>
+</html>

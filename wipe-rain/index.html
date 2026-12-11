@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Wipe the Rain Away</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#10141c;font-family:Georgia,'Times New Roman',serif}
+  #bg{position:fixed;inset:-40px;background:url(paris.jpg) center/cover no-repeat;filter:blur(28px) brightness(.5) saturate(1.1);transform:scale(1.05)}
+  #stage{position:fixed;inset:0;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
+  #painting{position:absolute;display:block;box-shadow:0 18px 60px rgba(0,0,0,.55)}
+  #rain{position:absolute;display:block;pointer-events:none}
+  #ui{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 26px) 20px 0;text-align:center;pointer-events:none;z-index:5}
+  h1{color:#fdf3d8;font-weight:600;font-size:clamp(26px,6vw,44px);letter-spacing:.02em;text-shadow:0 2px 18px rgba(0,0,0,.75),0 1px 3px rgba(0,0,0,.8)}
+  #hint{margin-top:8px;color:#e8ddba;font-style:italic;font-size:clamp(14px,3.6vw,18px);text-shadow:0 1px 10px rgba(0,0,0,.8);transition:opacity .6s ease}
+  #cta{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);text-align:center;z-index:5;
+       opacity:0;transform:translateY(8px);transition:opacity .8s ease,transform .8s ease;pointer-events:none}
+  #cta.show{opacity:1;transform:none;pointer-events:auto}
+  #cta a{display:inline-block;color:#f2d98c;text-decoration:none;font-size:clamp(16px,4.4vw,21px);letter-spacing:.03em;
+         padding:12px 26px;border:1px solid rgba(242,217,140,.55);border-radius:999px;background:rgba(20,14,6,.55);
+         text-shadow:0 1px 6px rgba(0,0,0,.7);backdrop-filter:blur(4px)}
+  #cta a:active{background:rgba(60,42,12,.7)}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="stage">
+  <img id="painting" src="paris.jpg" alt="A rainy Paris café street with red awnings and the Eiffel Tower, seen through wet glass">
+  <canvas id="rain"></canvas>
+</div>
+<div id="ui">
+  <h1>Wipe the rain away.</h1>
+  <div id="hint">Drag your thumb across the glass.</div>
+</div>
+<div id="cta"><a href="https://geemondc.github.io/all-windows/">Send a window like this — $1</a></div>
+
+<script>
+(function(){
+  var stage=document.getElementById('stage'),
+      img=document.getElementById('painting'),
+      canvas=document.getElementById('rain'),
+      hint=document.getElementById('hint'),
+      cta=document.getElementById('cta'),
+      ctx=canvas.getContext('2d');
+
+  var IW=800, IH=1200;               // painting aspect (portrait)
+  var box={x:0,y:0,w:0,h:0};         // rendered image box (CSS px)
+  var dpr=1;
+  var base=document.createElement('canvas');   // blurred wet-glass base
+  var wet=document.createElement('canvas');    // base + droplets, per frame
+  var mask=document.createElement('canvas');   // white = wet glass present
+  var mctx=mask.getContext('2d');
+
+  var wiping=false, lastX=0, lastY=0, wipedOnce=false, wipeDist=0;
+  var BRUSH=function(){return Math.min(box.w,box.h)*0.11;};
+
+  /* ---------- droplets (positions in image fractions) ---------- */
+  var beads=[], runners=[], edgeBeads=[];
+  function seedBeads(){
+    beads=[];
+    for(var i=0;i<430;i++){
+      beads.push({x:Math.random(), y:Math.random(),
+                  r:0.0022+Math.pow(Math.random(),2.0)*0.0085,
+                  tw:Math.random()*6.28, ts:0.4+Math.random()*1.4});
+    }
+  }
+  function newRunner(anywhere){
+    return {x:0.03+Math.random()*0.94,
+            y:anywhere?Math.random()*0.9:-0.02,
+            r:0.005+Math.random()*0.0045,
+            v:0, grow:0.5+Math.random()*1.6, wob:Math.random()*6.28,
+            trail:0};
+  }
+  function seedRunners(){
+    runners=[];
+    for(var i=0;i<30;i++) runners.push(newRunner(true));
+  }
+  seedBeads(); seedRunners();
+
+  function drawDroplet(c,x,y,r,stretch){
+    // glassy bead: soft shadow, bright rim, specular dot
+    var g=c.createRadialGradient(x-r*0.35,y-r*0.4,r*0.1,x,y,r);
+    g.addColorStop(0,'rgba(255,255,255,0.85)');
+    g.addColorStop(0.35,'rgba(220,235,250,0.28)');
+    g.addColorStop(0.8,'rgba(170,195,220,0.18)');
+    g.addColorStop(1,'rgba(120,150,180,0.35)');
+    c.save();
+    c.translate(x,y); c.scale(1,stretch||1);
+    c.beginPath(); c.arc(0,0,r,0,6.283); c.fillStyle=g; c.fill();
+    c.beginPath(); c.arc(-r*0.34,-r*0.38,r*0.2,0,6.283);
+    c.fillStyle='rgba(255,255,255,0.9)'; c.fill();
+    c.restore();
+  }
+
+  /* ---------- layout ---------- */
+  function layout(){
+    var vw=window.innerWidth, vh=window.innerHeight;
+    var s=Math.min(vw/IW, vh/IH);
+    box.w=Math.round(IW*s); box.h=Math.round(IH*s);
+    box.x=Math.round((vw-box.w)/2); box.y=Math.round((vh-box.h)/2);
+    img.style.left=box.x+'px'; img.style.top=box.y+'px';
+    img.style.width=box.w+'px'; img.style.height=box.h+'px';
+    dpr=Math.min(window.devicePixelRatio||1,1.5);
+    [canvas,base,wet,mask].forEach(function(cv){
+      cv.width=Math.round(box.w*dpr); cv.height=Math.round(box.h*dpr);
+    });
+    canvas.style.left=box.x+'px'; canvas.style.top=box.y+'px';
+    canvas.style.width=box.w+'px'; canvas.style.height=box.h+'px';
+    renderBase();
+    mctx.setTransform(1,0,0,1,0,0);
+    mctx.globalCompositeOperation='source-over';
+    mctx.fillStyle='#fff'; mctx.fillRect(0,0,mask.width,mask.height);
+  }
+  function renderBase(){
+    var b=base.getContext('2d');
+    b.setTransform(1,0,0,1,0,0);
+    b.clearRect(0,0,base.width,base.height);
+    if(img.complete && img.naturalWidth){
+      try{ b.filter='blur('+(2.2*dpr)+'px) brightness(0.94) saturate(1.02)'; }catch(e){}
+      // draw slightly oversized so blur edges don't show transparency
+      var m=6*dpr;
+      b.drawImage(img,-m,-m,base.width+2*m,base.height+2*m);
+      try{ b.filter='none'; }catch(e){}
+    }
+    b.fillStyle='rgba(150,175,205,0.20)';   // wet-glass wash
+    b.fillRect(0,0,base.width,base.height);
+    var vg=b.createLinearGradient(0,0,0,base.height);
+    vg.addColorStop(0,'rgba(190,210,235,0.10)');
+    vg.addColorStop(1,'rgba(90,115,150,0.12)');
+    b.fillStyle=vg; b.fillRect(0,0,base.width,base.height);
+  }
+  img.addEventListener('load',renderBase);
+  window.addEventListener('resize',layout);
+  window.addEventListener('orientationchange',function(){setTimeout(layout,60);});
+  layout();
+
+  /* ---------- wipe ---------- */
+  function wipeAt(cx,cy){
+    // cx,cy in canvas px
+    var r=BRUSH()*dpr;
+    var g=mctx.createRadialGradient(cx,cy,r*0.15,cx,cy,r);
+    g.addColorStop(0,'rgba(0,0,0,1)');
+    g.addColorStop(0.72,'rgba(0,0,0,0.92)');
+    g.addColorStop(1,'rgba(0,0,0,0)');
+    mctx.globalCompositeOperation='destination-out';
+    mctx.fillStyle=g;
+    mctx.beginPath(); mctx.arc(cx,cy,r,0,6.283); mctx.fill();
+    mctx.globalCompositeOperation='source-over';
+    // pushed-aside beads along the stroke edge
+    for(var i=0;i<3;i++){
+      var a=Math.random()*6.283;
+      edgeBeads.push({x:(cx+Math.cos(a)*r*0.96)/canvas.width,
+                      y:(cy+Math.sin(a)*r*0.96)/canvas.height,
+                      r:0.0025+Math.random()*0.004, life:1});
+    }
+    if(edgeBeads.length>260) edgeBeads.splice(0,edgeBeads.length-260);
+  }
+  function wipeSegment(x0,y0,x1,y1){
+    var dx=x1-x0, dy=y1-y0, dist=Math.hypot(dx,dy);
+    var step=Math.max(4,BRUSH()*dpr*0.28);
+    var n=Math.max(1,Math.ceil(dist/step));
+    for(var i=0;i<=n;i++) wipeAt(x0+dx*i/n, y0+dy*i/n);
+    wipeDist+=dist/dpr;
+    if(!wipedOnce && wipeDist>Math.min(box.w,box.h)*0.35){
+      wipedOnce=true;
+      hint.textContent='Watch the rain take it back… then wipe again.';
+      cta.classList.add('show');
+    }
+  }
+  function toCanvas(e){
+    return {x:(e.clientX-box.x)*dpr, y:(e.clientY-box.y)*dpr};
+  }
+  stage.addEventListener('pointerdown',function(e){
+    wiping=true; stage.setPointerCapture(e.pointerId);
+    var p=toCanvas(e); lastX=p.x; lastY=p.y;
+    wipeSegment(p.x,p.y,p.x,p.y);
+    e.preventDefault();
+  });
+  stage.addEventListener('pointermove',function(e){
+    if(!wiping) return;
+    var p=toCanvas(e);
+    wipeSegment(lastX,lastY,p.x,p.y);
+    lastX=p.x; lastY=p.y;
+    e.preventDefault();
+  });
+  ['pointerup','pointercancel'].forEach(function(t){
+    stage.addEventListener(t,function(){ wiping=false; });
+  });
+
+  /* ---------- frame ---------- */
+  var lastT=performance.now();
+  function frame(now){
+    var dt=Math.min(0.05,(now-lastT)/1000); lastT=now;
+    var W=canvas.width, H=canvas.height;
+
+    // re-wet: fog of new droplets creeps back over ~10s
+    if(!wiping){
+      mctx.globalCompositeOperation='source-over';
+      mctx.fillStyle='rgba(255,255,255,'+(1-Math.exp(-dt/3.4)).toFixed(4)+')';
+      mctx.fillRect(0,0,W,H);
+    }
+
+    // wet layer = blurred base + droplets
+    var w=wet.getContext('2d');
+    w.setTransform(1,0,0,1,0,0);
+    w.globalCompositeOperation='source-over';
+    w.clearRect(0,0,W,H);
+    w.drawImage(base,0,0);
+    var t=now/1000, i, d;
+    for(i=0;i<beads.length;i++){
+      d=beads[i];
+      var tw=0.75+0.25*Math.sin(t*d.ts+d.tw);
+      drawDroplet(w, d.x*W, d.y*H, d.r*W*tw, 1.12);
+    }
+    for(i=0;i<runners.length;i++){
+      d=runners[i];
+      d.grow-=dt;
+      if(d.grow<=0){
+        d.v=Math.min(0.16, d.v+dt*0.22);          // accelerates downward
+        d.y+=d.v*dt;
+        d.wob+=dt*7;
+        d.x+=Math.sin(d.wob)*0.00035;
+        d.trail-=dt;
+        if(d.trail<=0){                              // leave a bead trail
+          d.trail=0.05;
+          beads.push({x:d.x,y:d.y-d.r*1.4,r:d.r*0.42,tw:Math.random()*6.28,ts:1});
+          if(beads.length>520) beads.splice(0,beads.length-520);
+        }
+        if(d.y>1.03) runners[i]=newRunner(false);
+      }
+      var stretch=1+Math.min(1.6,d.v*9);
+      drawDroplet(w, d.x*W, d.y*H, d.r*W, stretch);
+    }
+
+    // composite: wet layer only where mask says glass is wet
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.globalCompositeOperation='source-over';
+    ctx.clearRect(0,0,W,H);
+    ctx.drawImage(wet,0,0);
+    ctx.globalCompositeOperation='destination-in';
+    ctx.drawImage(mask,0,0);
+    ctx.globalCompositeOperation='source-over';
+
+    // pushed-aside edge beads sit on top, then fade
+    for(i=edgeBeads.length-1;i>=0;i--){
+      d=edgeBeads[i];
+      d.life-=dt/3.2;
+      if(d.life<=0){ edgeBeads.splice(i,1); continue; }
+      ctx.globalAlpha=Math.min(1,d.life*1.6);
+      drawDroplet(ctx, d.x*W, d.y*H, d.r*W, 1.1);
+    }
+    ctx.globalAlpha=1;
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  /* ---------- test hook ---------- */
+  window.__wipeState=function(){
+    return {wipedOnce:wipedOnce, wipeDist:Math.round(wipeDist),
+            box:{x:box.x,y:box.y,w:box.w,h:box.h}};
+  };
+  if(/[?&]sim=wipe/.test(location.search)){
+    setTimeout(function(){
+      // S-curve wipe across the middle of the painting
+      var pts=[], i, fx, fy;
+      for(i=0;i<=40;i++){
+        fx=0.14+0.72*(i/40);
+        fy=0.52+0.17*Math.sin(i/40*Math.PI*2.2);
+        pts.push([fx*canvas.width, fy*canvas.height]);
+      }
+      for(i=1;i<pts.length;i++) wipeSegment(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1]);
+    },350);
+  }
+})();
+</script>
+</body>
+</html>
