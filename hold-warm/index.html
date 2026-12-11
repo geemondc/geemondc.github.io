@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Hold to Warm the Glass</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#0b1220;font-family:Georgia,'Times New Roman',serif}
+  #bg{position:fixed;inset:-40px;background:url(frosted.jpg) center/cover no-repeat;filter:blur(28px) brightness(.55) saturate(1.1);transform:scale(1.05)}
+  #stage{position:fixed;inset:0;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
+  #painting{position:absolute;display:block;box-shadow:0 18px 60px rgba(0,0,0,.55)}
+  #frost{position:absolute;display:block;pointer-events:none}
+  #glow{position:absolute;border-radius:50%;pointer-events:none;opacity:0;mix-blend-mode:screen;
+        background:radial-gradient(circle,rgba(255,196,110,.55) 0%,rgba(255,170,80,.28) 45%,rgba(255,160,70,0) 70%);
+        transform:translate(-50%,-50%);transition:opacity .35s ease}
+  #ui{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 26px) 20px 0;text-align:center;pointer-events:none;z-index:5}
+  h1{color:#fdf3d8;font-weight:600;font-size:clamp(26px,6vw,44px);letter-spacing:.02em;text-shadow:0 2px 18px rgba(0,0,0,.75),0 1px 3px rgba(0,0,0,.8)}
+  #hint{margin-top:8px;color:#e8ddba;font-style:italic;font-size:clamp(14px,3.6vw,18px);text-shadow:0 1px 10px rgba(0,0,0,.8);transition:opacity .6s ease}
+  #cta{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);text-align:center;z-index:5;
+       opacity:0;transform:translateY(8px);transition:opacity .8s ease,transform .8s ease;pointer-events:none}
+  #cta.show{opacity:1;transform:none;pointer-events:auto}
+  #cta a{display:inline-block;color:#f2d98c;text-decoration:none;font-size:clamp(16px,4.4vw,21px);letter-spacing:.03em;
+         padding:12px 26px;border:1px solid rgba(242,217,140,.55);border-radius:999px;background:rgba(20,14,6,.55);
+         text-shadow:0 1px 6px rgba(0,0,0,.7);backdrop-filter:blur(4px)}
+  #cta a:active{background:rgba(60,42,12,.7)}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="stage">
+  <img id="painting" src="frosted.jpg" alt="A frosted window over a snowy village at dusk, a candle glowing on the sill">
+  <canvas id="frost"></canvas>
+  <div id="glow"></div>
+</div>
+<div id="ui">
+  <h1>Hold to warm the glass.</h1>
+  <div id="hint">Press and hold — your warmth melts the frost.</div>
+</div>
+<div id="cta"><a href="https://geemondc.github.io/all-windows/">Send a window like this — $1</a></div>
+
+<script>
+(function(){
+  var stage=document.getElementById('stage'),
+      img=document.getElementById('painting'),
+      canvas=document.getElementById('frost'),
+      glow=document.getElementById('glow'),
+      hint=document.getElementById('hint'),
+      cta=document.getElementById('cta'),
+      ctx=canvas.getContext('2d');
+
+  var IW=1600, IH=900;               // painting aspect
+  var box={x:0,y:0,w:0,h:0};         // rendered image box (CSS px)
+  var dpr=1;
+  var pattern=document.createElement('canvas');   // frost texture
+  var mask=document.createElement('canvas');      // white = frost present
+  var mctx=mask.getContext('2d');
+
+  var holding=false, px=0, py=0, radius=0, meltedOnce=false, refreezing=false, holdStart=0;
+  var MAXR=function(){return Math.min(box.w,box.h)*0.52;};
+
+  /* ---------- frost texture: pale ice + feathery crystals ---------- */
+  function makePattern(w,h){
+    pattern.width=w; pattern.height=h;
+    var p=pattern.getContext('2d');
+    var g=p.createLinearGradient(0,0,w,h);
+    g.addColorStop(0,'rgba(226,240,252,0.80)');
+    g.addColorStop(.5,'rgba(205,228,248,0.74)');
+    g.addColorStop(1,'rgba(188,216,244,0.80)');
+    p.fillStyle=g; p.fillRect(0,0,w,h);
+
+    // soft cloudy patches so the village glow breathes through unevenly
+    for(var i=0;i<70;i++){
+      var x=Math.random()*w, y=Math.random()*h, r=40+Math.random()*170;
+      var rg=p.createRadialGradient(x,y,0,x,y,r);
+      var warm=Math.random()<0.35;
+      rg.addColorStop(0, warm?'rgba(255,226,180,0.20)':'rgba(255,255,255,0.22)');
+      rg.addColorStop(1,'rgba(255,255,255,0)');
+      p.fillStyle=rg; p.beginPath(); p.arc(x,y,r,0,7); p.fill();
+    }
+    // feathery crystal ferns, denser near the edges
+    function fern(x,y,ang,len,depth){
+      if(depth<=0||len<4) return;
+      var x2=x+Math.cos(ang)*len, y2=y+Math.sin(ang)*len;
+      p.strokeStyle='rgba(255,255,255,'+(0.16+depth*0.07)+')';
+      p.lineWidth=Math.max(0.6,depth*0.55);
+      p.beginPath(); p.moveTo(x,y); p.lineTo(x2,y2); p.stroke();
+      var n=3+(Math.random()*3|0);
+      for(var i=1;i<=n;i++){
+        var t=i/(n+1), bx=x+(x2-x)*t, by=y+(y2-y)*t;
+        fern(bx,by,ang-0.65-Math.random()*0.25,len*0.42*(1-t*0.5),depth-1);
+        fern(bx,by,ang+0.65+Math.random()*0.25,len*0.42*(1-t*0.5),depth-1);
+      }
+      fern(x2,y2,ang+(Math.random()-0.5)*0.3,len*0.72,depth-1);
+    }
+    var seeds=64;
+    for(var s=0;s<seeds;s++){
+      // bias seeds toward edges/corners
+      var edge=Math.random();
+      var sx,sy;
+      if(edge<0.62){
+        var side=Math.random()*4|0, t=Math.random();
+        if(side===0){sx=t*w;sy=Math.random()*h*0.16;}
+        else if(side===1){sx=t*w;sy=h-Math.random()*h*0.16;}
+        else if(side===2){sx=Math.random()*w*0.14;sy=t*h;}
+        else{sx=w-Math.random()*w*0.14;sy=t*h;}
+      }else{ sx=Math.random()*w; sy=Math.random()*h; }
+      fern(sx,sy,Math.random()*Math.PI*2,20+Math.random()*40,4);
+    }
+    // sparkle grains
+    p.fillStyle='rgba(255,255,255,0.75)';
+    for(var k=0;k<w*h/900;k++){
+      p.fillRect(Math.random()*w,Math.random()*h,1.4,1.4);
+    }
+  }
+
+  /* ---------- layout: canvas exactly over the rendered image box ---------- */
+  function layout(){
+    var vw=window.innerWidth, vh=window.innerHeight;
+    var scale=Math.min(vw/IW,vh/IH);
+    box.w=Math.round(IW*scale); box.h=Math.round(IH*scale);
+    box.x=Math.round((vw-box.w)/2); box.y=Math.round((vh-box.h)/2);
+    img.style.left=box.x+'px'; img.style.top=box.y+'px';
+    img.style.width=box.w+'px'; img.style.height=box.h+'px';
+    dpr=Math.min(window.devicePixelRatio||1,1.5);
+    canvas.style.left=box.x+'px'; canvas.style.top=box.y+'px';
+    canvas.style.width=box.w+'px'; canvas.style.height=box.h+'px';
+    canvas.width=Math.round(box.w*dpr); canvas.height=Math.round(box.h*dpr);
+    makePattern(canvas.width,canvas.height);
+    mask.width=canvas.width; mask.height=canvas.height;
+    mctx.globalCompositeOperation='source-over';
+    mctx.fillStyle='#fff'; mctx.fillRect(0,0,mask.width,mask.height);
+    radius=0;
+  }
+
+  /* ---------- melt / refreeze ---------- */
+  function meltAt(x,y,r){
+    // irregular feathery edge: cluster of offset radial erasures
+    mctx.globalCompositeOperation='destination-out';
+    var blobs=9;
+    for(var i=0;i<blobs;i++){
+      var a=(i/blobs)*Math.PI*2 + Math.sin(performance.now()/700+i)*0.35;
+      var off=(i===0)?0:r*0.34;
+      var bx=x+Math.cos(a)*off, by=y+Math.sin(a)*off;
+      var br=(i===0)?r:r*0.62;
+      var g=mctx.createRadialGradient(bx,by,br*0.25,bx,by,br);
+      g.addColorStop(0,'rgba(0,0,0,0.20)');
+      g.addColorStop(0.75,'rgba(0,0,0,0.09)');
+      g.addColorStop(1,'rgba(0,0,0,0)');
+      mctx.fillStyle=g;
+      mctx.beginPath(); mctx.arc(bx,by,br,0,7); mctx.fill();
+    }
+    // a few drip streaks below the melt
+    for(var d=0;d<3;d++){
+      var dx=x+(Math.random()-0.5)*r*0.9;
+      var g2=mctx.createLinearGradient(dx,y,dx,y+r*0.85);
+      g2.addColorStop(0,'rgba(0,0,0,0.20)');
+      g2.addColorStop(1,'rgba(0,0,0,0)');
+      mctx.fillStyle=g2;
+      mctx.fillRect(dx-1.5*dpr,y,3*dpr,r*0.85);
+    }
+  }
+
+  var last=performance.now();
+  function frame(now){
+    var dt=Math.min(50,now-last); last=now;
+    if(holding){
+      radius=MAXR()*Math.min(1,(now-holdStart)/2400);   // ~2.4s to full melt
+      meltAt(px*dpr,py*dpr,radius*dpr);
+      glow.style.left=(box.x+px)+'px'; glow.style.top=(box.y+py)+'px';
+      var gs=radius*2.5;
+      glow.style.width=gs+'px'; glow.style.height=gs+'px';
+      glow.style.opacity='1';
+      if(!meltedOnce && radius>MAXR()*0.72){
+        meltedOnce=true;
+        cta.classList.add('show');
+        hint.style.opacity='0.55';
+        hint.textContent='Let go, and watch the frost creep back.';
+      }
+    }else{
+      glow.style.opacity='0';
+      if(refreezing){
+        // frost creeps back over ~8 seconds
+        mctx.globalCompositeOperation='source-over';
+        mctx.fillStyle='rgba(255,255,255,'+(0.0038*dt/16.7)+')';
+        mctx.fillRect(0,0,mask.width,mask.height);
+      }
+    }
+    // composite: frost texture, kept only where mask remains
+    ctx.globalCompositeOperation='source-over';
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(pattern,0,0);
+    ctx.globalCompositeOperation='destination-in';
+    ctx.drawImage(mask,0,0);
+    ctx.globalCompositeOperation='source-over';
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- input ---------- */
+  function setPoint(e){
+    px=Math.max(0,Math.min(box.w,e.clientX-box.x));
+    py=Math.max(0,Math.min(box.h,e.clientY-box.y));
+  }
+  stage.addEventListener('pointerdown',function(e){
+    e.preventDefault();
+    stage.setPointerCapture&&e.pointerId!==undefined&&stage.setPointerCapture(e.pointerId);
+    setPoint(e); holding=true; refreezing=false; holdStart=performance.now();
+  });
+  stage.addEventListener('pointermove',function(e){ if(holding) setPoint(e); });
+  function release(){ if(holding){ holding=false; radius=0; refreezing=true; } }
+  stage.addEventListener('pointerup',release);
+  stage.addEventListener('pointercancel',release);
+  stage.addEventListener('contextmenu',function(e){e.preventDefault();});
+
+  window.addEventListener('resize',layout);
+  window.addEventListener('orientationchange',function(){setTimeout(layout,60);});
+  layout();
+  requestAnimationFrame(frame);
+
+  /* ---------- test hook: ?sim=hold simulates a steady hold at center ---------- */
+  window.__warmState=function(){return{holding:holding,radius:radius,maxR:MAXR(),meltedOnce:meltedOnce,box:box};};
+  if(/[?&]sim=hold/.test(location.search)){
+    setTimeout(function(){
+      px=box.w*0.5; py=box.h*0.52; holding=true; refreezing=false; holdStart=performance.now();
+    },350);
+  }
+})();
+</script>
+</body>
+</html>
