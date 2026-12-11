@@ -9,19 +9,19 @@
   html,body{height:100%;overflow:hidden;background:#10131f;font-family:Georgia,'Times New Roman',serif}
   #bg{position:fixed;inset:-40px;background:url(porch.jpg) center/cover no-repeat;filter:blur(28px) brightness(.5);transform:scale(1.1)}
   #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-  #box{position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  #pic{display:block;width:100%;height:100%;border-radius:6px;box-shadow:0 18px 60px rgba(0,0,0,.65)}
+  #box{position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none}
+  #pic{display:block;width:100%;height:100%;border-radius:6px;box-shadow:0 18px 60px rgba(0,0,0,.65);-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
   #flies{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
   #ui{position:fixed;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));text-align:center;z-index:5;padding:0 16px;pointer-events:none}
   h1{color:#f7e8c3;font-size:clamp(26px,6vw,44px);font-weight:600;text-shadow:0 2px 14px rgba(0,0,0,.9);letter-spacing:.01em}
   #hint{color:#e8d5a8;font-size:clamp(14px,3.6vw,18px);font-style:italic;margin-top:4px;text-shadow:0 1px 10px rgba(0,0,0,.95)}
   #count{color:#ffe9a8;font-size:clamp(13px,3.4vw,16px);margin-top:6px;min-height:1.2em;text-shadow:0 1px 10px rgba(0,0,0,.95);opacity:0;transition:opacity .6s}
   #count.show{opacity:1}
-  #release{pointer-events:auto;margin-top:10px;background:rgba(20,16,8,.55);color:#f2d98c;border:1px solid rgba(242,217,140,.65);
+  .btn{pointer-events:auto;margin:10px 4px 0;background:rgba(20,16,8,.55);color:#f2d98c;border:1px solid rgba(242,217,140,.65);
        border-radius:999px;padding:9px 22px;font-family:inherit;font-size:clamp(14px,3.8vw,17px);cursor:pointer;
        opacity:0;transition:opacity .8s;visibility:hidden}
-  #release.show{opacity:1;visibility:visible}
-  #release:active{transform:scale(.97)}
+  .btn.show{opacity:1;visibility:visible}
+  .btn:active{transform:scale(.97)}
   #send{display:block;margin-top:12px;color:#f2d98c;font-size:clamp(15px,4vw,19px);font-weight:700;text-decoration:none;pointer-events:auto;
         opacity:0;transition:opacity 1.2s;text-shadow:0 1px 10px rgba(0,0,0,.95);visibility:hidden}
   #send.show{opacity:1;visibility:visible}
@@ -31,27 +31,28 @@
 <body>
 <div id="bg"></div>
 <div id="stage"><div id="box">
-  <img id="pic" src="porch.jpg" alt="A wooden porch at blue-hour dusk with a swing, string lights, garden and lawn, and an empty mason jar on the rail">
+  <img id="pic" draggable="false" src="porch.jpg" alt="A wooden porch at blue-hour dusk with a swing, string lights, garden and lawn, and an empty mason jar on the rail">
   <canvas id="flies"></canvas>
 </div></div>
 <div id="ui">
   <h1 id="title">Catch the fireflies.</h1>
   <div id="hint">Tap one to catch it in the jar.</div>
   <div id="count"></div>
-  <button id="release" type="button">Let them go</button>
+  <button id="lidbtn" class="btn" type="button">Put the lid on</button>
+  <button id="release" class="btn" type="button">Let them go</button>
   <a id="send" href="https://geemondc.github.io/all-windows/">Send a little summer to someone — $1</a>
 </div>
 <script>
 (function(){
   // Jar measured on the master (fractions of image W/H) via visual grounding:
   // jar center (.800,.688), jar mouth (.801,.588).
-  var JAR={x:0.800,y:0.688}, MOUTH={x:0.801,y:0.588};
+  var JAR={x:0.800,y:0.688}, MOUTH_DY=-0.100; // mouth offset from jar center
   var GOAL=8, TOTAL=14;
   var box=document.getElementById('box'), pic=document.getElementById('pic'),
       cv=document.getElementById('flies'), ctx=cv.getContext('2d'),
       title=document.getElementById('title'), hint=document.getElementById('hint'),
       countEl=document.getElementById('count'), release=document.getElementById('release'),
-      send=document.getElementById('send');
+      lidBtn=document.getElementById('lidbtn'), send=document.getElementById('send');
   var W=0,H=0,dpr=Math.min(window.devicePixelRatio||1,2);
   function layout(){
     var vw=window.innerWidth, vh=window.innerHeight, ar=16/9;
@@ -64,11 +65,10 @@
   window.addEventListener('resize',layout); layout();
 
   function rnd(a,b){return a+Math.random()*(b-a);}
-  // Fireflies live over lawn/garden: right + center of frame.
   function spawn(f){
     f.x=rnd(0.34,0.97); f.y=rnd(0.34,0.72);
     f.vx=rnd(-0.008,0.008); f.vy=rnd(-0.005,0.005);
-    f.phase=rnd(0,Math.PI*2); f.blink=rnd(0.5,1.1); // blink speed
+    f.phase=rnd(0,Math.PI*2); f.blink=rnd(0.5,1.1);
     f.wob=rnd(0,Math.PI*2); f.state='free'; f.t=0; f.alpha=0;
     return f;
   }
@@ -76,62 +76,212 @@
   for(i=0;i<TOTAL;i++){ var f=spawn({}); f.alpha=1; flies.push(f); }
   var caught=0, bloom=0, sparkles=[], jarFlies=[];
 
+  // --- Jar position / drag / lid state ---
+  var jarPos={x:JAR.x,y:JAR.y}, jarVel={x:0,y:0};
+  var dragging=false, dragMoved=false, dragOff={x:0,y:0}, downAt=null, simHold=false;
+  var lidOn=false, lidAnim=0; // 0 = resting on rail beside jar, 1 = on the mouth
+  var swirl=0;
+  function mouth(){ return {x:jarPos.x+0.001, y:jarPos.y+MOUTH_DY}; }
+  function displaced(){
+    var dx=jarPos.x-JAR.x, dy=(jarPos.y-JAR.y)*(9/16);
+    return Math.sqrt(dx*dx+dy*dy)>0.012;
+  }
+
   function updateCount(){
     if(caught>0){
       countEl.textContent = caught===1 ? '1 in the jar' : caught+' in the jar';
-      countEl.classList.add('show'); release.classList.add('show');
+      countEl.classList.add('show'); release.classList.add('show'); lidBtn.classList.add('show');
     } else {
-      countEl.classList.remove('show'); release.classList.remove('show');
+      countEl.classList.remove('show'); release.classList.remove('show'); lidBtn.classList.remove('show');
     }
+    lidBtn.textContent = lidOn ? 'Take the lid off' : 'Put the lid on';
     if(caught>=GOAL){
       title.textContent='A jar full of summer.';
-      hint.textContent='The whole porch glows.';
+      hint.textContent = lidOn ? 'Lid\u2019s on. Drag the jar \u2014 or tap the lid to let them go.'
+                               : 'The whole porch glows.';
       send.classList.add('show');
     } else if(caught>0){
       title.textContent='Catch the fireflies.';
-      hint.textContent = caught>=GOAL-2 ? 'Almost full…' : 'Tap one to catch it in the jar.';
+      hint.textContent = lidOn ? 'Lid\u2019s on. Drag the jar \u2014 or tap the lid to let them go.'
+        : (caught>=GOAL-2 ? 'Almost full\u2026' : 'Tap more \u2014 or drag the jar, or put the lid on.');
     }
   }
 
+  function setLid(on){
+    lidOn=on;
+    if(on){
+      for(var s=0;s<8;s++){ var m=mouth();
+        sparkles.push({x:m.x,y:m.y,vx:rnd(-0.04,0.04),vy:rnd(-0.06,-0.01),life:0.8}); }
+    }
+    updateCount();
+  }
+
+  function releaseAll(){
+    var m=mouth();
+    caught=0; jarFlies=[]; bloom=0; lidOn=false;
+    title.textContent='Catch the fireflies.';
+    hint.textContent='Tap one to catch it in the jar.';
+    send.classList.remove('show');
+    updateCount();
+    // they drift back out of the jar mouth
+    var n=0;
+    flies.forEach(function(f){
+      if(f.state==='wait'){
+        spawn(f); f.x=m.x+rnd(-0.02,0.02); f.y=m.y-rnd(0,0.03);
+        f.vx=rnd(-0.01,0.01); f.vy=rnd(-0.008,-0.002); f.alpha=1; n++;
+      }
+    });
+  }
+
   function catchFly(f){
-    if(f.state!=='free') return;
+    if(f.state!=='free' || lidOn) return;
     f.state='arc'; f.t=0; f.sx=f.x; f.sy=f.y;
-    // arc control point: up and over toward the jar mouth
-    f.cx=(f.x+MOUTH.x)/2 + rnd(-0.03,0.03);
-    f.cy=Math.min(f.y,MOUTH.y)-rnd(0.10,0.18);
+    var m=mouth();
+    f.cx=(f.x+m.x)/2 + rnd(-0.03,0.03);
+    f.cy=Math.min(f.y,m.y)-rnd(0.10,0.18);
   }
   function landInJar(f){
     caught++;
     jarFlies.push({dx:rnd(-0.016,0.016), dy:rnd(-0.045,0.055), phase:rnd(0,Math.PI*2), blink:rnd(0.6,1.2)});
-    for(var s=0;s<10;s++) sparkles.push({x:MOUTH.x,y:MOUTH.y,vx:rnd(-0.05,0.05),vy:rnd(-0.09,-0.02),life:1});
-    updateCount();
-    // respawn slowly so play continues
+    var m=mouth();
+    for(var s=0;s<10;s++) sparkles.push({x:m.x,y:m.y,vx:rnd(-0.05,0.05),vy:rnd(-0.09,-0.02),life:1});
+    if(caught>=GOAL && !lidOn) setLid(true); else updateCount();
     f.state='wait'; f.t=0; f.wait=rnd(4,9);
   }
 
-  box.addEventListener('pointerdown',function(e){
+  function toFrac(e){
     var r=box.getBoundingClientRect();
-    var px=(e.clientX-r.left)/r.width, py=(e.clientY-r.top)/r.height;
-    // generous tap radius, aspect-corrected
+    return {x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height};
+  }
+  function nearJar(p){
+    var dx=p.x-jarPos.x, dy=(p.y-jarPos.y)*(9/16);
+    return Math.sqrt(dx*dx+dy*dy)<0.075;
+  }
+  function nearLid(p){
+    if(!lidOn) return false;
+    var m=mouth(), dx=p.x-m.x, dy=(p.y-m.y)*(9/16);
+    return Math.sqrt(dx*dx+dy*dy)<0.06;
+  }
+
+  box.addEventListener('pointerdown',function(e){
+    e.preventDefault();
+    var p=toFrac(e);
+    downAt=p; dragMoved=false;
+    if(nearJar(p) || nearLid(p)){
+      dragging=true;
+      dragOff={x:jarPos.x-p.x, y:jarPos.y-p.y};
+      jarVel={x:0,y:0};
+      try{ box.setPointerCapture(e.pointerId); }catch(err){}
+      return; // grabbing the jar, not catching
+    }
+    if(lidOn){
+      hint.textContent='Lid\u2019s on \u2014 tap the lid to let them go first.';
+      return;
+    }
     var best=null,bd=1e9;
     flies.forEach(function(f){
       if(f.state!=='free')return;
-      var dx=(f.x-px), dy=(f.y-py)*(9/16);
+      var dx=(f.x-p.x), dy=(f.y-p.y)*(9/16);
       var d=Math.sqrt(dx*dx+dy*dy);
       if(d<bd){bd=d;best=f;}
     });
     if(best && bd<0.09) catchFly(best);
   });
-
-  release.addEventListener('click',function(){
-    caught=0; jarFlies=[]; bloom=0;
-    title.textContent='Catch the fireflies.';
-    hint.textContent='Tap one to catch it in the jar.';
-    send.classList.remove('show');
-    updateCount();
-    // a few drift back out of the jar
-    flies.forEach(function(f){ if(f.state==='wait'){spawn(f);} });
+  box.addEventListener('pointermove',function(e){
+    if(!dragging) return;
+    var p=toFrac(e);
+    if(downAt && Math.abs(p.x-downAt.x)+Math.abs(p.y-downAt.y)>0.012) dragMoved=true;
+    if(dragMoved){
+      jarPos.x=Math.max(0.06,Math.min(0.94,p.x+dragOff.x));
+      jarPos.y=Math.max(0.16,Math.min(0.86,p.y+dragOff.y));
+    }
   });
+  function endDrag(e){
+    if(!dragging) return;
+    dragging=false;
+    if(!dragMoved && downAt && nearLid(downAt)){
+      releaseAll(); // tap the lid: it lifts and they escape
+    }
+    downAt=null; // spring home happens in frame()
+  }
+  box.addEventListener('pointerup',endDrag);
+  box.addEventListener('pointercancel',endDrag);
+
+  lidBtn.addEventListener('click',function(){
+    if(lidOn) releaseAll(); else setLid(true);
+  });
+  release.addEventListener('click',releaseAll);
+
+  // --- Drawing helpers ---
+  function drawLid(cx,cy,rot,scale){
+    var lw=W*0.078*scale, lh=lw*0.34;
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot);
+    // shadow under lid
+    ctx.fillStyle='rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(0,lh*0.55,lw*0.52,lh*0.30,0,0,Math.PI*2); ctx.fill();
+    // ridged brass band
+    var g=ctx.createLinearGradient(-lw/2,0,lw/2,0);
+    g.addColorStop(0,'#8a6420'); g.addColorStop(0.25,'#d9a94a');
+    g.addColorStop(0.5,'#f4d98a'); g.addColorStop(0.75,'#c9973f'); g.addColorStop(1,'#7c5a1c');
+    ctx.fillStyle=g;
+    ctx.beginPath();
+    ctx.moveTo(-lw/2,-lh*0.18);
+    ctx.lineTo(-lw/2,lh*0.42);
+    ctx.ellipse(0,lh*0.42,lw/2,lh*0.30,0,Math.PI,0,true);
+    ctx.lineTo(lw/2,-lh*0.18);
+    ctx.ellipse(0,-lh*0.18,lw/2,lh*0.30,0,0,Math.PI,true);
+    ctx.closePath(); ctx.fill();
+    // ridges
+    ctx.strokeStyle='rgba(90,60,10,0.45)'; ctx.lineWidth=Math.max(1,W*0.0016);
+    for(var rI=-4;rI<=4;rI++){
+      var rx=rI*lw*0.105;
+      ctx.beginPath(); ctx.moveTo(rx,-lh*0.05); ctx.lineTo(rx,lh*0.55); ctx.stroke();
+    }
+    // top disc
+    var tg=ctx.createRadialGradient(-lw*0.15,-lh*0.35,1,0,-lh*0.18,lw*0.55);
+    tg.addColorStop(0,'#ffe9b0'); tg.addColorStop(0.6,'#e3b95c'); tg.addColorStop(1,'#a87c2a');
+    ctx.fillStyle=tg;
+    ctx.beginPath(); ctx.ellipse(0,-lh*0.18,lw/2,lh*0.30,0,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(90,60,10,0.55)';
+    ctx.beginPath(); ctx.ellipse(0,-lh*0.18,lw*0.36,lh*0.20,0,0,Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawJarOverlay(t){
+    // Glowing glass jar that travels with the finger (painting jar stays home, empty).
+    var cx=jarPos.x*W, cy=jarPos.y*H;
+    var jw=W*0.068, jh=H*0.20;
+    ctx.save();
+    // soft shadow / glow seat
+    var jarGlow=Math.min(1,caught/GOAL);
+    var gg=ctx.createRadialGradient(cx,cy,0,cx,cy,jw*2.2);
+    gg.addColorStop(0,'rgba(255,225,140,'+(0.35+0.4*jarGlow)+')');
+    gg.addColorStop(1,'rgba(255,190,90,0)');
+    ctx.fillStyle=gg; ctx.beginPath(); ctx.arc(cx,cy,jw*2.2,0,Math.PI*2); ctx.fill();
+    // glass body
+    ctx.beginPath();
+    var top=cy-jh/2, bot=cy+jh/2, neck=jw*0.34;
+    ctx.moveTo(cx-neck,top);
+    ctx.lineTo(cx-neck,top+jh*0.10);
+    ctx.quadraticCurveTo(cx-jw/2,top+jh*0.20,cx-jw/2,top+jh*0.34);
+    ctx.lineTo(cx-jw/2,bot-jh*0.08);
+    ctx.quadraticCurveTo(cx-jw/2,bot,cx-jw*0.30,bot);
+    ctx.lineTo(cx+jw*0.30,bot);
+    ctx.quadraticCurveTo(cx+jw/2,bot,cx+jw/2,bot-jh*0.08);
+    ctx.lineTo(cx+jw/2,top+jh*0.34);
+    ctx.quadraticCurveTo(cx+jw/2,top+jh*0.20,cx+neck,top+jh*0.10);
+    ctx.lineTo(cx+neck,top);
+    ctx.closePath();
+    ctx.fillStyle='rgba(210,230,240,0.16)'; ctx.fill();
+    ctx.strokeStyle='rgba(235,245,250,0.75)'; ctx.lineWidth=Math.max(1.4,W*0.0022); ctx.stroke();
+    // glass highlight
+    ctx.strokeStyle='rgba(255,255,255,0.5)'; ctx.lineWidth=Math.max(2,W*0.004);
+    ctx.beginPath();
+    ctx.moveTo(cx-jw*0.34,top+jh*0.30);
+    ctx.quadraticCurveTo(cx-jw*0.40,cy,cx-jw*0.34,bot-jh*0.16);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   var last=performance.now();
   function frame(now){
@@ -140,29 +290,51 @@
     ctx.clearRect(0,0,W,H);
     bloom += ((caught>=GOAL?1:0)-bloom)*Math.min(1,dt*1.4);
 
-    // Porch bloom: warm wash when the jar is full
+    // Lid animation toward on/off
+    lidAnim += ((lidOn?1:0)-lidAnim)*Math.min(1,dt*5);
+    if(Math.abs(lidAnim-(lidOn?1:0))<0.002) lidAnim=lidOn?1:0;
+
+    // Spring the jar gently home after a drag
+    if(!dragging && !simHold && (jarPos.x!==JAR.x || jarPos.y!==JAR.y)){
+      var k=26, damp=7.5;
+      jarVel.x += ((JAR.x-jarPos.x)*k - jarVel.x*damp)*dt;
+      jarVel.y += ((JAR.y-jarPos.y)*k - jarVel.y*damp)*dt;
+      jarPos.x+=jarVel.x*dt; jarPos.y+=jarVel.y*dt;
+      var hd=Math.abs(JAR.x-jarPos.x)+Math.abs(JAR.y-jarPos.y);
+      if(hd<0.004 && Math.abs(jarVel.x)+Math.abs(jarVel.y)<0.05){
+        jarPos={x:JAR.x,y:JAR.y}; jarVel={x:0,y:0};
+      }
+    }
+    // Flies swirl inside when the lidded jar is being carried
+    if(dragging && lidOn) swirl+=dt*7; else swirl+=dt*0.6;
+
     if(bloom>0.01){
-      var g=ctx.createRadialGradient(JAR.x*W,JAR.y*H,0,JAR.x*W,JAR.y*H,W*0.75);
+      var g=ctx.createRadialGradient(jarPos.x*W,jarPos.y*H,0,jarPos.x*W,jarPos.y*H,W*0.75);
       g.addColorStop(0,'rgba(255,190,90,'+(0.30*bloom)+')');
       g.addColorStop(0.5,'rgba(255,170,80,'+(0.13*bloom)+')');
       g.addColorStop(1,'rgba(255,160,70,0)');
       ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
     }
-    // Jar glow, brightening stepwise with each catch
     var jarGlow=Math.min(1,caught/GOAL);
     if(jarGlow>0){
       var jr=W*(0.045+0.075*jarGlow);
-      var jg=ctx.createRadialGradient(JAR.x*W,JAR.y*H,0,JAR.x*W,JAR.y*H,jr);
+      var jg=ctx.createRadialGradient(jarPos.x*W,jarPos.y*H,0,jarPos.x*W,jarPos.y*H,jr);
       jg.addColorStop(0,'rgba(255,225,140,'+(0.55*jarGlow+0.15*bloom)+')');
       jg.addColorStop(0.55,'rgba(255,200,100,'+(0.28*jarGlow)+')');
       jg.addColorStop(1,'rgba(255,190,90,0)');
       ctx.fillStyle=jg;
-      ctx.beginPath(); ctx.arc(JAR.x*W,JAR.y*H,jr,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(jarPos.x*W,jarPos.y*H,jr,0,Math.PI*2); ctx.fill();
     }
-    // Caught fireflies glowing inside the jar
+
+    var showOverlay = dragging || displaced();
+    if(showOverlay) drawJarOverlay(t);
+
+    // Caught fireflies inside the (possibly moving) jar
     jarFlies.forEach(function(j){
       var b=0.55+0.45*Math.sin(t*j.blink*2.2+j.phase);
-      var x=(JAR.x+j.dx)*W, y=(JAR.y+j.dy)*H, r=Math.max(2,W*0.006);
+      var cs=Math.cos(swirl), sn=Math.sin(swirl);
+      var dx=j.dx*cs - j.dy*0.35*sn, dy=j.dx*1.8*sn + j.dy*cs;
+      var x=(jarPos.x+dx)*W, y=(jarPos.y+dy)*H, r=Math.max(2,W*0.006);
       var gg=ctx.createRadialGradient(x,y,0,x,y,r*4);
       gg.addColorStop(0,'rgba(255,240,170,'+(0.95*b)+')');
       gg.addColorStop(1,'rgba(255,210,110,0)');
@@ -178,13 +350,12 @@
       }
       if(f.state==='arc'){
         f.t+=dt/0.85;
-        var k=Math.min(1,f.t), e=1-Math.pow(1-k,2);
-        var mt=1-e;
-        f.x=mt*mt*f.sx+2*mt*e*f.cx+e*e*MOUTH.x;
-        f.y=mt*mt*f.sy+2*mt*e*f.cy+e*e*MOUTH.y;
-        if(k>=1){ landInJar(f); return; }
+        var kk=Math.min(1,f.t), e=1-Math.pow(1-kk,2);
+        var mt=1-e, m=mouth();
+        f.x=mt*mt*f.sx+2*mt*e*f.cx+e*e*m.x;
+        f.y=mt*mt*f.sy+2*mt*e*f.cy+e*e*m.y;
+        if(kk>=1){ landInJar(f); return; }
       } else {
-        // gentle wandering with soft bounds over lawn/garden
         f.wob+=dt*rnd(0.4,0.9);
         f.vx+=Math.cos(f.wob)*0.00035; f.vy+=Math.sin(f.wob*1.3)*0.00025;
         f.vx*=0.985; f.vy*=0.985;
@@ -193,7 +364,6 @@
         if(f.y<0.30)f.vy+=0.0005; if(f.y>0.76)f.vy-=0.0005;
         f.alpha=Math.min(1,f.alpha+dt*0.8);
       }
-      // blink: mostly dark, warm pulse
       var s=Math.sin(t*f.blink*2.4+f.phase);
       var b=Math.pow(Math.max(0,s),3);
       if(f.state==='arc') b=Math.max(b,0.85);
@@ -212,7 +382,6 @@
       }
     });
 
-    // Sparkles at jar mouth on catch
     sparkles=sparkles.filter(function(sp){ return sp.life>0; });
     sparkles.forEach(function(sp){
       sp.life-=dt*1.4; sp.x+=sp.vx*dt; sp.y+=sp.vy*dt; sp.vy+=0.06*dt;
@@ -220,23 +389,44 @@
       ctx.beginPath(); ctx.arc(sp.x*W,sp.y*H,Math.max(1.2,W*0.003),0,Math.PI*2); ctx.fill();
     });
 
+    // Lid: rests tilted on the rail beside the jar; arcs up and drops onto the mouth.
+    // When on, it rides the jar wherever it is carried.
+    if(caught>0 || lidAnim>0.01){
+      var m2=mouth();
+      var offX=(JAR.x-0.082)*W, offY=(JAR.y+0.088)*H;
+      var onX=m2.x*W, onY=(m2.y-0.012)*H;
+      var p=lidAnim, ease=p*p*(3-2*p);
+      var lx=offX+(onX-offX)*ease;
+      var ly=offY+(onY-offY)*ease - Math.sin(Math.PI*ease)*H*0.07;
+      var rot=-0.28*(1-ease);
+      var sc=0.82+0.18*ease;
+      drawLid(lx,ly,rot,sc);
+    }
+
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
-  // Test hooks
   window.__flyState=function(){
     return {caught:caught, free:flies.filter(function(f){return f.state==='free';}).length,
-            bloom:bloom, goal:GOAL};
+            bloom:bloom, goal:GOAL, lidOn:lidOn, lidAnim:lidAnim,
+            jarPos:{x:jarPos.x,y:jarPos.y}, dragging:dragging, displaced:displaced()};
   };
-  if(/[?&]sim=catch/.test(location.search)){
-    // Catch 8 quickly for screenshot verification of the full-jar state.
-    var n=0;
+  function simCatch(n,after){
+    var c=0;
     var iv=setInterval(function(){
       var f=flies.filter(function(x){return x.state==='free';})[0];
-      if(f && n<GOAL){ catchFly(f); n++; }
-      if(n>=GOAL) clearInterval(iv);
+      if(f && c<n){ catchFly(f); c++; }
+      if(c>=n){ clearInterval(iv); if(after) setTimeout(after,1100); }
     },180);
+  }
+  if(/[?&]sim=catch/.test(location.search)) simCatch(GOAL);
+  if(/[?&]sim=lid/.test(location.search)) simCatch(GOAL); // 8th catch auto-lids
+  if(/[?&]sim=drag/.test(location.search)){
+    simCatch(5,function(){
+      setLid(true); simHold=true; dragging=true;
+      jarPos={x:0.45,y:0.46};
+    });
   }
 })();
 </script>
