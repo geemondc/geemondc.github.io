@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shake the Snow Globe</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#140d08;font-family:Georgia,'Times New Roman',serif}
+  #bg{position:fixed;inset:-40px;background:url(globe.jpg) center/cover no-repeat;filter:blur(28px) brightness(.55);transform:scale(1.1)}
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  #box{position:relative}
+  #pic{display:block;width:100%;height:100%;border-radius:6px;box-shadow:0 18px 60px rgba(0,0,0,.65)}
+  #snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  #ui{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;z-index:5;padding:0 16px;pointer-events:none}
+  h1{color:#f7e8c3;font-size:clamp(26px,6vw,44px);font-weight:600;text-shadow:0 2px 14px rgba(0,0,0,.85);letter-spacing:.01em}
+  #hint{color:#e8d5a8;font-size:clamp(14px,3.6vw,18px);font-style:italic;margin-top:4px;text-shadow:0 1px 10px rgba(0,0,0,.9)}
+  #btn{pointer-events:auto;margin-top:14px;background:linear-gradient(180deg,#e9c46a,#c9973f);color:#2a1a05;border:0;border-radius:999px;
+       padding:13px 30px;font-family:inherit;font-size:clamp(16px,4.4vw,20px);font-weight:700;cursor:pointer;box-shadow:0 6px 22px rgba(0,0,0,.55)}
+  #btn:active{transform:scale(.97)}
+  #send{display:block;margin-top:14px;color:#f2d98c;font-size:clamp(15px,4vw,19px);text-decoration:none;pointer-events:auto;
+        opacity:0;transition:opacity 1.2s;text-shadow:0 1px 10px rgba(0,0,0,.95)}
+  #send.show{opacity:1}
+  #send:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="stage"><div id="box">
+  <img id="pic" src="globe.jpg" alt="A glass snow globe with a tiny snowy village, church and frozen pond inside, on a carved wooden base in a warm room">
+  <canvas id="snow"></canvas>
+</div></div>
+<div id="ui">
+  <h1>Shake the snow globe.</h1>
+  <div id="hint">Tap the button, then shake your phone — or wiggle and flick the globe.</div>
+  <button id="btn" type="button">Tap, then shake</button>
+  <a id="send" href="https://geemondc.github.io/all-windows/">Send a little winter to someone — $1</a>
+</div>
+<script>
+(function(){
+  // Globe circle measured on the master (fractions of image W/H).
+  // Sphere bbox x .259–.731, top y .011; base hides the bottom of the circle.
+  var CX=0.495, CY=0.430, R=0.236, BASE_Y=0.695; // R as fraction of width
+  var box=document.getElementById('box'), pic=document.getElementById('pic'),
+      cv=document.getElementById('snow'), ctx=cv.getContext('2d'),
+      btn=document.getElementById('btn'), hint=document.getElementById('hint'),
+      send=document.getElementById('send');
+  var W=0,H=0,dpr=Math.min(window.devicePixelRatio||1,2);
+  function layout(){
+    var vw=window.innerWidth, vh=window.innerHeight, ar=16/9;
+    var w=vw, h=w/ar; if(h>vh){h=vh;w=h*ar;}
+    box.style.width=w+'px'; box.style.height=h+'px';
+    W=w; H=h; cv.width=w*dpr; cv.height=h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  window.addEventListener('resize',layout); layout();
+
+  // Snow particles live in image-fraction space.
+  var N=420, flakes=[], energy=0, shaken=false; // energy 0 idle .. 1 storm
+  function spawn(anywhere){
+    var a=Math.random()*Math.PI*2, rr=Math.sqrt(Math.random())*R*0.97;
+    return {x:CX+Math.cos(a)*rr, y:anywhere? CY+Math.sin(a)*rr*(16/9)*0.62 : 0.03+Math.random()*0.1,
+            r:0.6+Math.random()*2.1, vy:0.008+Math.random()*0.02, ph:Math.random()*6.28,
+            vx:0, vy2:0, tw:0.5+Math.random()*0.5};
+  }
+  for(var i=0;i<N;i++) flakes.push(spawn(true));
+
+  function burst(strength){
+    energy=Math.min(1, energy+ (strength||0.85));
+    for(var i=0;i<flakes.length;i++){var f=flakes[i];
+      var a=Math.random()*Math.PI*2, sp=(0.05+Math.random()*0.22)*energy;
+      f.vx+=Math.cos(a)*sp; f.vy2+=Math.sin(a)*sp*0.7 - 0.05*energy;
+    }
+    if(!shaken){shaken=true; send.classList.add('show');
+      hint.textContent='Watch it settle… then shake it again.';}
+  }
+  window.__shakeState=function(){return {energy:energy, shaken:shaken, flakes:flakes.length};};
+
+  var last=performance.now();
+  function frame(now){
+    var dt=Math.min(0.05,(now-last)/1000); last=now;
+    energy*=Math.pow(0.5, dt/2.6); // storm halves every ~2.6s -> settles over ~8s
+    if(energy<0.001) energy=0;
+    ctx.clearRect(0,0,W,H);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(CX*W, CY*H, R*W, 0, Math.PI*2);
+    ctx.clip();
+    ctx.beginPath(); ctx.rect(0,0,W,BASE_Y*H); ctx.clip(); // never snow over the base
+    var t=now/1000;
+    for(var i=0;i<flakes.length;i++){var f=flakes[i];
+      // swirl around globe center, scaled by energy
+      var dx=f.x-CX, dy=(f.y-CY)*0.5625, d=Math.sqrt(dx*dx+dy*dy)+1e-4;
+      var swirl=energy*0.10*(1-d/(R+0.05));
+      f.vx += (-dy/d)*swirl*dt*3; f.vy2 += (dx/d)*swirl*dt*3;
+      f.vx*=Math.pow(0.25,dt); f.vy2*=Math.pow(0.25,dt);
+      f.x += (f.vx + Math.sin(t*1.3+f.ph)*0.006*(1+energy*3))*dt;
+      f.y += (f.vy*(1-energy*0.6) + f.vy2)*dt;
+      // keep inside circle (in px space)
+      var px=(f.x-CX)*W, py=(f.y-CY)*H, pd=Math.sqrt(px*px+py*py), max=R*W*0.985;
+      if(pd>max){ f.x=CX+px/pd*max/W; f.y=CY+py/pd*max/H; f.vx*=-0.4; f.vy2*=-0.4; }
+      if(f.y>BASE_Y-0.005 && energy<0.05){ flakes[i]=spawn(false); continue; }
+      var alpha=(0.35+0.65*f.tw)*(0.55+0.45*Math.min(1,energy+0.35));
+      ctx.beginPath();
+      ctx.arc(f.x*W, f.y*H, f.r*(W/900+0.4), 0, Math.PI*2);
+      ctx.fillStyle='rgba(255,252,245,'+alpha.toFixed(3)+')';
+      ctx.fill();
+    }
+    ctx.restore();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // --- Shake triggers ---
+  var motionOn=false, lastAcc=null, lastShake=0;
+  function onMotion(e){
+    var a=e.accelerationIncludingGravity; if(!a) return;
+    if(lastAcc){
+      var delta=Math.abs(a.x-lastAcc.x)+Math.abs(a.y-lastAcc.y)+Math.abs(a.z-lastAcc.z);
+      var now=Date.now();
+      if(delta>22 && now-lastShake>350){ lastShake=now; burst(Math.min(1,delta/55)); }
+    }
+    lastAcc={x:a.x,y:a.y,z:a.z};
+  }
+  btn.addEventListener('click',function(){
+    burst(0.9); // button itself always shakes, so nobody is stuck
+    if(!motionOn && window.DeviceMotionEvent){
+      if(typeof DeviceMotionEvent.requestPermission==='function'){
+        DeviceMotionEvent.requestPermission().then(function(r){
+          if(r==='granted'){motionOn=true;window.addEventListener('devicemotion',onMotion);
+            btn.textContent='Shake it'; hint.textContent='Now shake your phone.';}
+        }).catch(function(){});
+      }else{
+        motionOn=true; window.addEventListener('devicemotion',onMotion);
+        btn.textContent='Shake it';
+      }
+    } else if(motionOn){ btn.textContent='Shake it'; }
+  });
+
+  // Desktop wiggle: fast mouse movement over the globe stirs the snow.
+  var lastMouse=null, wiggle=0;
+  window.addEventListener('pointermove',function(e){
+    if(e.pointerType==='touch') return;
+    if(lastMouse){
+      var d=Math.hypot(e.clientX-lastMouse.x, e.clientY-lastMouse.y);
+      if(d>60){ wiggle++; if(wiggle>=3){wiggle=0; burst(0.75);} }
+    }
+    lastMouse={x:e.clientX,y:e.clientY};
+  });
+  // Drag-flick on the globe.
+  var dragStart=null;
+  box.addEventListener('pointerdown',function(e){dragStart={x:e.clientX,y:e.clientY,t:Date.now()};});
+  box.addEventListener('pointerup',function(e){
+    if(!dragStart) return;
+    var d=Math.hypot(e.clientX-dragStart.x,e.clientY-dragStart.y), dt=Date.now()-dragStart.t;
+    if(d>40 && dt<450) burst(Math.min(1,d/220));
+    dragStart=null;
+  });
+
+  if(/[?&]sim=shake/.test(location.search)){ setTimeout(function(){burst(1);},600); }
+})();
+</script>
+</body>
+</html>
