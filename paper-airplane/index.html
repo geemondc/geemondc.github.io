@@ -47,6 +47,39 @@
     border:2px solid rgba(255,240,200,.85);border-radius:999px;padding:12px 28px;text-decoration:none;font-weight:700;
     font-size:clamp(15px,4.2vw,19px);box-shadow:0 8px 28px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.7)}
   #send:active{transform:scale(.97)}
+  #match{margin-top:6px;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap}
+  .chip{background:rgba(26,16,44,.72);color:#ffe9ae;border:2px solid rgba(255,233,174,.45);border-radius:999px;
+    padding:5px 13px;font-size:clamp(13px,3.6vw,16px);font-weight:800;text-shadow:none}
+  #windChip{color:#bfe9ff;border-color:rgba(160,220,255,.6)}
+  .dot{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid #ffe9ae;margin:0 2px;vertical-align:-1px}
+  .dot.done{background:#ffdf5e}.dot.now{background:#ff7a3d}
+  #ring{position:fixed;left:0;top:0;z-index:3;pointer-events:none;width:84px;height:84px;margin:-42px 0 0 -42px;
+    border:9px solid #ffcf3f;border-radius:50%;box-shadow:0 0 22px rgba(255,207,63,.85),inset 0 0 14px rgba(255,207,63,.6),0 6px 16px rgba(0,0,0,.4)}
+  #ring:before{content:"";position:absolute;left:50%;bottom:100%;width:3px;height:64px;background:rgba(255,246,218,.75);transform:translateX(-50%)}
+  #ring.hit{border-color:#7dff8a;box-shadow:0 0 34px rgba(125,255,138,.95)}
+  .streamer{position:fixed;top:12%;z-index:3;pointer-events:none;width:10px;height:74px;border-radius:6px;
+    background:repeating-linear-gradient(180deg,#e63b2e 0 12px,#fff6da 12px 24px,#12a5a0 24px 36px);
+    transform-origin:top center;opacity:.92;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+  #again{display:none;margin:0 auto 10px;font-family:inherit;cursor:pointer;border-radius:999px;padding:11px 26px;
+    background:linear-gradient(180deg,#7dff8a,#22b573);color:#063d22;border:2px solid #d8ffd8;
+    font-size:clamp(16px,4.4vw,20px);font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  #again.show{display:block}
+  #meterWrap{max-width:520px;margin:0 auto 9px;background:rgba(26,16,44,.78);border:2px solid rgba(255,233,174,.5);
+    border-radius:16px;padding:8px 12px 10px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  #meterLabel{color:#fff6da;font-weight:800;font-size:clamp(15px,4.2vw,19px);margin-bottom:6px;text-shadow:0 1px 6px #000}
+  #meter{position:relative;height:30px;border-radius:999px;background:rgba(20,10,40,.65);
+    border:2px solid #fff3c4;overflow:hidden}
+  #sweet{position:absolute;z-index:1;top:0;bottom:0;background:rgba(255,255,255,.38);border-left:3px solid #fff;border-right:3px solid #fff}
+  #fill{position:absolute;left:0;top:0;bottom:0;width:0;z-index:0;background:linear-gradient(90deg,#3d7be0,#22b573 45%,#ffcf3f 72%,#e63b2e);border-right:4px solid #fff}
+  #accMark{position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:#fff;border-radius:3px;
+    box-shadow:0 0 10px #fff;display:none;z-index:2}
+  #centerZone{position:absolute;top:0;bottom:0;left:46%;width:8%;background:rgba(125,255,138,.75);display:none}
+  #throwBtn{font-family:inherit;cursor:pointer;border-radius:999px;padding:12px 30px;margin-bottom:9px;
+    background:linear-gradient(180deg,#ffdf5e,#f59e2d);color:#5a2405;border:3px solid #fff3c4;
+    font-size:clamp(18px,5vw,23px);font-weight:900;box-shadow:0 10px 28px rgba(0,0,0,.55)}
+  #throwBtn:active{transform:scale(.96)}
+  .aimBtn{font-family:inherit;cursor:pointer;width:46px;height:46px;border-radius:50%;vertical-align:middle;margin:0 8px 9px;
+    background:rgba(26,16,44,.78);color:#ffe9ae;border:2px solid rgba(255,233,174,.6);font-size:20px;font-weight:900}
 </style>
 </head>
 <body>
@@ -55,6 +88,9 @@
 <svg id="markers" aria-hidden="true"></svg>
 <canvas id="trail"></canvas>
 <div id="marker"><div class="flag">🚩</div><div class="ring"></div></div>
+<div id="ring" aria-hidden="true"></div>
+<div class="streamer" style="left:6%" aria-hidden="true"></div>
+<div class="streamer" style="right:6%" aria-hidden="true"></div>
 
 <div id="plane" aria-hidden="true">
   <!-- DART: sleek, red/teal/yellow -->
@@ -100,16 +136,21 @@
 <div id="top">
   <h1>Paper Airplane — School Gym</h1>
   <div id="hint">Flick it! How far can you throw?</div>
+  <div id="match"><span class="chip" id="throwChip"></span><span class="chip" id="windChip"></span><span class="chip" id="totalChip"></span></div>
   <div id="readout"><div id="dist"></div><div id="best"></div></div>
 </div>
 <div id="banner"></div>
 
 <div id="ui">
+  <div id="meterWrap"><div id="meterLabel">Aim with ◀ ▶, then tap THROW!</div>
+    <div id="meter"><div id="sweet"></div><div id="centerZone"></div><div id="fill"></div><div id="accMark"></div></div></div>
+  <button class="aimBtn" id="aimL" type="button" aria-label="Aim left">◀</button><button id="throwBtn" type="button">🎯 THROW</button><button class="aimBtn" id="aimR" type="button" aria-label="Aim right">▶</button>
   <div id="pills">
     <button class="pill on" data-type="dart" type="button">✈ Dart<small>fast &amp; far</small></button>
     <button class="pill" data-type="glider" type="button">✈ Glider<small>floaty</small></button>
     <button class="pill" data-type="looper" type="button">✈ Looper<small>stunt loops</small></button>
   </div>
+  <button id="again" type="button">▶ Play again — 3 throws</button>
   <a id="send" href="https://geemondc.github.io/living-cards-site/envelopes.html">Send a card like this — $1</a>
 </div>
 
@@ -119,6 +160,12 @@
       banner=document.getElementById('banner'), distEl=document.getElementById('dist'),
       bestEl=document.getElementById('best'), marker=document.getElementById('marker'),
       gym=document.getElementById('markers'), sceneEl=document.getElementById('scene'), cv=document.getElementById('trail'),
+      ringEl=document.getElementById('ring'), windChip=document.getElementById('windChip'),
+      throwChip=document.getElementById('throwChip'), totalChip=document.getElementById('totalChip'),
+      againBtn=document.getElementById('again'), streamers=document.querySelectorAll('.streamer'),
+      meterLabel=document.getElementById('meterLabel'), fillEl=document.getElementById('fill'),
+      sweetEl=document.getElementById('sweet'), accMark=document.getElementById('accMark'),
+      centerZone=document.getElementById('centerZone'), throwBtn=document.getElementById('throwBtn'),
       ctx=cv.getContext('2d');
   var W=0,H=0,dpr=Math.min(window.devicePixelRatio||1,2);
   var MAXFT=90;
@@ -162,9 +209,9 @@
 
   // ----- plane types -----
   var TYPES={
-    dart:  {vf:20, climb:0.62, grav:30, lift:0.34, drag:0.16, sinkCap:16, loopAt:99,  name:'Dart'},
-    glider:{vf:12, climb:0.50, grav:17, lift:0.60, drag:0.30, sinkCap:7,loopAt:99,  name:'Glider'},
-    looper:{vf:16, climb:0.72, grav:23, lift:0.50, drag:0.20, sinkCap:13, loopAt:0.95,name:'Looper'}
+    dart:  {vf:20, climb:0.62, grav:30, lift:0.34, drag:0.16, sinkCap:16, loopAt:99,  name:'Dart', sweet:[72,94]},
+    glider:{vf:12, climb:0.50, grav:17, lift:0.60, drag:0.30, sinkCap:7,loopAt:99,  name:'Glider', sweet:[42,64]},
+    looper:{vf:16, climb:0.72, grav:23, lift:0.50, drag:0.20, sinkCap:13, loopAt:0.95,name:'Looper', sweet:[58,80]}
   };
   var type='dart';
   var pills=document.querySelectorAll('.pill');
@@ -175,7 +222,7 @@
       ['dart','glider','looper'].forEach(function(t){
         document.getElementById('svg-'+t).classList.toggle('on',t===type);
       });
-      if(state==='rest') hint.textContent=TYPES[type].name+' ready — flick it! How far can you throw?';
+      sweetZone(); if(state==='rest') hint.textContent=TYPES[type].name+' ready — aim, then THROW!';
     });
   });
 
@@ -185,8 +232,65 @@
   var vf=0, va=0, vlat=0;            // ft/s
   var angle=-8, alpha=1, airtime=0, bounces=0, looped=false, landT=0, bobT=0;
   var best=0, lastDist=null;
+  // skill layers: wind, ring, 3-throw match
+  var wind=0, ring={depth:45,lat:0,alt:10}, ringHit=false, bonus=0;
+  var throwNum=1, scores=[], total=0, bestMatch=0, matchOver=false;
+  // Nintendo-Golf three-click: aim -> power sweep -> accuracy center
+  var aim=0, phase='aim', meterVal=0, powerLocked=0, accError=0, curve=0, wobble=0;
+  function sweetZone(){ var sw=TYPES[type].sweet; sweetEl.style.left=sw[0]+'%'; sweetEl.style.width=(sw[1]-sw[0])+'%'; }
+  function setPhase(ph){
+    phase=ph; meterVal=0;
+    fillEl.style.width='0%';
+    accMark.style.display = ph==='accuracy' ? 'block':'none';
+    centerZone.style.display = ph==='accuracy' ? 'block':'none';
+    sweetEl.style.display = ph==='accuracy' ? 'none':'block';
+    if(ph==='aim'){ meterLabel.textContent='Aim with ◀ ▶, then tap THROW!'; throwBtn.textContent='🎯 THROW'; }
+    if(ph==='power'){ meterLabel.textContent='Tap: lock the POWER!'; throwBtn.textContent='💪 POWER!'; }
+    if(ph==='accuracy'){ meterLabel.textContent='Tap: dead center = STRAIGHT!'; throwBtn.textContent='🎯 STRAIGHT!'; }
+    if(ph==='fly'){ meterLabel.textContent='There it goes…'; throwBtn.textContent='✈ Flying…'; }
+  }
+  function golfTap(){
+    audio();
+    if(matchOver || state==='fly' || state==='loop' || state==='land') return;
+    if(phase==='aim'){ setPhase('power'); }
+    else if(phase==='power'){
+      powerLocked=meterVal; fillEl.style.width=powerLocked+'%';
+      setPhase('accuracy');
+    } else if(phase==='accuracy'){
+      accError=(meterVal-50)/50;
+      var flick=0.3+(powerLocked/100)*2.2;
+      var sw=TYPES[type].sweet, inSweet=powerLocked>=sw[0]&&powerLocked<=sw[1];
+      if(inSweet) flick*=1.07;
+      curve=accError*0.30; wobble=Math.abs(accError)>0.62?1:0;
+      if(wobble) flick*=0.78;
+      setPhase('fly');
+      if(Math.abs(accError)<=0.08){ banner.textContent='⭐ Perfect! Dead straight!'; banner.classList.add('show'); cheer();
+        setTimeout(function(){banner.classList.remove('show');},1500); }
+      else if(inSweet){ hint.textContent='Sweet spot power!'; }
+      throwPlane(flick, aim*1.15+accError*1.5);
+    }
+  }
+  function newConditions(){
+    wind = Math.random()<0.2 ? 0 : Math.round((Math.random()*16-8));
+    if(wind!==0 && Math.abs(wind)<2) wind = wind<0?-2:2;
+    ring={depth:32+Math.round(Math.random()*28), lat:(Math.random()*1.1-0.55), alt:7+Math.random()*8};
+    ringHit=false; bonus=0; ringEl.classList.remove('hit');
+    updateChips();
+  }
+  function updateChips(){
+    windChip.textContent = wind===0 ? '🍃 Wind: calm' :
+      '🍃 Wind '+(wind>0?'→':'←')+' '+Math.abs(wind)+' mph';
+    var dots='';
+    for(var i=1;i<=3;i++) dots+='<span class="dot'+(i<throwNum||matchOver?' done':i===throwNum?' now':'')+'"></span>';
+    throwChip.innerHTML='Throw '+Math.min(throwNum,3)+' of 3 '+dots;
+    totalChip.textContent='Total: '+total+(bestMatch?' · Best match: '+bestMatch:'');
+  }
+  function posFor(d,la,al){
+    var sc=depthScale(d);
+    return {x:W/2+la*courtHalf(d)*0.92, y:floorY(d)-al*(rect.h*0.030)*sc, sc:sc};
+  }
   var trail=[], loop=null, samples=[], dragPos=null;
-  window.__planeState=function(){return {state:state,type:type,depth:depth,alt:alt,best:best,lastDist:lastDist};};
+  window.__planeState=function(){return {state:state,type:type,depth:depth,alt:alt,best:best,lastDist:lastDist,wind:wind,ring:ring,ringHit:ringHit,bonus:bonus,throwNum:throwNum,total:total,matchOver:matchOver,phase:phase,aim:aim,power:powerLocked,accError:accError};};
 
   function screenPos(){
     var sc=depthScale(depth);
@@ -248,11 +352,15 @@
   // ----- throw / land -----
   function throwPlane(flickUp, flickSide){ // flickUp: S-normalized upward speed
     var T=TYPES[type];
+    if(phase==='power'){ meterVal=Math.min(100,meterVal+dt*92); fillEl.style.width=meterVal+'%';
+      if(meterVal>=100) golfTap(); }
+    else if(phase==='accuracy'){ meterVal=Math.min(100,meterVal+dt*118); accMark.style.left=meterVal+'%';
+      if(meterVal>=100) golfTap(); }
     depth=0; alt=2.2; lat=0; airtime=0; bounces=0; looped=false; trail.length=0;
     vf = T.vf*(0.35+flickUp*0.62);
     va = 4 + flickUp*11*T.climb*1.55;
     vlat = flickSide*0.55;
-    state='fly';
+    state='fly'; ringHit=false; bonus=0;
     marker.style.opacity=0;
     banner.classList.remove('show');
     distEl.classList.remove('show');
@@ -269,9 +377,12 @@
     state='land'; landT=0; thud();
     lastDist=Math.round(Math.min(depth,MAXFT));
     if(lastDist>best) best=lastDist;
-    distEl.textContent=lastDist+' feet!';
+    var score=lastDist+bonus;
+    scores.push(score); total+=score;
+    distEl.textContent=lastDist+' feet!'+(bonus?' +'+bonus+' ring = '+score:'');
     distEl.classList.add('show');
-    bestEl.textContent='Best: '+best+' feet';
+    bestEl.textContent='Best throw: '+best+' feet · Match total: '+total;
+    updateChips();
     var p=screenPos();
     marker.style.left=p.x+'px'; marker.style.top=(floorY(depth)+6)+'px';
     marker.style.opacity=1;
@@ -279,46 +390,59 @@
     else if(hit==='wall'){ banner.textContent='💥 Hit the far wall — 90 feet!'; banner.classList.add('show'); cheer(); }
     else if(lastDist>=70){ banner.textContent='🌟 Almost the whole gym!'; banner.classList.add('show'); cheer(); }
     else if(looped){ banner.textContent='🌀 Loop-the-loop!'; banner.classList.add('show'); }
-    hint.textContent = lastDist<15 ? 'A little harder — flick it up and away!' :
-                       lastDist<40 ? 'Nice — throw another!' :
-                       lastDist<70 ? 'Great throw — beat it!' : 'Wow — throw another!';
+    if(throwNum>=3){
+      matchOver=true;
+      if(total>bestMatch) bestMatch=total;
+      banner.textContent='🏆 Match total: '+total+' feet!';
+      banner.classList.add('show'); cheer(); updateChips();
+      hint.textContent='Three throws done — play again?';
+    } else {
+      hint.textContent = lastDist<15 ? 'More power next throw!' :
+                         'Throw '+(throwNum+1)+' next — check the wind!';
+    }
   }
   function resetPlane(){
     state='rest'; depth=0; alt=0; lat=0; vf=va=vlat=0; angle=-8; alpha=1; trail.length=0; loop=null;
+    aim=0; curve=0; wobble=0; setPhase('aim');
+    if(matchOver){ againBtn.classList.add('show'); }
+    else { throwNum++; newConditions(); }
   }
+  againBtn.addEventListener('click',function(){
+    throwNum=1; scores=[]; total=0; matchOver=false;
+    againBtn.classList.remove('show'); banner.classList.remove('show');
+    distEl.classList.remove('show'); marker.style.opacity=0;
+    aim=0; setPhase('aim'); newConditions(); hint.textContent='Through the gold ring = +15 feet!';
+  });
 
   // ----- pointer -----
+  throwBtn.addEventListener('click',golfTap);
+  document.getElementById('aimL').addEventListener('click',function(){ if(phase==='aim') aim=Math.max(-1,aim-0.18); });
+  document.getElementById('aimR').addEventListener('click',function(){ if(phase==='aim') aim=Math.min(1,aim+0.18); });
+  window.addEventListener('keydown',function(e){
+    if(e.code==='Space'){ e.preventDefault(); golfTap(); }
+    if(phase==='aim'&&e.key==='ArrowLeft') aim=Math.max(-1,aim-0.18);
+    if(phase==='aim'&&e.key==='ArrowRight') aim=Math.min(1,aim+0.18);
+  });
   window.addEventListener('pointerdown',function(e){
-    if(e.target.closest && (e.target.closest('#send')||e.target.closest('.pill'))) return;
+    if(e.target.closest && (e.target.closest('#send')||e.target.closest('.pill')||e.target.closest('#throwBtn')||e.target.closest('.aimBtn')||e.target.closest('#again'))) return;
     audio();
-    if(state!=='rest') return;
-    var p=screenPos();
-    if(Math.hypot(e.clientX-p.x,e.clientY-p.y) > Math.max(120,W*0.32)) return;
+    if(state!=='rest'||matchOver||phase!=='aim') return;
     state='drag'; dragPos={x:e.clientX,y:e.clientY};
     samples=[{x:e.clientX,y:e.clientY,t:performance.now()}];
     banner.classList.remove('show');
-    hint.textContent='Flick it! How far can you throw?';
+    hint.textContent='Drag to aim — into the wind!';
     e.preventDefault();
   },{passive:false});
   window.addEventListener('pointermove',function(e){
     if(state!=='drag') return;
     dragPos={x:e.clientX,y:e.clientY};
-    var now=performance.now();
-    samples.push({x:e.clientX,y:e.clientY,t:now});
-    while(samples.length>2 && now-samples[0].t>110) samples.shift();
+    aim=Math.max(-1,Math.min(1,(e.clientX-W/2)/(W*0.38)));
     e.preventDefault();
   },{passive:false});
   function release(){
     if(state!=='drag') return;
-    var now=performance.now();
-    while(samples.length>2 && now-samples[0].t>110) samples.shift();
-    var a=samples[0], b=samples[samples.length-1];
-    var dt=Math.max(16,b.t-a.t)/1000, S=Math.min(W,H);
-    var up=-(b.y-a.y)/dt/S, side=(b.x-a.x)/dt/S;
-    if(up<0.18 && Math.abs(side)<0.3){
-      state='rest'; hint.textContent='Flick it! How far can you throw?'; return;
-    }
-    throwPlane(Math.max(0.25,Math.min(2.6,up)), Math.max(-1.4,Math.min(1.4,side)));
+    state='rest';
+    hint.textContent='Aim set — tap THROW, then POWER, then STRAIGHT!';
   }
   window.addEventListener('pointerup',release);
   window.addEventListener('pointercancel',release);
@@ -332,14 +456,11 @@
     var T=TYPES[type];
 
     if(state==='rest'){
-      depth=0; lat=0; alt=1.1+Math.sin(bobT*2.1)*0.22;
+      depth=0; lat=aim*0.35; alt=5.2+Math.sin(bobT*2.1)*0.3;
       angle=-8+Math.sin(bobT*2.1+0.6)*4; alpha=Math.min(1,alpha+dt*2);
     } else if(state==='drag' && dragPos){
-      // plane follows finger a little, in depth/alt terms
-      lat=Math.max(-0.8,Math.min(0.8,(dragPos.x-W/2)/(W*0.42)));
-      alt=Math.max(0.4,Math.min(6,(floorY(0)-dragPos.y)/(rect.h*0.03)));
-      depth=Math.max(0,Math.min(14,(floorY(0)-dragPos.y)/H*26));
-      angle=-16;
+      lat=aim*0.35; alt=5.2; depth=0;
+      angle=-16+aim*14;
     } else if(state==='loop' && loop){
       airtime+=dt; loop.t+=dt;
       var ph=loop.t/loop.dur*Math.PI*2;
@@ -358,8 +479,19 @@
       va-=T.grav*(1-T.lift*liftF)*dt;
       if(va<-T.sinkCap) va=-T.sinkCap;
       vf*=Math.pow(1-T.drag,dt);
+      var prevDepth=depth;
+      vlat+=(wind*0.05+curve)*dt;
+      if(wobble) angle+=Math.sin(airtime*22)*9;
+      va+=Math.sin(airtime*7)*Math.abs(wind)*0.10*dt;
       depth+=vf*dt; alt+=va*dt; lat+=vlat*dt;
       vlat*=Math.pow(0.5,dt);
+      if(!ringHit && prevDepth<ring.depth && depth>=ring.depth &&
+         Math.abs(lat-ring.lat)<0.30 && Math.abs(alt-ring.alt)<3.4){
+        ringHit=true; bonus=15; ringEl.classList.add('hit');
+        banner.textContent='⭕ Through the ring! +15 feet';
+        banner.classList.add('show'); cheer();
+        setTimeout(function(){banner.classList.remove('show');},1600);
+      }
       if(lat>0.92){lat=0.92; vlat=-Math.abs(vlat)*0.6;}
       if(lat<-0.92){lat=-0.92; vlat=Math.abs(vlat)*0.6;}
       if(depth>=MAXFT){
@@ -395,6 +527,29 @@
       ctx.fillStyle='rgba(255,244,205,'+(0.8*(1-age/1.3)).toFixed(3)+')';
       ctx.fill();
     }
+    var rp=posFor(ring.depth,ring.lat,ring.alt);
+    ringEl.style.transform='translate('+rp.x+'px,'+rp.y+'px) scale('+rp.sc+')';
+    var sway=Math.sin(bobT*2.4)*4+wind*3.2;
+    streamers.forEach(function(st,i){ st.style.transform='rotate('+(sway*(i?-1:1)*-1+wind*2.5)+'deg)'; });
+    if((state==='rest'||state==='drag') && phase==='aim'){
+      // aim guide: preview arc from current flick velocity (or pull direction)
+      var upV=1.55, sideV=aim*1.15;
+      var sd=0, sa=2.2, sl=0, svf=T.vf*(0.35+upV*0.62),
+          sva=4+upV*11*T.climb*1.55, svl=sideV*0.55, sdt=1/30;
+      for(var k=0;k<24;k++){
+        var lf=Math.min(1,svf/38);
+        sva-=T.grav*(1-T.lift*lf)*sdt; if(sva<-T.sinkCap)sva=-T.sinkCap;
+        svf*=Math.pow(1-T.drag,sdt); svl+=wind*0.05*sdt; svl*=Math.pow(0.5,sdt);
+        sd+=svf*sdt; sa+=sva*sdt; sl+=svl*sdt;
+        if(sa<0||sd>MAXFT) break;
+        if(k%3===0){
+          var gp=posFor(sd,sl,sa);
+          ctx.beginPath(); ctx.arc(gp.x,gp.y,4.5,0,Math.PI*2);
+          ctx.fillStyle='rgba(125,255,200,0.9)'; ctx.fill();
+          ctx.strokeStyle='rgba(0,60,40,0.7)'; ctx.lineWidth=1.4; ctx.stroke();
+        }
+      }
+    }
     plane.style.opacity=alpha;
     plane.style.transform='translate('+p.x+'px,'+p.y+'px) rotate('+angle+'deg) scale('+p.sc+')';
     requestAnimationFrame(frame);
@@ -409,10 +564,16 @@
   }
   window.addEventListener('resize',layout);
   layout();
+  newConditions();
+  hint.textContent='Through the gold ring = +15 feet!';
+  sweetZone(); setPhase('aim');
   requestAnimationFrame(frame);
 
   if(/[?&]sim=1/.test(location.search)){
-    setTimeout(function(){ throwPlane(2.15,0.12); },600);
+    wind=2; ring={depth:45,lat:0.17,alt:10}; updateChips();
+    setTimeout(function(){ aim=-0.10; golfTap(); },500);
+    setTimeout(function(){ meterVal=71; golfTap(); },1250);
+    setTimeout(function(){ meterVal=50; golfTap(); },1750);
   }
 })();
 </script>
