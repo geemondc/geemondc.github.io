@@ -107,7 +107,7 @@ function background(now){
 var sparks=[];   // free sparks
 var foliage=[];  // sparks that settle into tree
 var lights=[],baubles=[],starDots=[];
-var GREENS=['#145c2b','#1a6e34','#1f7f3c','#0f4d24','#268a44','#176233'];
+var GREENS=['#145c2b','#1a6e34','#1f7f3c','#0f4d24','#268a44','#176233','#2fae56'];
 var LIGHTC=['#ff5040','#4db2ff','#3fe06c','#ffd23f','#ffffff'];
 var GOLD=['#ffd76a','#ffe9a3','#ffcf4d','#fff3cf'];
 
@@ -146,13 +146,13 @@ function drawSparks(now){
 function buildTree(){
   foliage=[];lights=[];baubles=[];starDots=[];
   var i,v,u;
-  for(i=0;i<1500;i++){
+  for(i=0;i<2100;i++){
     v=Math.pow(Math.random(),0.85);u=Math.random()*2-1;
     if(i%20<11)u=Math.sign(u||1)*rnd(0.74,1.0); /* outline sparks */
     else u=Math.sign(u)*Math.pow(Math.abs(u),0.7);
     foliage.push({tx:cx+u*halfWAt(v),ty:topY+v*treeH+rnd(-4,4),
       x:cx,y:burstY,vx:0,vy:0,delay:v*0.3+Math.random()*0.15,
-      c:GREENS[(Math.random()*GREENS.length)|0],r:rnd(1.0,2.1),tw:rnd(0,6.28),trail:[]});
+      c:GREENS[(Math.random()*GREENS.length)|0],r:rnd(1.1,2.3),tw:rnd(0,6.28),trail:[]});
   }
   for(i=0;i<150;i++){v=0.08+Math.random()*0.88;u=(Math.random()*2-1)*0.92;
     lights.push({x:cx+u*halfWAt(v),y:topY+v*treeH,c:LIGHTC[i%5],tw:rnd(0,6.28),sp:rnd(2,5)});}
@@ -165,73 +165,11 @@ function buildTree(){
   for(i=0;i<10;i++)for(var j=0;j<9;j++){
     starDots.push({x:lerp(pts[i].x,pts[i+1].x,j/9),y:lerp(pts[i].y,pts[i+1].y,j/9),tw:rnd(0,6.28)});}
 }
-function treeSilhouette(alpha){
-  if(alpha<=0)return;
-  ctx.save();ctx.globalAlpha=alpha;
-  var g=ctx.createLinearGradient(0,topY,0,baseY);
-  g.addColorStop(0,'#14532c');g.addColorStop(0.6,'#0e4222');g.addColorStop(1,'#0a3319');
-  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(cx,topY-6);
-  var tiers=6,i,v,y;
-  for(i=0;i<tiers;i++){v=(i+1)/tiers;y=topY+v*treeH;
-    ctx.quadraticCurveTo(cx+halfWAt(v-0.5/tiers)*0.72,y-treeH/tiers*0.55,cx+halfWAt(v),y);
-    ctx.quadraticCurveTo(cx+halfWAt(v)*0.82,y+7,cx+halfWAt(v)*0.66,y+2);}
-  ctx.lineTo(cx+treeW*0.05,baseY+treeH*0.045);ctx.lineTo(cx-treeW*0.05,baseY+treeH*0.045);
-  for(i=tiers-1;i>=0;i--){v=(i+1)/tiers;y=topY+v*treeH;
-    ctx.quadraticCurveTo(cx-halfWAt(v)*0.82,y+7,cx-halfWAt(v),y);
-    ctx.quadraticCurveTo(cx-halfWAt(v-0.5/tiers)*0.72,y-treeH/tiers*0.55,cx-halfWAt(Math.max(i/tiers,0.02)),topY+(i/tiers)*treeH);}
-  ctx.closePath();ctx.fill();ctx.restore();
-}
 function spiralPoint(s){
   var v=1-s,y=topY+v*treeH,ang=s*Math.PI*2*3.5+0.6,hw=halfWAt(v)*1.05;
   return {x:cx+Math.cos(ang)*hw,y:y+Math.sin(ang)*treeH*0.02,front:Math.sin(ang)>0};
 }
 
-
-/* ---------- sound: synthesized, no song file ---------- */
-var AC=null,master=null;
-function initAudio(){
-  try{
-    if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();
-      master=AC.createGain();master.gain.value=0.5;master.connect(AC.destination);}
-    if(AC.state==='suspended')AC.resume();
-  }catch(e){AC=null;}
-}
-function noiseBuf(){var b=AC.createBuffer(1,AC.sampleRate*0.5,AC.sampleRate),d=b.getChannelData(0);
-  for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b;}
-var NB=null;
-function popSound(){if(!AC)return;var t=AC.currentTime;NB=NB||noiseBuf();
-  var src=AC.createBufferSource();src.buffer=NB;
-  var f=AC.createBiquadFilter();f.type='lowpass';
-  f.frequency.setValueAtTime(2400,t);f.frequency.exponentialRampToValueAtTime(220,t+0.35);
-  var g=AC.createGain();g.gain.setValueAtTime(0.55,t);
-  g.gain.exponentialRampToValueAtTime(0.001,t+0.45);
-  src.connect(f);f.connect(g);g.connect(master);src.start(t);src.stop(t+0.5);
-  var o=AC.createOscillator(),og=AC.createGain();o.type='sine';
-  o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(52,t+0.4);
-  og.gain.setValueAtTime(0.35,t);og.gain.exponentialRampToValueAtTime(0.001,t+0.45);
-  o.connect(og);og.connect(master);o.start(t);o.stop(t+0.5);}
-function crackleTick(vol){if(!AC)return;var t=AC.currentTime;NB=NB||noiseBuf();
-  var src=AC.createBufferSource();src.buffer=NB;
-  src.playbackRate.value=1.6+Math.random();
-  var f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=3200;
-  var g=AC.createGain();g.gain.setValueAtTime(vol||0.06,t);
-  g.gain.exponentialRampToValueAtTime(0.001,t+0.05);
-  src.connect(f);f.connect(g);g.connect(master);
-  src.start(t,Math.random()*0.4);src.stop(t+0.07);}
-function musicBox(freq,when,vol){if(!AC)return;var t=AC.currentTime+when;
-  [1,3].forEach(function(m,i){var o=AC.createOscillator(),g=AC.createGain();
-    o.type='sine';o.frequency.value=freq*m;
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol/(i?4:1),t+0.008);
-    g.gain.exponentialRampToValueAtTime(0.001,t+1.6);
-    o.connect(g);g.connect(master);o.start(t);o.stop(t+1.7);});}
-function twinkle(){ /* star lands: music-box arpeggio up */
-  [1318.5,1568,1975.5,2637,3136].forEach(function(f,i){musicBox(f,i*0.13,0.16);});}
-function warmChime(vol){if(!AC)return;var t=AC.currentTime;
-  [523.25,659.25,783.99].forEach(function(fr){var o=AC.createOscillator(),g=AC.createGain();
-    o.type='triangle';o.frequency.value=fr;
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||0.07,t+0.25);
-    g.gain.exponentialRampToValueAtTime(0.001,t+3.2);
-    o.connect(g);g.connect(master);o.start(t);o.stop(t+3.3);});}
 
 /* ---------- sequence ---------- */
 var simT=-1,flags={},rocket=null,frozen=false;
@@ -240,7 +178,7 @@ function launch(){
   rocket={x:cx,y:groundY,vy:-(groundY-burstY)/0.55};
   titleEl.style.opacity='0';hintEl.style.opacity='0';
 }
-canvas.addEventListener('pointerdown',function(){frozen=false;initAudio();launch();});
+canvas.addEventListener('pointerdown',function(){frozen=false;launch();});
 
 function step(dt){
   if(simT<0)return;
@@ -260,7 +198,6 @@ function step(dt){
     for(var f=0;f<foliage.length;f++){var p=foliage[f];
       var a=rnd(0,6.283),sp=rnd(40,240);
       p.x=cx;p.y=burstY;p.vx=Math.cos(a)*sp*0.8;p.vy=Math.sin(a)*sp-150;}
-    popSound();
     for(var s=0;s<90;s++){var a2=rnd(0,6.283),sp2=rnd(90,340);
       addSpark(cx,burstY,Math.cos(a2)*sp2,Math.sin(a2)*sp2,rnd(0.5,1.3),
         Math.random()<0.6?'#7dff9e':'#fff3cf',rnd(1.2,2.4),120);}
@@ -309,10 +246,6 @@ function step(dt){
     for(var e=0;e<lights.length;e++){var L=lights[e];
       addSpark(L.x,L.y,rnd(-16,16),rnd(4,30),rnd(1.2,2.2),L.c,rnd(1.3,2.2),42);}
   }
-  if(AC&&((t>0.65&&t<2.0)||(t>4.1&&t<5.4)||(t>8.2&&t<9.8))&&Math.random()<dt*9)crackleTick(0.05);
-  if(crossed(4.3))twinkle();
-  if(crossed(4.8))warmChime(0.07);
-  if(crossed(6.8))warmChime(0.045);
   stepSparks(dt);
   if(t>=10.3){simT=-1;titleEl.style.opacity='1';hintEl.style.opacity='1';}
 }
@@ -335,8 +268,7 @@ function draw(now){
   }
   ctx.restore();
 
-  var solid=ss(1.8,2.4,t);var treeAlpha=solid*(1-ss(8.2,9.0,t));
-  treeSilhouette(treeAlpha*0.92);
+  var formed=ss(1.8,2.4,t);var treeAlpha=formed*(1-ss(8.2,9.0,t)); /* spark-only tree */
 
   ctx.save();ctx.globalCompositeOperation='lighter';
   /* foliage sparks with trails */
@@ -344,14 +276,14 @@ function draw(now){
     for(var i=0;i<foliage.length;i++){var p=foliage[i];
       if(t<0.6+p.delay*0.25)continue;
       var settled=ss(1.0,1.9,t);
-      var a=(0.95-0.55*solid)*(1-ss(8.6,9.9,t))*(0.8+0.2*Math.sin(now*0.002+p.tw));
+      var a=0.98*(1-ss(8.6,9.9,t))*(0.8+0.2*Math.sin(now*0.002+p.tw));
       if(a<=0.01)continue;
       for(var j=0;j<p.trail.length;j++){var tp=p.trail[j],tf=(j+1)/p.trail.length;
         drawSparkDot(tp.x,tp.y,p.r*tf*0.75,p.c,a*tf*0.35*(1-settled*0.6));}
       drawSparkDot(p.x,p.y,p.r,p.c,a);
     }
   }
-  if(t>1.9&&t<4.0)drawSparkDot(cx,topY-4,3.2,'#ffe9a3',0.9*solid);
+  if(t>1.9&&t<4.0)drawSparkDot(cx,topY-4,3.2,'#ffe9a3',0.9*formed);
   /* pin lights -> multicolor, flickering points */
   var pinA=ss(2.3,2.7,t)*treeAlpha,multi=ss(2.8,3.2,t);
   if(pinA>0){
@@ -390,7 +322,7 @@ resize();requestAnimationFrame(loop);
 
 /* QA hooks */
 var params=new URLSearchParams(location.search);
-var QA={launch:0.4,burst:0.8,fall:1.2,outline:1.7,lay:2.2,lights:3.0,spiral:3.4,starburst:4.3,hold:6.5,fall2:9.0,idle:0};
+var QA={launch:0.4,burst:0.8,fall:1.2,outline:1.7,formed:2.2,lay:2.2,lights:3.0,spiral:3.4,starburst:4.3,hold:6.5,fall2:9.0,idle:0};
 if(params.get('qa')&&QA[params.get('qa')]!=null){
   if(params.get('qa')!=='idle'){
     launch();
@@ -401,5 +333,5 @@ if(params.get('qa')&&QA[params.get('qa')]!=null){
 }else if(params.get('demo')==='1'){setTimeout(launch,400);}
 })();
 </script>
-<a id="mainPageBtn" href="https://thelivingphotos.com" aria-label="Return to main page" style="position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));z-index:9999;display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border-radius:999px;background:rgba(36,22,16,.78);color:#fdf6e9;border:1px solid rgba(217,164,65,.85);font:600 15px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;text-decoration:none;box-shadow:0 4px 18px rgba(0,0,0,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)">← Main page</a></body>
+<a id="mainPageBtn" href="https://thelivingphotos.com/envelopes.html" onclick="if(history.length>1){history.back();return false;}" aria-label="Back to card chooser" style="position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));z-index:9999;display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border-radius:999px;background:rgba(36,22,16,.78);color:#fdf6e9;border:1px solid rgba(217,164,65,.85);font:600 15px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;text-decoration:none;box-shadow:0 4px 18px rgba(0,0,0,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)">← Back</a></body>
 </html>
