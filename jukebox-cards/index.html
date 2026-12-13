@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Jukebox Cards — Living Cards with Music · Living Photos</title>
+<link rel="preconnect" href="https://geemondc.github.io">
 <meta name="description" content="The Jukebox Cards are the kind of Living Card with a song inside. Pick a scene you remember — the song comes with it. Tap the seal and it plays.">
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -44,14 +45,20 @@
   .choice:active img{transform:scale(.99)}
   .static{cursor:default}
   .static:active{transform:none}
-  .stage{display:none;position:fixed;inset:0;z-index:60;background:rgba(10,7,4,.94);padding:16px;overflow:auto}
-  .stage.open{display:flex;flex-direction:column;align-items:center;justify-content:center}
-  .stagebox{width:min(600px,94vw);border:1px solid rgba(201,162,77,.55);border-radius:16px;overflow:hidden;background:#120d08;box-shadow:0 14px 34px rgba(0,0,0,.55)}
+  .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;position:fixed;inset:0;z-index:60;background:rgba(10,7,4,.94);padding:16px;overflow:auto;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .32s ease,visibility 0s .32s}
+  .stage.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .32s ease}
+  .stagebox{transform:translateY(14px) scale(.98);transition:transform .35s cubic-bezier(.2,.8,.3,1);width:min(600px,94vw);border:1px solid rgba(201,162,77,.55);border-radius:16px;overflow:hidden;background:#120d08;box-shadow:0 14px 34px rgba(0,0,0,.55)}
   .stagebar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#1f1811}
   .stagebar .jb{width:22px;height:22px}
   .stagename{font-size:17px;color:#f5e7c8;font-weight:600}
   .stagex{margin-left:auto;flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:1px solid rgba(201,162,77,.5);background:#120d08;color:#f2d98c;font-size:19px;line-height:1;cursor:pointer}
-  .stageframe{display:block;width:100%;height:min(76vh,660px);border:0;background:#000}
+  .stage.open .stagebox{transform:none}
+  .stageframewrap{position:relative;background:#17110d}
+  .stageframe{display:block;width:100%;height:min(76vh,660px);border:0;background:#17110d}
+  .stageload{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(90% 70% at 50% 42%,#2a1e11,#17110d 75%);color:#f2d98c;font-style:italic;font-size:17px;transition:opacity .3s ease}
+  .stageload .jb{width:54px;height:54px;animation:jbpop .7s ease-in-out infinite alternate}
+  .stageload.done{opacity:0;pointer-events:none}
+  @keyframes jbpop{from{transform:translateY(3px) scale(.97)}to{transform:translateY(-3px) scale(1.03)}}
   .stagenote{padding:11px 14px 14px;font-size:14.5px;line-height:1.45;color:#c3b28a;font-style:italic}
   .stagehint{margin-top:12px;font-size:13.5px;color:#8f8168;font-style:italic}
   .close{margin-top:34px;text-align:center;font-size:16px;line-height:1.6;color:#ddd0ae;padding:0 8px}
@@ -152,7 +159,7 @@
   <div class="stage" aria-live="polite">
     <div class="stagebox">
       <div class="stagebar"><svg class="jb" aria-hidden="true"><use href="#juke"/></svg><span class="stagename"></span><button class="stagex" type="button" aria-label="Close">&times;</button></div>
-      <iframe class="stageframe" title="A Jukebox Card — a Living Card with music" loading="lazy" referrerpolicy="no-referrer" allow="autoplay"></iframe>
+      <div class="stageframewrap"><iframe class="stageframe" title="A Jukebox Card — a Living Card with music" referrerpolicy="no-referrer" allow="autoplay"></iframe><div class="stageload" aria-hidden="true"><svg class="jb"><use href="#juke"/></svg><span>Opening your card…</span></div></div>
       <div class="stagenote">That's the real card, right here in our frame. Tap the seal — the seal is the play button — and hear it sing.</div>
     </div>
     <div class="stagehint">Tap anywhere around it to go back</div>
@@ -167,19 +174,30 @@
 (function(){
   var stage=document.querySelector('.stage'),
       frame=stage.querySelector('.stageframe'),
+      loader=stage.querySelector('.stageload'),
       nameEl=stage.querySelector('.stagename');
+  var loadedSrc='';
+  frame.addEventListener('load',function(){
+    if(frame.dataset.src){ loadedSrc=frame.dataset.src; loader.classList.add('done'); }
+  });
+  function prewarm(src){
+    if(frame.dataset.src!==src){ frame.dataset.src=src; frame.src=src; }
+  }
   function open(src,name){
     nameEl.textContent=name||'';
-    frame.src=src;
+    prewarm(src);
+    loader.classList.toggle('done', loadedSrc===src);
     stage.classList.add('open');
     document.body.style.overflow='hidden';
   }
   function close(){
     stage.classList.remove('open');
+    frame.dataset.src=''; loadedSrc='';
     frame.src='about:blank';
     document.body.style.overflow='';
   }
   document.querySelectorAll('[data-src]').forEach(function(el){
+    el.addEventListener('pointerdown',function(){ prewarm(el.getAttribute('data-src')); },{passive:true});
     el.addEventListener('click',function(){ open(el.getAttribute('data-src'), el.getAttribute('data-name')); });
     el.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(el.getAttribute('data-src'), el.getAttribute('data-name')); } });
   });
