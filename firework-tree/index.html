@@ -30,14 +30,16 @@ html,body{height:100%;overflow:hidden;font-family:Georgia,serif;
 /* chooser tiles */
 #chooser{position:absolute;left:0;right:0;
  bottom:calc(max(16px,3.4%) + 54px);
- display:flex;gap:8px;justify-content:center;z-index:6;padding:0 10px}
-.tile{appearance:none;border:1px solid rgba(217,164,65,.55);cursor:pointer;
+ display:flex;gap:6px;justify-content:center;align-items:stretch;z-index:6;padding:0 8px}
+.tile,#musicBtn{appearance:none;border:1px solid rgba(217,164,65,.55);cursor:pointer;
  background:rgba(10,20,40,.62);color:#fdf6e9;border-radius:14px;
- font:600 14.5px/1.15 Georgia,serif;padding:9px 14px;min-height:44px;
+ font:600 13.5px/1.15 Georgia,serif;padding:9px 11px;min-height:44px;white-space:nowrap;
  backdrop-filter:blur(3px);box-shadow:0 3px 12px rgba(0,0,0,.5);
  transition:background .2s,border-color .2s,transform .15s}
-.tile:active{transform:scale(.96)}
+.tile:active,#musicBtn:active{transform:scale(.96)}
 .tile.sel{background:linear-gradient(180deg,#eec25e,#d9a441);color:#241610;
+ border-color:#ffe9a8}
+#musicBtn.on{background:linear-gradient(180deg,#eec25e,#d9a441);color:#241610;
  border-color:#ffe9a8}
 /* greeting words, appear after the picture is done */
 #words{position:absolute;left:0;right:0;top:52%;text-align:center;z-index:4;
@@ -45,12 +47,6 @@ html,body{height:100%;overflow:hidden;font-family:Georgia,serif;
  font-size:clamp(30px,8.5vw,54px);letter-spacing:.5px;
  text-shadow:0 2px 22px rgba(0,0,0,.9),0 0 34px rgba(255,200,80,.45)}
 @media (orientation:landscape){#words{top:51%}}
-#musicBtn{position:fixed;top:max(18px,env(safe-area-inset-top));
- right:max(18px,env(safe-area-inset-right));z-index:9999;cursor:pointer;
- min-height:40px;padding:8px 12px;border-radius:999px;
- background:rgba(36,22,16,.78);color:#fdf6e9;
- border:1px solid rgba(217,164,65,.85);
- font:600 15px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
 #send{position:absolute;left:50%;bottom:max(16px,3.4%);transform:translateX(-50%);z-index:5;
  background:linear-gradient(180deg,#eec25e,#d9a441);color:#241610;text-decoration:none;
  font-size:14.5px;font-weight:bold;padding:10px 18px;border-radius:999px;white-space:nowrap;
@@ -60,6 +56,7 @@ html,body{height:100%;overflow:hidden;font-family:Georgia,serif;
  <canvas id="sky"></canvas>
  <div id="title">Tap the sky</div><div id="hint">a firework is waiting</div>
  <div id="chooser">
+  <button id="musicBtn" type="button" aria-label="Play music">♪ Music Off</button>
   <button class="tile sel" data-v="tree">🎄 Tree</button>
   <button class="tile" data-v="menorah">🕎 Menorah</button>
   <button class="tile" data-v="newyear">🎉 New Year</button>
@@ -68,27 +65,35 @@ html,body{height:100%;overflow:hidden;font-family:Georgia,serif;
  <a id="send" href="https://thelivingphotos.com/envelopes.html">Send this as a Christmas card — $1</a>
 </div>
 <audio id="music" src="music.mp3" loop preload="none"></audio>
-<button id="musicBtn" type="button" aria-label="Turn music off">♪ Music On</button>
 <script>
 (function(){"use strict";
-/* music: starts on first tap, toggle top-right, choice remembered */
+/* music: button left of the holiday tiles plays/pauses anytime —
+   before, during, or after the fireworks; never launches one.
+   First sky/tile tap also starts it unless Gary turned it off. */
 var musicEl=document.getElementById('music'),
     musicBtn=document.getElementById('musicBtn');
 musicEl.volume=.55;
 var musicOn=true;
 try{musicOn=localStorage.getItem('fireworkMusic')!=='off'}catch(e){}
-function paintMusic(){musicBtn.textContent=musicOn?'♪ Music On':'♪ Music Off';
- musicBtn.setAttribute('aria-label',musicOn?'Turn music off':'Turn music on')}
+function paintMusic(){var playing=!musicEl.paused;
+ musicBtn.textContent=playing?'♪ Music On':'♪ Music Off';
+ musicBtn.classList.toggle('on',playing);
+ musicBtn.setAttribute('aria-label',playing?'Pause music':'Play music')}
 function startMusic(){if(musicOn&&musicEl.paused)
  musicEl.play().catch(function(){})}
+musicEl.addEventListener('play',paintMusic);
+musicEl.addEventListener('pause',paintMusic);
 paintMusic();
 document.addEventListener('pointerdown',startMusic);
 musicBtn.addEventListener('pointerdown',function(e){e.stopPropagation()});
-musicBtn.addEventListener('click',function(e){e.stopPropagation();
- musicOn=!musicOn;
- try{localStorage.setItem('fireworkMusic',musicOn?'on':'off')}catch(err){}
- paintMusic();
- if(musicOn)startMusic();else musicEl.pause()});
+musicBtn.addEventListener('click',function(e){e.stopPropagation();e.preventDefault();
+ if(musicEl.paused){musicOn=true;
+  try{localStorage.setItem('fireworkMusic','on')}catch(err){}
+  musicEl.play().catch(function(){})}
+ else{musicOn=false;
+  try{localStorage.setItem('fireworkMusic','off')}catch(err){}
+  musicEl.pause()}
+ paintMusic()});
 var cv=document.getElementById('sky'),ctx=cv.getContext('2d'),stage=document.getElementById('stage');
 var titleEl=document.getElementById('title'),hintEl=document.getElementById('hint');
 var wordsEl=document.getElementById('words'),sendEl=document.getElementById('send');
