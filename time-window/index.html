@@ -5,12 +5,11 @@
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#17100b;font-family:Georgia,'Cormorant Garamond',serif;color:#fdf6e9}
 #scene{position:fixed;inset:0;overflow:hidden}
-#photo{position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;object-position:72% 42%;animation:zoom 60s ease-in-out infinite alternate;will-change:transform,filter}
-@keyframes zoom{from{transform:scale(1)}to{transform:scale(1.07)}}
+.film{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:72% 42%;will-change:filter,opacity;transition:opacity 1.8s linear}
+#photo{z-index:1}#photo2{z-index:2;opacity:0}
 #tint{position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;transition:background 1.2s}
 #glow{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 35%,transparent 45%,rgba(10,5,20,.55) 100%);opacity:0;transition:opacity 1.2s}
-#beam{position:absolute;left:52%;top:8%;width:44%;height:26%;pointer-events:none;opacity:0;transition:opacity 1.5s;background:radial-gradient(ellipse at 78% 45%,rgba(255,220,140,.85),rgba(255,190,90,.35) 35%,transparent 70%);mix-blend-mode:screen;animation:beamSweep 9s ease-in-out infinite alternate}
-@keyframes beamSweep{from{transform:rotate(-4deg) scaleX(.92)}to{transform:rotate(5deg) scaleX(1.08)}}
+#beam{position:absolute;left:52%;top:8%;width:44%;height:26%;pointer-events:none;opacity:0;transition:opacity 1.5s;background:radial-gradient(ellipse at 78% 45%,rgba(255,220,140,.85),rgba(255,190,90,.35) 35%,transparent 70%);mix-blend-mode:screen}
 .dot{position:absolute;width:7px;height:7px;border-radius:50%;background:#ffd98a;box-shadow:0 0 7px 2px rgba(255,190,90,.7);opacity:0;transition:opacity 1.5s;pointer-events:none}
 #frame{position:fixed;inset:10px;border:3px solid rgba(217,164,65,.55);border-radius:14px;pointer-events:none;z-index:5;box-shadow:inset 0 0 0 6px rgba(36,22,16,.35)}
 header{position:fixed;top:calc(env(safe-area-inset-top) + 20px);left:0;right:0;text-align:center;z-index:6;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.75)}
@@ -35,9 +34,9 @@ button,a.btn{padding:6px 10px;text-align:center;flex:1;min-height:50px;border-ra
 #realBtn.on{background:rgba(217,164,65,.25);border-color:#d9a441}
 a.btn{background:#d9a441;color:#241610;font-weight:700}
 .hint{text-align:center;font-size:12.5px;opacity:.8}
-@media (prefers-reduced-motion:reduce){#photo{animation:none}}
+
 </style></head><body>
-<div id="scene"><video id="photo" src="https://geemondc.github.io/glow-loops/film-lightsmooth.mp4" poster="lighthouse.jpg" autoplay muted loop playsinline aria-label="Lighthouse at sunset, waves moving"></video><div id="beam"></div>
+<div id="scene"><video class="film" id="photo" src="https://geemondc.github.io/glow-loops/film-lightsmooth.mp4" poster="lighthouse.jpg" autoplay muted playsinline preload="auto" aria-label="Lighthouse at sunset, waves moving"></video><video class="film" id="photo2" src="https://geemondc.github.io/glow-loops/film-lightsmooth.mp4" muted playsinline preload="auto" aria-hidden="true"></video><div id="beam" style="z-index:3"></div>
 <div id="tint"></div><div id="glow"></div><div id="dots"></div></div>
 <div id="frame"></div>
 <header><h1>Lighthouse, at your hour</h1><p id="phase">morning light</p></header>
@@ -52,7 +51,7 @@ a.btn{background:#d9a441;color:#241610;font-weight:700}
 </div>
 <script>
 const $=id=>document.getElementById(id);
-const photo=$('photo'),tint=$('tint'),glow=$('glow'),phase=$('phase'),clock=$('clock');
+const films=[$('photo'),$('photo2')],tint=$('tint'),glow=$('glow'),phase=$('phase'),clock=$('clock');
 // keyframes: hour, brightness, saturate, hue-rotate, tint rgba, tint alpha, night glow, label
 const K=[
 [0,  .42,.75,-12,[18,28,80],.55,1,'deep night'],
@@ -72,7 +71,7 @@ function grade(h){
   let i=0; while(i<K.length-2 && h>=K[i+1][0]) i++;
   const a=K[i],b=K[i+1],t=Math.min(1,Math.max(0,(h-a[0])/(b[0]-a[0])));
   const br=lerp(a[1],b[1],t),sa=lerp(a[2],b[2],t),hu=lerp(a[3],b[3],t);
-  photo.style.filter=`brightness(${br}) saturate(${sa}) hue-rotate(${hu}deg)`;
+  films.forEach(v=>v.style.filter=`brightness(${br}) saturate(${sa}) hue-rotate(${hu}deg)`);
   const c=a[4].map((v,j)=>Math.round(lerp(v,b[4][j],t)));
   tint.style.background=`rgba(${c[0]},${c[1]},${c[2]},${lerp(a[5],b[5],t)})`;
   const night=lerp(a[6],b[6],t);
@@ -139,4 +138,34 @@ $('realBtn').addEventListener('click',goReal);
 $('backBtn').addEventListener('click',goReal);
 addEventListener('resize',applyClock);
 applyClock();tick();setInterval(tick,1000);
+// FORWARD-ONLY loop: film-lightsmooth.mp4 is baked ping-pong (20s: 0-10s forward
+// sunset, 10-20s exact reverse). Never play the reverse half. Play 0->10s only,
+// crossfade-dissolve back to frame 0 with a second copy. No backward motion ever.
+(function(){
+  const SEG_END=10, RATE=0.85, FADE_MS=1800, FADE_MEDIA=FADE_MS/1000*RATE;
+  let active=0, swapping=false;
+  films.forEach(v=>{v.playbackRate=RATE;});
+  films[0].play().catch(()=>{});
+  setInterval(()=>{
+    const cur=films[active];
+    if(swapping || cur.paused || !isFinite(cur.duration)) return;
+    if(cur.currentTime >= SEG_END-FADE_MEDIA){
+      swapping=true;
+      const nxt=films[1-active], old=cur;
+      nxt.style.zIndex=2; old.style.zIndex=1;
+      nxt.currentTime=0; nxt.playbackRate=RATE;
+      nxt.play().catch(()=>{});
+      requestAnimationFrame(()=>{nxt.style.opacity=1;});
+      setTimeout(()=>{
+        old.pause(); old.style.opacity=0; old.currentTime=0;
+        active=1-active; swapping=false;
+      }, FADE_MS+80);
+    }
+  },120);
+  // safety: if a tab hiccup lets it pass the turnaround, restart forward at once
+  films.forEach(v=>v.addEventListener('timeupdate',()=>{
+    if(v.currentTime>SEG_END+0.05){v.pause();v.currentTime=0;}
+  }));
+})();
+
 </script></body></html>
