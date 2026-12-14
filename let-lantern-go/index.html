@@ -31,6 +31,8 @@ html,body{height:100%;overflow:hidden;background:#0b1c3a;font-family:Georgia,'Ti
 #hud b{color:#ffd98a}
 #after .again{color:#fff8ec;opacity:.85;font-size:14px;font-style:italic;margin-top:12px;
  text-shadow:0 1px 8px rgba(0,10,40,.95)}
+#musicBtn{position:absolute;bottom:calc(max(26px,env(safe-area-inset-bottom)) + 168px);right:max(12px,env(safe-area-inset-right));z-index:5;display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border-radius:999px;background:rgba(36,22,16,.78);color:#fdf6e9;border:1px solid rgba(217,164,65,.85);font:600 15px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer;touch-action:manipulation}
+#musicBtn.on{background:#d9a441;color:#241610;border-color:#d9a441}
 </style></head><body>
 <div id="stage">
  <img id="painting" src="painting.jpg" alt="A calm lake at night with glowing paper lanterns rising into a starry sky">
@@ -43,6 +45,8 @@ html,body{height:100%;overflow:hidden;background:#0b1c3a;font-family:Georgia,'Ti
   <a href="https://geemondc.github.io/send-a-window/">Send someone a window — $1</a>
   <div class="again">tap again, the sky has room</div>
  </div>
+ <audio id="song" src="../lantern-window/song.mp3" loop preload="none"></audio>
+ <button id="musicBtn" aria-pressed="false" aria-label="Play La femme d'argent by Air">♪ La femme d'argent</button>
 </div>
 <script>
 (function(){
@@ -117,12 +121,12 @@ function release(x,y,dx,dy,speed){
 
 var down=null;
 stage.addEventListener('pointerdown',function(e){
- if(e.target&&e.target.tagName==='A')return;
+ if(e.target&&(e.target.tagName==='A'||e.target.id==='musicBtn'))return;
  down={x:e.clientX,y:e.clientY,t:performance.now()};
 });
 stage.addEventListener('pointerup',function(e){
  if(!down)return;
- if(e.target&&e.target.tagName==='A'){down=null;return}
+ if(e.target&&(e.target.tagName==='A'||e.target.id==='musicBtn')){down=null;return}
  var dx=e.clientX-down.x,dy=e.clientY-down.y,dt=Math.max(40,performance.now()-down.t);
  var speed=Math.hypot(dx,dy)/(dt/1000);
  release(down.x,down.y,dx,dy,speed);
@@ -243,5 +247,25 @@ function frame(now){
  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+/* music: full song, tap to play/pause, loops, never autoplays */
+(function(){
+ var song=document.getElementById('song'),btn=document.getElementById('musicBtn');
+ function sync(){
+  var on=!song.paused;
+  btn.classList.toggle('on',on);
+  btn.setAttribute('aria-pressed',on?'true':'false');
+  btn.setAttribute('aria-label',on?"Pause La femme d'argent by Air":"Play La femme d'argent by Air");
+  btn.textContent=on?"❚❚ La femme d'argent":"♪ La femme d'argent";
+ }
+ btn.addEventListener('click',function(e){
+  e.stopPropagation();
+  if(song.paused){var pr=song.play();if(pr)pr.catch(sync);}
+  else song.pause();
+ });
+ song.addEventListener('play',sync);
+ song.addEventListener('pause',sync);
+ sync();
+})();
 })();
 </script></body></html>
