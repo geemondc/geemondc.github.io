@@ -23,7 +23,7 @@ header p{font-size:15px;opacity:.92;font-style:italic;margin-top:2px}
 #moveBtn.on{background:#d9a441;color:#241610;font-weight:800;border-color:#d9a441}
 #clock .t{font-weight:600;letter-spacing:.03em}
 #clock .d{font-size:.32em;letter-spacing:.22em;text-transform:uppercase;color:#f3d9a4;margin-top:.25em}
-#controls{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:9;background:rgba(24,15,10,.72);backdrop-filter:blur(10px);border:1px solid rgba(217,164,65,.45);border-radius:16px;padding:9px 11px;display:grid;gap:6px;max-width:560px;margin:0 auto}
+#controls{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:9;background:rgba(24,15,10,.82);backdrop-filter:blur(10px);border:1px solid rgba(217,164,65,.45);border-radius:16px;padding:9px 11px;display:grid;gap:6px;width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
 .row{display:flex;align-items:center;gap:10px;font-size:14px}
 .row label{flex:0 0 92px;color:#f3d9a4}
 .row input[type=range]{flex:1;accent-color:#d9a441;height:24px}
@@ -36,16 +36,22 @@ a.btn{background:#d9a441;color:#241610;font-weight:700}
 .buttons a.browse{grid-column:span 3;background:transparent;color:#fdf6e9;border:1px solid rgba(253,246,233,.55);font-weight:600;min-height:34px}
 .hint{text-align:center;font-size:12.5px;opacity:.8}
 
+#controls.moving{outline:3px solid #d9a441;outline-offset:2px}
+#menuHandle{display:none;text-align:center;font-size:12.5px;letter-spacing:.08em;color:#f3d9a4;padding:5px;border:1px dashed rgba(217,164,65,.7);border-radius:9px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#controls.moving #menuHandle{display:block}
+#moveMenuBtn{background:transparent;color:#fdf6e9;border:1px solid rgba(253,246,233,.55)}
+#moveMenuBtn.on{background:#d9a441;color:#241610;font-weight:800;border-color:#d9a441}
 </style></head><body>
 <div id="scene"><video class="film" id="photo" src="https://geemondc.github.io/glow-loops/film-treehouse.mp4" poster="https://geemondc.github.io/glow-loops/face-treehouse-wide.jpg" autoplay muted playsinline preload="auto" aria-label="Jungle Treehouse living window"></video><video class="film" id="photo2" src="https://geemondc.github.io/glow-loops/film-treehouse.mp4" muted playsinline preload="auto" aria-hidden="true"></video><div id="tint"></div><div id="glow"></div></div>
 
 <header><h1>Jungle Treehouse</h1><p id="phase">morning light</p></header>
 <div id="clock" role="timer" aria-label="Clock. Drag to move."><div class="t" id="clockTime">--:--</div><div class="d" id="clockDate"></div></div>
 <div id="controls">
+  <div id="menuHandle">⠿ Drag menu anywhere, then Lock menu</div>
   <div class="row"><label for="size">Clock size</label><input id="size" type="range" min="34" max="72" value="44"><span id="hourLabel"></span></div>
   <div class="row"><label for="hour">Try an hour</label><input id="hour" type="range" min="0" max="23.99" step="0.05" value="9"></div>
   <button id="backBtn">↩ Back to real time</button>
-  <div class="buttons"><button id="moveBtn">Move clock</button><button id="hideClockBtn">Hide clock</button><button id="hideMenuBtn">Hide menu</button><button id="realBtn" class="on">● Real time</button>
+  <div class="buttons"><button id="moveBtn">Move clock</button><button id="hideClockBtn">Hide clock</button><button id="hideMenuBtn">Hide menu</button><button id="moveMenuBtn">Move menu</button><button id="realBtn" class="on">● Real time</button>
   <a class="btn" href="https://thelivingphotos.com/envelopes.html?pick=treehouse#sendcard">Send this window — $1</a><a class="btn browse" href="https://thelivingphotos.com/envelopes.html">Browse more cards</a></div>
   <div class="hint" id="hint">Clock is locked · tap Move clock to place it</div>
 </div>
@@ -133,6 +139,26 @@ const goReal=()=>{demo=null;$('realBtn').classList.add('on');$('backBtn').classL
 $('realBtn').addEventListener('click',goReal);
 $('backBtn').addEventListener('click',goReal);
 
+// movable menu: starts far right; Move menu unlocks, drag handle, Lock menu saves spot
+let menuPos=JSON.parse(localStorage.getItem('treehouse-menu-pos')||'null'),menuMove=false;
+function applyMenuPos(){const c=$('controls');if(!menuPos)return;
+  menuPos.x=Math.max(4,Math.min(innerWidth-c.offsetWidth-4,menuPos.x));
+  menuPos.y=Math.max(4,Math.min(innerHeight-Math.min(c.offsetHeight,innerHeight-8)-4,menuPos.y));
+  c.style.left=menuPos.x+'px';c.style.top=menuPos.y+'px';c.style.right='auto';c.style.bottom='auto';c.style.margin='0';}
+$('moveMenuBtn').addEventListener('click',()=>{menuMove=!menuMove;
+  $('controls').classList.toggle('moving',menuMove);
+  $('moveMenuBtn').textContent=menuMove?'🔒 Lock menu':'Move menu';
+  $('moveMenuBtn').classList.toggle('on',menuMove);
+  if(!menuMove&&menuPos)localStorage.setItem('treehouse-menu-pos',JSON.stringify(menuPos));});
+(function(){const h=$('menuHandle'),c=$('controls');let drag=null;
+  h.addEventListener('pointerdown',ev=>{if(!menuMove)return;ev.preventDefault();h.setPointerCapture(ev.pointerId);
+    const r=c.getBoundingClientRect();menuPos={x:r.left,y:r.top};applyMenuPos();
+    drag={dx:ev.clientX-r.left,dy:ev.clientY-r.top};});
+  h.addEventListener('pointermove',ev=>{if(!drag||!menuMove)return;ev.preventDefault();
+    menuPos={x:ev.clientX-drag.dx,y:ev.clientY-drag.dy};applyMenuPos();});
+  const end=()=>{if(drag){drag=null;localStorage.setItem('treehouse-menu-pos',JSON.stringify(menuPos));}};
+  h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);})();
+applyMenuPos();addEventListener('resize',applyMenuPos);
 // hide clock / hide menu
 let clockHidden=localStorage.getItem('treehouse-hide-clock')==='1';
 let menuHidden=localStorage.getItem('treehouse-hide-menu')==='1';
