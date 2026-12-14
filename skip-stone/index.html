@@ -24,6 +24,20 @@ html,body{height:100%;overflow:hidden;background:#1a2b3a;font-family:Georgia,'Ti
 #after a{display:inline-block;background:linear-gradient(180deg,#f6c453,#e09a2b);color:#3a2403;text-decoration:none;
  font-family:Georgia,serif;font-size:17px;font-weight:700;padding:13px 26px;border-radius:999px;
  box-shadow:0 6px 22px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.6)}
+#hud{position:absolute;top:max(96px,calc(env(safe-area-inset-top) + 84px));left:50%;transform:translateX(-50%);
+ background:rgba(20,35,50,.55);color:#fff8ec;border:1px solid rgba(255,230,180,.5);border-radius:999px;
+ padding:8px 18px;font-size:17px;letter-spacing:.4px;opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap}
+#hud.show{opacity:1}
+#hud b{color:#ffd98a}
+#ruler{position:absolute;right:10px;top:34%;height:52%;width:34px;pointer-events:none;opacity:0;transition:opacity .5s}
+#ruler.show{opacity:1}
+#ruler .rail{position:absolute;right:16px;top:0;bottom:0;width:2px;background:rgba(255,240,210,.55)}
+#ruler .tick{position:absolute;right:10px;width:12px;height:2px;background:rgba(255,240,210,.8)}
+#ruler .lab{position:absolute;right:26px;transform:translateY(-50%);color:#fff8ec;font-size:11px;
+ text-shadow:0 1px 6px rgba(0,20,40,.9);font-family:Georgia,serif}
+#ruler .mark{position:absolute;right:8px;width:18px;height:18px;border-radius:50%;
+ background:radial-gradient(circle at 35% 35%,#fff3d0,#e09a2b);border:2px solid #fff8ec;
+ transform:translateY(50%);bottom:0;box-shadow:0 2px 10px rgba(0,0,0,.5)}
 #after .again{color:#fff8ec;opacity:.85;font-size:14px;font-style:italic;margin-top:12px;
  text-shadow:0 1px 8px rgba(0,20,40,.9)}
 </style></head><body>
@@ -31,7 +45,9 @@ html,body{height:100%;overflow:hidden;background:#1a2b3a;font-family:Georgia,'Ti
  <img id="painting" src="painting.jpg" alt="A calm lake at golden sunset, seen from a wooden dock with smooth stones">
  <canvas id="fx"></canvas>
  <div id="title"><h1>Skip a Stone</h1><p>a little thing we used to do</p></div>
- <div id="hint">Swipe across the water…</div>
+ <div id="hint">Swipe up, out into the lake…</div>
+ <div id="hud">Skips <b id="hudSkips">0</b> &nbsp;·&nbsp; <b id="hudFeet">0</b> ft</div>
+ <div id="ruler"><div class="rail"></div><div class="mark" id="rulerMark"></div></div>
  <div id="after">
   <div class="wish">Wish you were here.</div>
   <a href="https://geemondc.github.io/send-a-window/">Send someone a window — $1</a>
@@ -53,15 +69,32 @@ function plip(pitch,vol){
  try{
   AC=AC||new (window.AudioContext||window.webkitAudioContext)();
   if(AC.state==='suspended')AC.resume();
-  var t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
-  o.type='sine';o.frequency.setValueAtTime(pitch,t);
-  o.frequency.exponentialRampToValueAtTime(pitch*0.45,t+0.16);
-  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.22);
-  o.connect(g).connect(AC.destination);o.start(t);o.stop(t+0.25);
+  var t=AC.currentTime;
+  /* low stone plunk */
+  var o=AC.createOscillator(),g=AC.createGain();
+  o.type='triangle';o.frequency.setValueAtTime(210,t);
+  o.frequency.exponentialRampToValueAtTime(72,t+0.18);
+  g.gain.setValueAtTime(vol*1.6,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.24);
+  o.connect(g).connect(AC.destination);o.start(t);o.stop(t+0.27);
+  /* little splash of water noise */
+  var len=AC.sampleRate*0.14,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+  for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+  var src=AC.createBufferSource();src.buffer=buf;
+  var f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=1400;f.Q.value=0.8;
+  var ng=AC.createGain();ng.gain.setValueAtTime(vol*0.9,t);
+  ng.gain.exponentialRampToValueAtTime(0.0001,t+0.15);
+  src.connect(f).connect(ng).connect(AC.destination);src.start(t);
  }catch(e){}
 }
 
 var ripples=[],sparks=[],stones=[],throws=0;
+var hud=document.getElementById('hud'),hudSkips=document.getElementById('hudSkips'),
+ hudFeet=document.getElementById('hudFeet'),ruler=document.getElementById('ruler'),
+ rulerMark=document.getElementById('rulerMark');
+for(var ft=0;ft<=60;ft+=10){
+ var tk=document.createElement('div');tk.className='tick';tk.style.bottom=(ft/60*100)+'%';ruler.appendChild(tk);
+ var lb=document.createElement('div');lb.className='lab';lb.style.bottom=(ft/60*100)+'%';lb.textContent=ft+(ft===60?' ft':'');ruler.appendChild(lb);
+}
 /* ambient sparkles on the golden path */
 for(var i=0;i<46;i++)sparks.push({x:0.52+Math.random()*0.3,y:0.32+Math.random()*0.5,
  r:0.8+Math.random()*1.8,p:Math.random()*6.28,s:0.4+Math.random()*0.9});
@@ -77,22 +110,32 @@ function addRipple(x,y,big){
 
 function throwStone(x0,y0,dx,dy,speed){
  throws++;
- var dirx=dx>=0?1:-1;
- var power=Math.min(1,Math.max(0.35,speed/1400));
- var skips=3+Math.round(power*3);              /* 3–6 skips */
- var dist=W*(0.34+power*0.4);
- var pts=[],px=x0,py=Math.min(Math.max(y0,H*0.36),H*0.8);
- var step=dist/skips, rise=H*0.028*(0.7+power*0.6);
+ /* Power from how fast and how UP the swipe went. Straight up flies farthest;
+    a sideways swipe wastes power, like a real throw. */
+ var up=Math.max(0,-dy),side=Math.abs(dx);
+ var straight=up/(up+side+1);                       /* 1 = dead straight away */
+ var power=Math.min(1,Math.max(0.3,(speed/1500)*(0.45+0.55*straight)));
+ var skips=2+Math.round(power*5);                    /* 2-7 skips */
+ var feet=Math.round(14+power*46);                   /* 14-60 ft */
+ /* Always away from us: start at the dock stones, travel up-screen to the horizon.
+    Swipe left/right only bends the line a little. */
+ var sx=W*0.74,sy=H*0.885;
+ var ex=Math.min(W*0.86,Math.max(W*0.2,sx+dx*0.45));
+ var ey=H*(0.62-power*0.28);                         /* harder throw ends nearer the horizon */
+ var pts=[],px=sx,py=sy;
  for(var i=0;i<skips;i++){
-  var nx=px+dirx*step*(1-i*0.09);
-  var ny=py-(H*0.012)*(skips-i)*0.55;          /* each skip a little farther, a little higher on screen */
-  ny=Math.max(ny,H*0.33);
-  pts.push({x0:px,y0:py,x1:nx,y1:ny,rise:rise*(1-i/(skips+1))});
+  var f=(i+1)/skips, ease=1-Math.pow(1-f,1.7);       /* perspective: steps shrink with distance */
+  var nx=sx+(ex-sx)*ease, ny=sy+(ey-sy)*ease;
+  pts.push({x0:px,y0:py,x1:nx,y1:ny,rise:H*0.045*(1-f*0.65),
+            scale:1-f*0.62, feet:Math.round(feet*ease)});
   px=nx;py=ny;
  }
- stones.push({pts:pts,seg:0,t:0,dur:0.34});
+ stones.push({pts:pts,seg:0,t:0,dur:0.42,totalSkips:skips,totalFeet:feet});
+ hudSkips.textContent='0';hudFeet.textContent='0';
+ hud.classList.add('show');ruler.classList.add('show');
+ rulerMark.style.bottom='0%';
  hint.style.opacity=0;
- setTimeout(function(){after.classList.add('show')},900);
+ setTimeout(function(){after.classList.add('show')},1400);
 }
 
 var down=null;
@@ -104,7 +147,7 @@ stage.addEventListener('pointerup',function(e){
  var dx=e.clientX-down.x,dy=e.clientY-down.y,dt=Math.max(40,performance.now()-down.t);
  var dist=Math.hypot(dx,dy),speed=dist/(dt/1000);
  if(dist<24){ /* a tap: gentle throw toward the sunset */
-  throwStone(W*0.82,H*0.86,-1,-0.4,900);
+  throwStone(W*0.74,H*0.885,0,-300,1050);
  }else{
   throwStone(down.x,down.y,dx,dy,speed);
  }
@@ -150,6 +193,9 @@ function frame(now){
   if(st.t>=1){
    var seg=st.pts[st.seg];
    addRipple(seg.x1,seg.y1,st.seg===st.pts.length-1);
+   hudSkips.textContent=String(st.seg+1);
+   hudFeet.textContent=String(seg.feet);
+   rulerMark.style.bottom=(seg.feet/60*100)+'%';
    plip(620-st.seg*55,0.10-st.seg*0.011);
    st.seg++;st.t=0;st.dur*=0.92;
    if(st.seg>=st.pts.length){stones.splice(m,1);continue}
@@ -158,9 +204,9 @@ function frame(now){
   var x=p.x0+(p.x1-p.x0)*t;
   var y=p.y0+(p.y1-p.y0)*t-Math.sin(t*Math.PI)*p.rise;
   ctx.fillStyle='rgba(70,58,48,0.95)';
-  ctx.beginPath();ctx.ellipse(x,y,7,4.4,0.3,0,6.29);ctx.fill();
+  ctx.beginPath();ctx.ellipse(x,y,21*p.scale,13*p.scale,0.3,0,6.29);ctx.fill();
   ctx.fillStyle='rgba(255,240,210,0.35)';
-  ctx.beginPath();ctx.ellipse(x-2,y-1.6,3,1.6,0.3,0,6.29);ctx.fill();
+  ctx.beginPath();ctx.ellipse(x-6*p.scale,y-4.5*p.scale,9*p.scale,4.5*p.scale,0.3,0,6.29);ctx.fill();
  }
  requestAnimationFrame(frame);
 }
