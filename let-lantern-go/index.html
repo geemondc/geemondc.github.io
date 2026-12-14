@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Let a Lantern Go — Little Things We Used to Do</title>
+<meta name="description" content="Tap the night sky and let a glowing lantern go over the lake. A little thing we used to do.">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0b1c3a;font-family:Georgia,'Times New Roman',serif}
+#stage{position:fixed;inset:0;touch-action:none;cursor:pointer}
+#painting{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 58%}
+#fx{position:absolute;inset:0;width:100%;height:100%}
+#title{position:absolute;top:max(22px,env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff8ec;
+ text-shadow:0 2px 14px rgba(10,20,60,.8),0 1px 3px rgba(0,0,0,.6);pointer-events:none;padding:0 20px}
+#title h1{font-size:clamp(30px,8vw,46px);font-weight:600;letter-spacing:.5px}
+#title p{font-size:clamp(14px,4vw,18px);font-style:italic;opacity:.95;margin-top:4px}
+#hint{position:absolute;left:0;right:0;bottom:19%;text-align:center;color:#fff8ec;font-size:clamp(16px,4.6vw,21px);
+ font-style:italic;text-shadow:0 2px 12px rgba(0,10,40,.9);pointer-events:none;transition:opacity .8s;animation:lgPulse 2.6s ease-in-out infinite}
+@keyframes lgPulse{0%,100%{opacity:.75}50%{opacity:1}}
+#after{position:absolute;left:0;right:0;bottom:max(26px,env(safe-area-inset-bottom));text-align:center;
+ opacity:0;transform:translateY(14px);transition:opacity .9s,transform .9s;pointer-events:none;padding:0 18px}
+#after.show{opacity:1;transform:none;pointer-events:auto}
+#after .wish{color:#fff8ec;font-size:clamp(20px,5.6vw,28px);font-style:italic;
+ text-shadow:0 2px 14px rgba(0,10,40,.95);margin-bottom:14px}
+#after a{display:inline-block;background:linear-gradient(180deg,#f6c453,#e09a2b);color:#3a2403;text-decoration:none;
+ font-family:Georgia,serif;font-size:17px;font-weight:700;padding:13px 26px;border-radius:999px;
+ box-shadow:0 6px 22px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.6)}
+#hud{position:absolute;top:max(96px,calc(env(safe-area-inset-top) + 84px));left:50%;transform:translateX(-50%);
+ background:rgba(10,25,55,.55);color:#fff8ec;border:1px solid rgba(255,230,180,.5);border-radius:999px;
+ padding:8px 18px;font-size:17px;letter-spacing:.4px;opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap}
+#hud.show{opacity:1}
+#hud b{color:#ffd98a}
+#after .again{color:#fff8ec;opacity:.85;font-size:14px;font-style:italic;margin-top:12px;
+ text-shadow:0 1px 8px rgba(0,10,40,.95)}
+</style></head><body>
+<div id="stage">
+ <img id="painting" src="painting.jpg" alt="A calm lake at night with glowing paper lanterns rising into a starry sky">
+ <canvas id="fx"></canvas>
+ <div id="title"><h1>Let a Lantern Go</h1><p>a little thing we used to do</p></div>
+ <div id="hint">Tap, and let one go…</div>
+ <div id="hud">Lanterns let go: <b id="hudCount">0</b></div>
+ <div id="after">
+  <div class="wish">Make a wish.</div>
+  <a href="https://geemondc.github.io/send-a-window/">Send someone a window — $1</a>
+  <div class="again">tap again, the sky has room</div>
+ </div>
+</div>
+<script>
+(function(){
+var stage=document.getElementById('stage'),cv=document.getElementById('fx'),ctx=cv.getContext('2d');
+var hint=document.getElementById('hint'),after=document.getElementById('after');
+var hud=document.getElementById('hud'),hudCount=document.getElementById('hudCount');
+var W,H,DPR;
+function size(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+ cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+size();addEventListener('resize',size);
+
+/* gentle chime and a soft whoosh, made live — no music, just night air */
+var AC=null;
+function chime(){
+ try{
+  AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+  if(AC.state==='suspended')AC.resume();
+  var t=AC.currentTime;
+  /* small bell: fundamental plus a quiet harmonic */
+  var base=740+Math.random()*220;
+  [[base,0.055,1.6],[base*2.02,0.018,0.9],[base*2.94,0.007,0.5]].forEach(function(p){
+   var o=AC.createOscillator(),g=AC.createGain();
+   o.type='sine';o.frequency.value=p[0];
+   g.gain.setValueAtTime(0,t);
+   g.gain.linearRampToValueAtTime(p[1],t+0.015);
+   g.gain.exponentialRampToValueAtTime(0.0001,t+p[2]);
+   o.connect(g).connect(AC.destination);o.start(t);o.stop(t+p[2]+0.05);
+  });
+  /* soft whoosh of rising warm air */
+  var len=AC.sampleRate*1.4,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+  for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/len);
+  var src=AC.createBufferSource();src.buffer=buf;
+  var f=AC.createBiquadFilter();f.type='lowpass';
+  f.frequency.setValueAtTime(320,t);
+  f.frequency.exponentialRampToValueAtTime(900,t+0.7);
+  f.frequency.exponentialRampToValueAtTime(380,t+1.4);
+  var ng=AC.createGain();ng.gain.setValueAtTime(0.028,t);
+  ng.gain.exponentialRampToValueAtTime(0.0001,t+1.4);
+  src.connect(f).connect(ng).connect(AC.destination);src.start(t);
+ }catch(e){}
+}
+
+var lanterns=[],sparks=[],letGo=0,MAX=12;
+/* ambient twinkles among the painted stars */
+for(var i=0;i<40;i++)sparks.push({x:Math.random(),y:Math.random()*0.55,
+ r:0.7+Math.random()*1.4,p:Math.random()*6.28,s:0.3+Math.random()*0.8});
+
+function release(x,y,dx,dy,speed){
+ /* a swipe up gives it a little more lift and lean; a tap is gentle */
+ var lift=Math.min(1,Math.max(0,(-dy)/260));
+ var lean=Math.max(-1,Math.min(1,dx/220));
+ lanterns.push({
+  x:Math.min(W*0.92,Math.max(W*0.08,x)),
+  y:Math.min(H*0.92,Math.max(H*0.3,y)),
+  vx:lean*9+(Math.random()*6-3),
+  vy:-(26+lift*22+Math.random()*6),       /* calm rise, px/sec */
+  size:52+Math.random()*14,                /* starting width, px */
+  age:0,
+  life:15+Math.random()*5,                 /* seconds until it joins the painted ones */
+  sway:Math.random()*6.28,
+  swayAmp:7+Math.random()*9,
+  flick:Math.random()*6.28
+ });
+ while(lanterns.length>MAX)lanterns.shift(); /* oldest has already joined the sky */
+ letGo++;
+ hudCount.textContent=String(letGo);
+ hud.classList.add('show');
+ hint.style.display='none';
+ chime();
+ setTimeout(function(){after.classList.add('show')},1600);
+}
+
+var down=null;
+stage.addEventListener('pointerdown',function(e){
+ if(e.target&&e.target.tagName==='A')return;
+ down={x:e.clientX,y:e.clientY,t:performance.now()};
+});
+stage.addEventListener('pointerup',function(e){
+ if(!down)return;
+ if(e.target&&e.target.tagName==='A'){down=null;return}
+ var dx=e.clientX-down.x,dy=e.clientY-down.y,dt=Math.max(40,performance.now()-down.t);
+ var speed=Math.hypot(dx,dy)/(dt/1000);
+ release(down.x,down.y,dx,dy,speed);
+ down=null;
+});
+stage.addEventListener('pointercancel',function(){down=null});
+
+/* one glowing paper lantern, drawn fresh each frame */
+function drawLantern(L,now){
+ var f=L.age/L.life;                       /* 0 at release, 1 joined the sky */
+ var ease=1-Math.pow(1-f,1.6);
+ var w=L.size*(1-ease*0.82);               /* shrinks as it climbs away */
+ var h=w*1.28;
+ var swayX=Math.sin(L.sway+now*0.00045)*L.swayAmp*(1-f*0.6);
+ var x=L.x+swayX,y=L.y;
+ var alpha=f<0.02?f/0.02:(f>0.72?Math.max(0,1-(f-0.72)/0.28):1);
+ if(alpha<=0)return;
+ var flick=0.88+0.12*Math.sin(L.flick+now*0.011)+0.05*Math.sin(L.flick*2+now*0.023);
+
+ ctx.save();
+ ctx.globalAlpha=alpha;
+ ctx.translate(x,y);
+ ctx.rotate(Math.sin(L.sway+now*0.0004)*0.05);
+
+ /* warm halo */
+ var glow=ctx.createRadialGradient(0,0,w*0.1,0,0,w*1.9);
+ glow.addColorStop(0,'rgba(255,190,90,'+(0.5*flick).toFixed(3)+')');
+ glow.addColorStop(0.45,'rgba(255,150,60,'+(0.18*flick).toFixed(3)+')');
+ glow.addColorStop(1,'rgba(255,140,50,0)');
+ ctx.fillStyle=glow;
+ ctx.beginPath();ctx.arc(0,0,w*1.9,0,6.29);ctx.fill();
+
+ /* paper body: rounded top, gently tapered sides, open bottom */
+ var body=ctx.createLinearGradient(0,-h/2,0,h/2);
+ body.addColorStop(0,'rgba(255,196,110,0.96)');
+ body.addColorStop(0.55,'rgba(255,166,66,0.97)');
+ body.addColorStop(1,'rgba(255,214,130,0.98)');
+ ctx.fillStyle=body;
+ ctx.beginPath();
+ ctx.moveTo(-w*0.30,h*0.5);
+ ctx.bezierCurveTo(-w*0.52,h*0.18,-w*0.50,-h*0.28,-w*0.34,-h*0.44);
+ ctx.quadraticCurveTo(0,-h*0.58,w*0.34,-h*0.44);
+ ctx.bezierCurveTo(w*0.50,-h*0.28,w*0.52,h*0.18,w*0.30,h*0.5);
+ ctx.quadraticCurveTo(0,h*0.42,-w*0.30,h*0.5);
+ ctx.closePath();ctx.fill();
+
+ /* soft vertical seams in the paper */
+ ctx.strokeStyle='rgba(160,80,20,0.35)';
+ ctx.lineWidth=Math.max(0.7,w*0.018);
+ [-0.22,0,0.22].forEach(function(sx){
+  ctx.beginPath();
+  ctx.moveTo(w*sx*0.8,-h*0.47);
+  ctx.quadraticCurveTo(w*sx*1.25,0,w*sx*0.85,h*0.47);
+  ctx.stroke();
+ });
+
+ /* bright heart of the flame near the opening */
+ var heart=ctx.createRadialGradient(0,h*0.34,1,0,h*0.34,w*0.42);
+ heart.addColorStop(0,'rgba(255,246,200,'+(0.95*flick).toFixed(3)+')');
+ heart.addColorStop(0.5,'rgba(255,196,90,'+(0.55*flick).toFixed(3)+')');
+ heart.addColorStop(1,'rgba(255,160,60,0)');
+ ctx.fillStyle=heart;
+ ctx.beginPath();ctx.arc(0,h*0.34,w*0.42,0,6.29);ctx.fill();
+
+ /* the little flame itself */
+ ctx.fillStyle='rgba(255,240,190,'+(0.95*flick).toFixed(3)+')';
+ ctx.beginPath();
+ ctx.ellipse(0,h*0.40,w*0.055,h*0.085*(0.9+0.2*flick),0,0,6.29);
+ ctx.fill();
+
+ /* dark rim of the opening */
+ ctx.strokeStyle='rgba(120,55,15,0.55)';
+ ctx.lineWidth=Math.max(0.8,w*0.025);
+ ctx.beginPath();
+ ctx.ellipse(0,h*0.485,w*0.30,h*0.045,0,0,Math.PI);
+ ctx.stroke();
+
+ ctx.restore();
+
+ /* faint reflection while it is still low over the water */
+ if(y>H*0.55&&f<0.35){
+  ctx.save();
+  ctx.globalAlpha=alpha*0.20*(1-f/0.35);
+  var refl=ctx.createRadialGradient(x,H*0.86,2,x,H*0.86,w*1.1);
+  refl.addColorStop(0,'rgba(255,180,80,0.8)');
+  refl.addColorStop(1,'rgba(255,150,60,0)');
+  ctx.fillStyle=refl;
+  ctx.beginPath();ctx.ellipse(x,H*0.86,w*0.55,w*1.1,0,0,6.29);ctx.fill();
+  ctx.restore();
+ }
+}
+
+var last=performance.now();
+function frame(now){
+ var dt=Math.min(0.05,(now-last)/1000);last=now;
+ ctx.clearRect(0,0,W,H);
+
+ /* twinkling stars */
+ for(var i=0;i<sparks.length;i++){
+  var s=sparks[i];s.p+=dt*s.s;
+  ctx.globalAlpha=0.2+0.6*Math.abs(Math.sin(s.p));
+  ctx.fillStyle='#fff3d0';
+  ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r,0,6.29);ctx.fill();
+ }
+ ctx.globalAlpha=1;
+
+ /* lanterns rising, calm and slow */
+ for(var m=lanterns.length-1;m>=0;m--){
+  var L=lanterns[m];
+  L.age+=dt;
+  var f=L.age/L.life;
+  L.y+=L.vy*dt*(1-f*0.45);                 /* eases as it gets farther away */
+  L.x+=L.vx*dt;
+  L.vx*=Math.pow(0.55,dt);                 /* lean settles into a drift */
+  if(L.age>=L.life||L.y<-40){lanterns.splice(m,1);continue}
+  drawLantern(L,now);
+ }
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script></body></html>
