@@ -1659,6 +1659,8 @@
     <label>Your note <textarea id="cBody" maxlength="280"></textarea></label>
     <div class="crow">
       <span class="ccount" id="cCount"></span>
+      <label>Pack code <input type="text" id="cPackCode" maxlength="14" autocomplete="off" placeholder="GEE-XXXX-XXXX"></label>
+      <p id="cPackMsg" style="font-size:14px;margin:6px 0"></p>
       <button class="cbtn ghost" id="cCopy" type="button">Copy link</button>
       <button class="cbtn" id="cMail" type="button">Open in my email</button>
     </div>
@@ -2548,6 +2550,37 @@
       (nm || "Your note") + " \u00b7 " + PAPERNAME[paper] + (paper === "origami" ? " (" + color + ")" : "");
   }
   showStep(step);
+})();
+</script>
+<script src="https://thelivingphotos.com/pack-config.js"></script>
+<script src="https://thelivingphotos.com/pack.js"></script>
+<script>
+/* audit-notes-gate: Copy/email a finished note uses 1 pack credit, like cards.
+   Capture phase ahead of the composer's own handlers; previewing stays free. */
+(function(){
+  var input=document.getElementById('cPackCode'),msg=document.getElementById('cPackMsg');
+  var pending=null,pass=false;
+  if(input&&window.PackGate)input.value=PackGate.getCode();
+  function say(s){if(msg)msg.textContent=s;}
+  function guard(ev){
+    if(pass){pass=false;return;}
+    ev.stopImmediatePropagation();ev.preventDefault();
+    var btn=ev.currentTarget;
+    if(!window.PackGate||!PackGate.live()){say('Pack codes are being switched on — your purchase is safe in Stripe. Get a pack below.');document.getElementById('getapack').scrollIntoView({behavior:'smooth'});return;}
+    var code=((input&&input.value)||PackGate.getCode()||'').trim();
+    if(!code){say('Type your pack code first — a finished note is $1, or get a pack below.');document.getElementById('getapack').scrollIntoView({behavior:'smooth'});return;}
+    say('Checking your pack\u2026');
+    PackGate.balance(code).then(function(r){
+      if(r.balance<=0){say('That pack is finished — grab another below.');document.getElementById('getapack').scrollIntoView({behavior:'smooth'});return;}
+      PackGate.setCode(code.toUpperCase());
+      var key=code.toUpperCase()+'|'+(document.getElementById('cTo').value||'')+'|'+(document.getElementById('cBody').value||'');
+      if(!pending||pending.key!==key)pending={key:key,code:code.toUpperCase(),cardId:PackGate.newCardId(),done:false};
+      if(!pending.done){pending.done=true;PackGate.tick(pending.code,pending.cardId,'living-note').catch(function(){pending.done=false;});}
+      say('\u2713 '+(r.balance-1>=0?r.balance-1:r.balance)+' left in your pack after this note.');
+      pass=true;btn.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));
+    }).catch(function(){say('We do not recognize that code — double-check it, or get a pack below.');});
+  }
+  ['cCopy','cMail'].forEach(function(id){var el=document.getElementById(id);if(el)el.addEventListener('click',guard,true);});
 })();
 </script>
 </body>
