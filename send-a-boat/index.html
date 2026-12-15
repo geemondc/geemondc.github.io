@@ -112,13 +112,13 @@ function launch(tx,ty){
  /* the boat starts where the finger touches the water and sails away
     toward the sunset, shrinking as it goes */
  var sx=Math.max(W*0.08,Math.min(W*0.92,tx));
- var sy=Math.max(H*0.47,Math.min(H*0.80,ty));
+ var sy=Math.max(H*0.52,Math.min(H*0.82,ty));
  var wish=wishInput.value.trim();
  boats.push({
   sx:sx,sy:sy,
   ex:W*0.63+(Math.random()-0.5)*W*0.10,   /* toward the sun's path on the water */
-  ey:H*0.425,
-  age:0,life:16+Math.random()*4,
+  ey:H*(0.05+Math.random()*0.05),         /* all the way up to the final upper edge — never disappears mid-page */
+  age:0,life:23+Math.random()*5,          /* 23–28s: stays on the page a long time, drifting up and off */
   size:104+Math.random()*29,              /* boat width at launch, px (~1.8x) */
   bob:Math.random()*6.28,
   wish:wish,
@@ -246,22 +246,22 @@ function frame(now){
   var b=boats[k];b.age+=dt;
   var f=b.age/b.life;
   if(f>=1){boats.splice(k,1);continue}
-  var e=f*f*(3-2*f);                        /* gentle ease along the sail-away */
+  var e=Math.pow(f,1.15);                   /* steady upward drift, gathering a little speed as it goes up and off */
   var x=b.sx+(b.ex-b.sx)*e+Math.sin(b.bob+now*0.0006)*6*(1-f);
-  var y=b.sy+(b.ey-b.sy)*e;
-  var scale=1-f*0.80;                       /* gradual shrink to ~20% into the sunset */
+  var y=b.sy+(b.ey-b.sy)*e;                 /* y falls strongly the whole sail: water → horizon → high up */
+  var scale=1-f*0.94;                       /* gradual shrink to ~6% — tiny at the top edge */
   var bobY=Math.sin(b.bob+now*0.0022)*3.2*scale;
   var tilt=Math.sin(b.bob+now*0.0016)*0.045;
-  var alpha=f>0.75?Math.max(0,1-(f-0.75)/0.25):1; /* fade only in last 25% */
-  /* the boat leaves little rings as it goes */
+  var alpha=f>0.78?Math.max(0,1-(f-0.78)/0.22):1; /* fully visible most of the sail; then slowly disappears into the upper edge */
+  /* the boat leaves little rings as it goes, while it's still on the water */
   b.rippleT-=dt;
-  if(b.rippleT<=0&&f<0.92){
+  if(b.rippleT<=0&&y>H*0.43){
    ripples.push({x:x,y:y+b.size*scale*0.22,r:4+b.size*scale*0.3,age:0,life:1.6});
    b.rippleT=0.55;
   }
   drawBoat(x,y+bobY,b.size*scale,tilt,alpha);
   /* the wish rides above the boat, then fades into the light */
-  var wishAlpha=b.wish?Math.min(1,b.age/0.8)*Math.max(0,1-Math.max(0,f-0.55)/0.30):0;
+  var wishAlpha=b.wish?Math.min(1,b.age/0.8)*Math.max(0,1-Math.max(0,f-0.68)/0.24):0;
   drawWish(b.wish,x,y+bobY-b.size*scale*0.62-14,wishAlpha,Math.max(0.55,scale));
  }
  requestAnimationFrame(frame);
