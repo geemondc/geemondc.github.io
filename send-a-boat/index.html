@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Send a Little Boat — Little Things We Used to Do</title>
+<meta name="description" content="Write a wish, tap the water, and float a little paper boat into the sunset. A little thing we used to do.">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#f2a65a;font-family:Georgia,'Times New Roman',serif}
+#stage{position:fixed;inset:0;touch-action:none;cursor:pointer}
+#painting{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 58%}
+#fx{position:absolute;inset:0;width:100%;height:100%}
+#title{position:absolute;top:max(22px,env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff8ec;
+ text-shadow:0 2px 14px rgba(120,50,0,.8),0 1px 3px rgba(0,0,0,.55);pointer-events:none;padding:0 20px}
+#title h1{font-size:clamp(32px,8.5vw,48px);font-weight:600;letter-spacing:.5px}
+#title p{font-size:clamp(14px,4vw,18px);font-style:italic;opacity:.97;margin-top:4px}
+#hint{position:absolute;left:0;right:0;bottom:52%;text-align:center;color:#fff8ec;font-size:clamp(17px,4.8vw,22px);
+ font-style:italic;text-shadow:0 2px 12px rgba(90,40,0,.95),0 1px 3px rgba(0,0,0,.65);pointer-events:none;transition:opacity .8s;animation:sbPulse 2.6s ease-in-out infinite}
+@keyframes sbPulse{0%,100%{opacity:.78}50%{opacity:1}}
+#hud{position:absolute;top:max(100px,calc(env(safe-area-inset-top) + 88px));left:50%;transform:translateX(-50%);
+ background:rgba(90,42,8,.5);color:#fff8ec;border:1px solid rgba(255,236,190,.65);border-radius:999px;
+ padding:8px 18px;font-size:17px;letter-spacing:.4px;opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap}
+#hud.show{opacity:1}
+#hud b{color:#ffe1a0}
+#dock{position:absolute;left:0;right:0;bottom:max(20px,env(safe-area-inset-bottom));text-align:center;
+ pointer-events:none;padding:0 16px}
+#musicBtn{position:relative;z-index:5;display:inline-flex;margin-bottom:11px;pointer-events:auto;align-items:center;min-height:44px;padding:10px 15px;border-radius:999px;background:rgba(70,34,8,.66);color:#fff8ec;border:1px solid rgba(255,224,160,.9);font:600 15px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.32);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer;touch-action:manipulation}
+#musicBtn.on{background:#d9a441;color:#2c1a05;border-color:#d9a441}
+#wishInput{display:block;margin:0 auto;width:min(340px,88vw);pointer-events:auto;padding:12px 18px;border-radius:999px;
+ border:1.5px solid rgba(255,236,190,.9);background:rgba(70,34,8,.55);color:#fff8ec;text-align:center;
+ font-family:Georgia,serif;font-size:16px;font-style:italic;outline:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#wishInput::placeholder{color:rgba(255,240,214,.85)}
+#wishInput:focus{background:rgba(70,34,8,.75)}
+#after{display:none;margin-top:11px}
+#after.show{display:block;animation:sbRise .9s ease both}
+@keyframes sbRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+#after .doors{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+#after .send{display:inline-block;background:linear-gradient(180deg,#f6c453,#e09a2b);color:#3a2403;text-decoration:none;
+ font-family:Georgia,serif;font-size:15.5px;font-weight:700;padding:11px 18px;border-radius:999px;
+ box-shadow:0 6px 22px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.6);pointer-events:auto}
+#shareBtn{display:inline-block;background:rgba(70,34,8,.62);color:#fff8ec;border:1.5px solid rgba(255,236,190,.85);
+ font-family:Georgia,serif;font-size:15.5px;font-weight:700;padding:10px 16px;border-radius:999px;cursor:pointer;
+ box-shadow:0 6px 22px rgba(0,0,0,.35);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);touch-action:manipulation;pointer-events:auto}
+#after .again{color:#fff8ec;font-size:14px;font-style:italic;margin-top:11px;
+ text-shadow:0 1px 8px rgba(90,40,0,.95)}
+</style></head><body>
+<div id="stage">
+ <img id="painting" src="painting.jpg" alt="A little white paper boat floating on a lake under a pink and gold sunset">
+ <canvas id="fx"></canvas>
+ <div id="title"><h1>Send a Little Boat</h1><p>a little thing we used to do</p></div>
+ <div id="hint">Tap the water to float one…</div>
+ <div id="hud">Boats sent: <b id="hudCount">0</b></div>
+ <div id="dock">
+  <button id="musicBtn" aria-pressed="false" aria-label="Play Day Dreamin' with U">♪ Day Dreamin' with U</button>
+  <input id="wishInput" type="text" maxlength="60" placeholder="Write a wish (optional)" autocomplete="off" aria-label="Write a wish (optional)">
+  <div id="after">
+   <div class="doors">
+    <a class="send" href="https://geemondc.github.io/send-a-window/">Send someone a window — $1</a>
+    <button id="shareBtn" type="button">✉ Share this boat</button>
+   </div>
+   <div class="again">tap the water again, send another</div>
+  </div>
+ </div>
+ <audio id="song" src="../koi-pond/song.mp3" loop preload="none"></audio>
+</div>
+<script>
+(function(){
+var stage=document.getElementById('stage'),cv=document.getElementById('fx'),ctx=cv.getContext('2d');
+var hint=document.getElementById('hint'),after=document.getElementById('after');
+var hud=document.getElementById('hud'),hudCount=document.getElementById('hudCount');
+var wishInput=document.getElementById('wishInput');
+var W,H,DPR;
+function size(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+ cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+size();addEventListener('resize',size);
+
+/* a soft lap of water plus one small chime, made live */
+var AC=null;
+function splashSound(){
+ try{
+  AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+  if(AC.state==='suspended')AC.resume();
+  var t=AC.currentTime;
+  var len=AC.sampleRate*1.4,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0),last=0;
+  for(var i=0;i<len;i++){var white=Math.random()*2-1;last=(last+0.03*white)/1.03;d[i]=last*3.0*Math.sin(Math.PI*i/len)}
+  var src=AC.createBufferSource();src.buffer=buf;
+  var f=AC.createBiquadFilter();f.type='lowpass';
+  f.frequency.setValueAtTime(900,t);
+  f.frequency.exponentialRampToValueAtTime(320,t+1.4);
+  var ng=AC.createGain();ng.gain.setValueAtTime(0.0001,t);
+  ng.gain.exponentialRampToValueAtTime(0.14,t+0.18);
+  ng.gain.exponentialRampToValueAtTime(0.0001,t+1.4);
+  src.connect(f).connect(ng).connect(AC.destination);src.start(t);
+  var base=740+Math.random()*220;
+  [[base,0.035,1.8],[base*1.5,0.014,1.2]].forEach(function(p){
+   var o=AC.createOscillator(),g=AC.createGain(),st=t+0.15;
+   o.type='sine';o.frequency.value=p[0];
+   g.gain.setValueAtTime(0,st);
+   g.gain.linearRampToValueAtTime(p[1],st+0.02);
+   g.gain.exponentialRampToValueAtTime(0.0001,st+p[2]);
+   o.connect(g).connect(AC.destination);o.start(st);o.stop(st+p[2]+0.05);
+  });
+ }catch(e){}
+}
+
+var boats=[],ripples=[],sent=0,MAXBOATS=8;
+/* lazy sparkles on the sunset water */
+var motes=[];
+for(var i=0;i<30;i++)motes.push({x:Math.random(),y:0.42+Math.random()*0.5,
+ r:0.8+Math.random()*1.7,p:Math.random()*6.28,s:0.3+Math.random()*0.7});
+
+function launch(tx,ty){
+ /* the boat starts where the finger touches the water and sails away
+    toward the sunset, shrinking as it goes */
+ var sx=Math.max(W*0.08,Math.min(W*0.92,tx));
+ var sy=Math.max(H*0.47,Math.min(H*0.80,ty));
+ var wish=wishInput.value.trim();
+ boats.push({
+  sx:sx,sy:sy,
+  ex:W*0.63+(Math.random()-0.5)*W*0.10,   /* toward the sun's path on the water */
+  ey:H*0.425,
+  age:0,life:10+Math.random()*3,
+  size:58+Math.random()*16,               /* boat width at launch, px */
+  bob:Math.random()*6.28,
+  wish:wish,
+  rippleT:0
+ });
+ while(boats.length>MAXBOATS)boats.shift();
+ for(var k=0;k<3;k++)ripples.push({x:sx,y:sy+6,r:6+k*10,age:-k*0.22,life:1.8});
+ sent++;
+ hudCount.textContent=String(sent);
+ hud.classList.add('show');
+ hint.style.display='none';
+ splashSound();
+ setTimeout(function(){after.classList.add('show')},1200);
+}
+
+var down=null;
+function isControl(e){return e.target&&(e.target.tagName==='A'||e.target.tagName==='BUTTON'||e.target.tagName==='INPUT')}
+stage.addEventListener('pointerdown',function(e){
+ if(isControl(e))return;
+ down={x:e.clientX,y:e.clientY};
+});
+stage.addEventListener('pointerup',function(e){
+ if(!down)return;
+ if(isControl(e)){down=null;return}
+ launch(e.clientX,e.clientY);
+ down=null;
+});
+stage.addEventListener('pointercancel',function(){down=null});
+wishInput.addEventListener('keydown',function(e){
+ if(e.key==='Enter'){wishInput.blur();launch(W*0.5,H*0.66)}
+});
+
+/* one origami paper boat: cream sails, shaded hull, soft reflection */
+function drawBoat(x,y,w,tilt,alpha){
+ var h=w*0.62;
+ ctx.save();
+ ctx.globalAlpha=alpha;
+ ctx.translate(x,y);
+ ctx.rotate(tilt);
+ /* reflection smudge under the hull */
+ var ref=ctx.createRadialGradient(0,h*0.30,1,0,h*0.30,w*0.62);
+ ref.addColorStop(0,'rgba(255,244,220,0.35)');
+ ref.addColorStop(1,'rgba(255,244,220,0)');
+ ctx.fillStyle=ref;
+ ctx.beginPath();ctx.ellipse(0,h*0.32,w*0.62,h*0.20,0,0,6.29);ctx.fill();
+ /* wake lines trailing behind */
+ ctx.strokeStyle='rgba(255,240,214,0.45)';
+ ctx.lineWidth=Math.max(0.7,w*0.016);
+ ctx.beginPath();
+ ctx.moveTo(-w*0.30,h*0.26);ctx.quadraticCurveTo(-w*0.62,h*0.42,-w*0.95,h*0.40);
+ ctx.moveTo(w*0.30,h*0.26);ctx.quadraticCurveTo(w*0.62,h*0.42,w*0.95,h*0.40);
+ ctx.stroke();
+ /* center sail */
+ ctx.fillStyle='#fffdf6';
+ ctx.beginPath();
+ ctx.moveTo(0,-h*0.62);ctx.lineTo(w*0.30,h*0.05);ctx.lineTo(-w*0.06,h*0.05);
+ ctx.closePath();ctx.fill();
+ /* left sail, a touch shaded */
+ ctx.fillStyle='#f3e3c8';
+ ctx.beginPath();
+ ctx.moveTo(-w*0.02,-h*0.48);ctx.lineTo(-w*0.40,h*0.05);ctx.lineTo(-w*0.08,h*0.05);
+ ctx.closePath();ctx.fill();
+ /* right fold */
+ ctx.fillStyle='#e9d3ae';
+ ctx.beginPath();
+ ctx.moveTo(w*0.06,-h*0.30);ctx.lineTo(w*0.44,h*0.05);ctx.lineTo(w*0.10,h*0.05);
+ ctx.closePath();ctx.fill();
+ /* hull */
+ var hull=ctx.createLinearGradient(0,0,0,h*0.34);
+ hull.addColorStop(0,'#fffaf0');hull.addColorStop(1,'#e2c69c');
+ ctx.fillStyle=hull;
+ ctx.beginPath();
+ ctx.moveTo(-w*0.50,0);ctx.lineTo(w*0.50,0);
+ ctx.lineTo(w*0.30,h*0.30);ctx.lineTo(-w*0.30,h*0.30);
+ ctx.closePath();ctx.fill();
+ /* hull fold line */
+ ctx.strokeStyle='rgba(160,120,70,0.55)';
+ ctx.lineWidth=Math.max(0.6,w*0.014);
+ ctx.beginPath();ctx.moveTo(-w*0.50,0);ctx.lineTo(0,h*0.30);ctx.lineTo(w*0.50,0);ctx.stroke();
+ ctx.restore();
+}
+
+function drawWish(text,x,y,alpha,scale){
+ if(!text||alpha<=0)return;
+ ctx.save();
+ ctx.globalAlpha=alpha;
+ ctx.textAlign='center';
+ var fs=Math.max(12,19*scale);
+ ctx.font='italic 600 '+fs+'px Georgia,serif';
+ while(ctx.measureText(text).width>W*0.86&&fs>11){fs-=1;ctx.font='italic 600 '+fs+'px Georgia,serif'}
+ ctx.shadowColor='rgba(90,40,0,0.9)';ctx.shadowBlur=8;
+ ctx.fillStyle='#fff8ec';
+ ctx.fillText(text,x,y);
+ ctx.restore();
+}
+
+var last=performance.now();
+function frame(now){
+ var dt=Math.min(0.05,(now-last)/1000);last=now;
+ ctx.clearRect(0,0,W,H);
+
+ for(var i=0;i<motes.length;i++){
+  var m=motes[i];m.p+=dt*m.s;
+  ctx.globalAlpha=0.10+0.35*Math.abs(Math.sin(m.p));
+  ctx.fillStyle='#ffe9bd';
+  ctx.beginPath();ctx.arc(m.x*W,m.y*H,m.r,0,6.29);ctx.fill();
+ }
+ ctx.globalAlpha=1;
+
+ /* expanding ripple rings */
+ for(var r=ripples.length-1;r>=0;r--){
+  var rp=ripples[r];rp.age+=dt;
+  if(rp.age<0)continue;
+  var rf=rp.age/rp.life;
+  if(rf>=1){ripples.splice(r,1);continue}
+  var rr=rp.r+rf*64;
+  ctx.globalAlpha=(1-rf)*0.5;
+  ctx.strokeStyle='#fff0d4';
+  ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.ellipse(rp.x,rp.y,rr,rr*0.30,0,0,6.29);ctx.stroke();
+ }
+ ctx.globalAlpha=1;
+
+ for(var k=boats.length-1;k>=0;k--){
+  var b=boats[k];b.age+=dt;
+  var f=b.age/b.life;
+  if(f>=1){boats.splice(k,1);continue}
+  var e=f*f*(3-2*f);                        /* gentle ease along the sail-away */
+  var x=b.sx+(b.ex-b.sx)*e+Math.sin(b.bob+now*0.0006)*6*(1-f);
+  var y=b.sy+(b.ey-b.sy)*e;
+  var scale=1-f*0.88;                       /* shrinks into the sunset */
+  var bobY=Math.sin(b.bob+now*0.0022)*3.2*scale;
+  var tilt=Math.sin(b.bob+now*0.0016)*0.045;
+  var alpha=f>0.82?Math.max(0,1-(f-0.82)/0.18):1;
+  /* the boat leaves little rings as it goes */
+  b.rippleT-=dt;
+  if(b.rippleT<=0&&f<0.85){
+   ripples.push({x:x,y:y+b.size*scale*0.22,r:4+b.size*scale*0.3,age:0,life:1.6});
+   b.rippleT=0.55;
+  }
+  drawBoat(x,y+bobY,b.size*scale,tilt,alpha);
+  /* the wish rides above the boat, then fades into the light */
+  var wishAlpha=b.wish?Math.min(1,b.age/0.8)*Math.max(0,1-Math.max(0,f-0.45)/0.35):0;
+  drawWish(b.wish,x,y+bobY-b.size*scale*0.62-14,wishAlpha,Math.max(0.55,scale));
+ }
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* share the boat: native share sheet, clipboard fallback */
+(function(){
+ var btn=document.getElementById('shareBtn');
+ btn.addEventListener('click',function(e){
+  e.stopPropagation();
+  var url='https://geemondc.github.io/send-a-boat/';
+  var text='Send a little boat — write a wish and float it into the sunset.';
+  function copied(){
+   var old=btn.textContent;btn.textContent='✓ Link copied';
+   setTimeout(function(){btn.textContent=old},2200);
+  }
+  if(navigator.share){
+   navigator.share({title:'Send a Little Boat',text:text,url:url}).catch(function(){});
+  }else if(navigator.clipboard&&navigator.clipboard.writeText){
+   navigator.clipboard.writeText(text+' '+url).then(copied).catch(function(){});
+  }
+ });
+})();
+
+/* music: Day Dreamin' with U, tap to play/pause, loops, never autoplays, never launches a boat */
+(function(){
+ var song=document.getElementById('song'),btn=document.getElementById('musicBtn');
+ function sync(){
+  var on=!song.paused;
+  btn.classList.toggle('on',on);
+  btn.setAttribute('aria-pressed',on?'true':'false');
+  btn.setAttribute('aria-label',on?"Pause Day Dreamin' with U":"Play Day Dreamin' with U");
+  btn.textContent=on?"❚❚ Day Dreamin' with U":"♪ Day Dreamin' with U";
+ }
+ btn.addEventListener('click',function(e){
+  e.stopPropagation();
+  if(song.paused){var pr=song.play();if(pr)pr.catch(sync);}
+  else song.pause();
+ });
+ song.addEventListener('play',sync);
+ song.addEventListener('pause',sync);
+ sync();
+})();
+})();
+</script></body></html>
