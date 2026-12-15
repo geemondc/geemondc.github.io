@@ -39,6 +39,37 @@
     background:linear-gradient(180deg,#ffe9b0,#f5a83d);border:2px solid rgba(255,240,200,.85);border-radius:999px;padding:13px 30px;
     box-shadow:0 8px 28px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.7)}
   #sendCard:active{transform:scale(.97)}
+
+  /* Dec 13: sealed-envelope arrival — card pops/rises out, then the cake */
+  #envOverlay{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+    background:radial-gradient(90% 70% at 50% 38%,rgb(89,48,74),rgb(22,13,18) 78%);transition:opacity .55s ease}
+  #envOverlay.gone{opacity:0;pointer-events:none}
+  .bc-envwrap{perspective:1100px;margin-top:40px}
+  .bc-envelope{position:relative;width:min(92vw,430px);aspect-ratio:1.55;background:linear-gradient(160deg,#7a3b4f,#59304a 55%,#3a2138);
+    border:2px solid #d9a441;border-radius:10px;box-shadow:0 30px 60px rgba(0,0,0,.55),inset 0 0 0 6px #3a2138,inset 0 0 0 8px rgba(217,164,65,.55)}
+  .bc-flap{position:absolute;left:0;right:0;top:0;height:56%;background:linear-gradient(180deg,#8a4658,#59304a);
+    clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:50% 0;transition:transform .85s ease;z-index:3}
+  .bc-risecard{position:absolute;left:7%;right:7%;top:9%;height:82%;z-index:2;background:#ffffff;color:#111111;border-radius:6px;
+    box-shadow:0 14px 34px rgba(0,0,0,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:14px 18px;opacity:0;transform:translateY(6%) scale(.97);pointer-events:none}
+  .bc-risecard b{font-size:21px;font-weight:500;line-height:1.3}.bc-risecard span{margin-top:8px;font-style:italic;font-size:14px}
+  .bc-pocket{position:absolute;left:0;right:0;bottom:0;height:64%;z-index:3;pointer-events:none;border-radius:0 0 10px 10px;
+    clip-path:polygon(0 16%,50% 56%,100% 16%,100% 100%,0 100%);
+    background:linear-gradient(to top right,transparent 49.6%,rgba(217,164,65,.35) 50%,transparent 50.6%),
+      linear-gradient(to top left,transparent 49.6%,rgba(217,164,65,.35) 50%,transparent 50.6%),
+      linear-gradient(160deg,#7a3b4f,#59304a 55%,#3a2138)}
+  .bc-inscription{position:absolute;left:0;right:0;bottom:15%;text-align:center;font-style:italic;font-size:20px;color:#f6e7c4;z-index:4;transition:opacity .35s ease}
+  .bc-tofrom{position:absolute;left:0;right:0;bottom:5.5%;text-align:center;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#e8c9b8;z-index:4;transition:opacity .35s ease}
+  .bc-seal{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);z-index:5;width:92px;height:92px;border-radius:50%;
+    border:none;cursor:pointer;padding:0;font-size:38px;background:radial-gradient(circle at 36% 30%,#fffaf0,#f3e3c2 55%,#dfc48f);
+    box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 34px 6px rgba(240,205,126,.45);transition:opacity .5s ease}
+  .bc-seal:active{transform:translate(-50%,-50%) scale(.96)}
+  .bc-tap{letter-spacing:.22em;text-transform:uppercase;color:#f0cd7e;text-align:center;font-size:13px}
+  #envOverlay.opening .bc-flap{transform:rotateX(178deg);z-index:1}
+  #envOverlay.opening .bc-seal{opacity:0;pointer-events:none}
+  #envOverlay.opening .bc-inscription,#envOverlay.opening .bc-tofrom{opacity:0}
+  #envOverlay.opening .bc-risecard{animation:bcCardPop1213 .85s cubic-bezier(.25,.7,.3,1) .35s both}
+  @keyframes bcCardPop1213{0%{opacity:0;transform:translateY(6%) scale(.97)}18%{opacity:1}100%{opacity:1;transform:translateY(-54%) scale(1)}}
   #privacy{font-size:11.5px;color:rgba(255,240,214,.75);text-shadow:0 1px 6px rgba(0,0,0,.95);max-width:520px;line-height:1.35}
 </style>
 </head>
@@ -51,6 +82,18 @@
   </div>
 </div>
 <div id="dark"></div>
+<div id="envOverlay">
+  <div class="bc-envwrap"><div class="bc-envelope">
+    <div class="bc-flap"></div>
+    <div class="bc-risecard" aria-hidden="true"><b>Happy Birthday, Taylor!</b><span>make a wish…</span></div>
+    <div class="bc-pocket" aria-hidden="true"></div>
+    <div class="bc-inscription">A birthday wish for you</div>
+    <div class="bc-tofrom">To <b>Taylor</b> · From <b>Casey</b></div>
+    <button class="bc-seal" id="bcSeal" type="button" aria-label="Open the envelope">🎂</button>
+  </div></div>
+  <div class="bc-tap" id="bcTap">Tap the seal</div>
+</div>
+
 
 <div id="celebrate" aria-live="polite">
   <div class="big">Happy Birthday, Taylor!</div>
@@ -235,7 +278,7 @@ function micBreath(dt){
 }
 
 /* ---- hold-to-blow fallback ---- */
-function down(e){ if(e.target===micBtn||e.target===relightBtn||e.target.id==='sendCard') return; holding=true; }
+function down(e){ if(e.target===micBtn||e.target===relightBtn||e.target.id==='sendCard') return; if(e.target.closest&&e.target.closest('#envOverlay')) return; holding=true; }
 function up(){ holding=false; }
 window.addEventListener('pointerdown',down);
 window.addEventListener('pointerup',up);
@@ -370,5 +413,20 @@ window.__blowState=function(){
 };
 })();
 </script>
+
+<script>
+(function(){
+  var ov=document.getElementById('envOverlay');
+  if(/[?&]sim=blow/.test(location.search)){ov.style.display='none';return;}
+  document.getElementById('bcSeal').addEventListener('click',function(){
+    if(ov.classList.contains('opening'))return;
+    ov.classList.add('opening');
+    document.getElementById('bcTap').textContent='And inside…';
+    setTimeout(function(){ov.classList.add('gone');
+      setTimeout(function(){ov.style.display='none';},600);},1350);
+  });
+})();
+</script>
+<a href="../little-things/" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()" style="position:fixed;top:14px;left:14px;z-index:9999;padding:9px 16px;border-radius:999px;background:rgba(10,14,28,.72);border:1px solid rgba(255,205,110,.85);color:#fff;font:600 15px system-ui,sans-serif;text-decoration:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)">← Little Things</a>
 </body>
 </html>
