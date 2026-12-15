@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Make a Wish — Little Things We Used to Do</title>
+<meta name="description" content="Tap and blow the dandelion seeds into the sunset. Make a wish — a little thing we used to do.">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#f7b955;font-family:Georgia,'Times New Roman',serif}
+#stage{position:fixed;inset:0;touch-action:none;cursor:pointer}
+#painting{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 62%}
+#fx{position:absolute;inset:0;width:100%;height:100%}
+#title{position:absolute;top:max(22px,env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff8ec;
+ text-shadow:0 2px 14px rgba(120,60,0,.75),0 1px 3px rgba(0,0,0,.55);pointer-events:none;padding:0 20px}
+#title h1{font-size:clamp(32px,8.5vw,48px);font-weight:600;letter-spacing:.5px}
+#title p{font-size:clamp(14px,4vw,18px);font-style:italic;opacity:.97;margin-top:4px}
+#hint{position:absolute;left:0;right:0;bottom:53%;text-align:center;color:#fff8ec;font-size:clamp(17px,4.8vw,22px);
+ font-style:italic;text-shadow:0 2px 12px rgba(90,45,0,.9),0 1px 3px rgba(0,0,0,.6);pointer-events:none;transition:opacity .8s;animation:mwPulse 2.6s ease-in-out infinite}
+@keyframes mwPulse{0%,100%{opacity:.78}50%{opacity:1}}
+#hud{position:absolute;top:max(100px,calc(env(safe-area-inset-top) + 88px));left:50%;transform:translateX(-50%);
+ background:rgba(90,48,8,.5);color:#fff8ec;border:1px solid rgba(255,236,190,.65);border-radius:999px;
+ padding:8px 18px;font-size:17px;letter-spacing:.4px;opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap}
+#hud.show{opacity:1}
+#hud b{color:#ffe1a0}
+#after{position:absolute;left:0;right:0;bottom:max(24px,env(safe-area-inset-bottom));text-align:center;
+ pointer-events:none;padding:0 16px}
+#after .wish,#after .doors,#after .again{opacity:0;transform:translateY(14px);transition:opacity .9s,transform .9s}
+#after.show .wish,#after.show .doors,#after.show .again{opacity:1;transform:none}
+#after.show .doors a,#after.show .doors button{pointer-events:auto}
+#after .wish{color:#fff8ec;font-size:clamp(21px,5.8vw,29px);font-style:italic;
+ text-shadow:0 2px 14px rgba(90,45,0,.95),0 1px 3px rgba(0,0,0,.6);margin-bottom:13px}
+#after .doors{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+#after .send{display:inline-block;background:linear-gradient(180deg,#f6c453,#e09a2b);color:#3a2403;text-decoration:none;
+ font-family:Georgia,serif;font-size:16.5px;font-weight:700;padding:13px 22px;border-radius:999px;
+ box-shadow:0 6px 22px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.6)}
+#shareBtn{display:inline-block;background:rgba(70,38,8,.62);color:#fff8ec;border:1.5px solid rgba(255,236,190,.85);
+ font-family:Georgia,serif;font-size:16.5px;font-weight:700;padding:12px 20px;border-radius:999px;cursor:pointer;
+ box-shadow:0 6px 22px rgba(0,0,0,.35);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);touch-action:manipulation}
+#after .again{color:#fff8ec;font-size:14px;font-style:italic;margin-top:12px;
+ text-shadow:0 1px 8px rgba(90,45,0,.95)}
+#musicBtn{position:relative;z-index:5;display:inline-flex;margin-bottom:12px;pointer-events:auto;align-items:center;min-height:44px;padding:10px 15px;border-radius:999px;background:rgba(70,38,8,.66);color:#fff8ec;border:1px solid rgba(255,224,160,.9);font:600 15px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.32);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer;touch-action:manipulation}
+#musicBtn.on{background:#d9a441;color:#2c1a05;border-color:#d9a441}
+</style></head><body>
+<div id="stage">
+ <img id="painting" src="painting.jpg" alt="A fluffy dandelion seed head in a wildflower meadow at golden sunset, seeds floating into the sky">
+ <canvas id="fx"></canvas>
+ <div id="title"><h1>Make a Wish</h1><p>a little thing we used to do</p></div>
+ <div id="hint">Tap and blow…</div>
+ <div id="hud">Wishes made: <b id="hudCount">0</b></div>
+ <div id="after">
+  <button id="musicBtn" aria-pressed="false" aria-label="Play Valley Sunset">♪ Valley Sunset</button>
+  <div class="wish">Make a wish.</div>
+  <div class="doors">
+   <a class="send" href="https://geemondc.github.io/send-a-window/">Send someone a window — $1</a>
+   <button id="shareBtn" type="button">✉ Share this wish</button>
+  </div>
+  <div class="again">tap again, there are always more seeds</div>
+ </div>
+ <audio id="song" src="../porch-swing/song.mp3" loop preload="none"></audio>
+</div>
+<script>
+(function(){
+var stage=document.getElementById('stage'),cv=document.getElementById('fx'),ctx=cv.getContext('2d');
+var hint=document.getElementById('hint'),after=document.getElementById('after');
+var hud=document.getElementById('hud'),hudCount=document.getElementById('hudCount');
+var W,H,DPR;
+function size(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+ cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+size();addEventListener('resize',size);
+
+/* soft breath of a whoosh plus one small chime, made live */
+var AC=null;
+function blowSound(){
+ try{
+  AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+  if(AC.state==='suspended')AC.resume();
+  var t=AC.currentTime;
+  var len=AC.sampleRate*1.6,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0),last=0;
+  for(var i=0;i<len;i++){var white=Math.random()*2-1;last=(last+0.04*white)/1.04;d[i]=last*3.2*Math.sin(Math.PI*i/len)}
+  var src=AC.createBufferSource();src.buffer=buf;
+  var f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=0.7;
+  f.frequency.setValueAtTime(500,t);
+  f.frequency.exponentialRampToValueAtTime(1500,t+0.45);
+  f.frequency.exponentialRampToValueAtTime(650,t+1.6);
+  var ng=AC.createGain();ng.gain.setValueAtTime(0.0001,t);
+  ng.gain.exponentialRampToValueAtTime(0.16,t+0.35);
+  ng.gain.exponentialRampToValueAtTime(0.0001,t+1.6);
+  src.connect(f).connect(ng).connect(AC.destination);src.start(t);
+  var base=880+Math.random()*260;
+  [[base,0.04,1.8],[base*1.5,0.016,1.2],[base*2.02,0.008,0.8]].forEach(function(p){
+   var o=AC.createOscillator(),g=AC.createGain(),st=t+0.25;
+   o.type='sine';o.frequency.value=p[0];
+   g.gain.setValueAtTime(0,st);
+   g.gain.linearRampToValueAtTime(p[1],st+0.02);
+   g.gain.exponentialRampToValueAtTime(0.0001,st+p[2]);
+   o.connect(g).connect(AC.destination);o.start(st);o.stop(st+p[2]+0.05);
+  });
+ }catch(e){}
+}
+
+var seeds=[],wishes=0,MAXSEEDS=240;
+/* a few lazy motes in the sunset light */
+var motes=[];
+for(var i=0;i<26;i++)motes.push({x:Math.random(),y:Math.random()*0.8,
+ r:0.8+Math.random()*1.8,p:Math.random()*6.28,s:0.25+Math.random()*0.6});
+
+function blow(dx,dy){
+ /* seeds leave the painted head, lower center, and float up and to the right;
+    a swipe adds its direction and strength to the breath */
+ var cx=W*0.50,cy=H*0.635;
+ var swipeX=Math.max(-1,Math.min(1,dx/240)),swipeY=Math.max(-1,Math.min(1,dy/240));
+ var n=34+Math.floor(Math.random()*10);
+ for(var i=0;i<n;i++){
+  var a=Math.random()*6.28,r=Math.sqrt(Math.random());
+  seeds.push({
+   x:cx+Math.cos(a)*r*W*0.20,
+   y:cy+Math.sin(a)*r*H*0.085,
+   vx:16+Math.random()*30+swipeX*46,
+   vy:-(30+Math.random()*38)-Math.max(0,-swipeY)*40,
+   size:15+Math.random()*17,              /* seed length, px — big enough to see the fluff */
+   age:0,
+   life:7.5+Math.random()*4,
+   sway:Math.random()*6.28,
+   swayAmp:10+Math.random()*16,
+   rot:-0.5+Math.random()*0.7,
+   spin:(Math.random()-0.5)*0.5,
+   delay:Math.random()*0.55               /* the cloud loosens, it does not explode */
+  });
+ }
+ while(seeds.length>MAXSEEDS)seeds.shift();
+ wishes++;
+ hudCount.textContent=String(wishes);
+ hud.classList.add('show');
+ hint.style.display='none';
+ blowSound();
+ setTimeout(function(){after.classList.add('show')},1500);
+}
+
+var down=null;
+function isControl(e){return e.target&&(e.target.tagName==='A'||e.target.tagName==='BUTTON')}
+stage.addEventListener('pointerdown',function(e){
+ if(isControl(e))return;
+ down={x:e.clientX,y:e.clientY};
+});
+stage.addEventListener('pointerup',function(e){
+ if(!down)return;
+ if(isControl(e)){down=null;return}
+ blow(e.clientX-down.x,e.clientY-down.y);
+ down=null;
+});
+stage.addEventListener('pointercancel',function(){down=null});
+
+/* one dandelion seed: brown teardrop, fine stem, fan of white filaments */
+function drawSeed(s,now){
+ var f=s.age/s.life;
+ var alpha=f<0.06?f/0.06:(f>0.68?Math.max(0,1-(f-0.68)/0.32):1);
+ if(alpha<=0)return;
+ var shrink=1-f*0.55;                       /* smaller as it drifts away */
+ var len=s.size*shrink;
+ var swayX=Math.sin(s.sway+now*0.0011)*s.swayAmp*(0.4+f);
+ ctx.save();
+ ctx.globalAlpha=alpha;
+ ctx.translate(s.x+swayX,s.y);
+ ctx.rotate(s.rot+Math.sin(s.sway+now*0.0008)*0.22);
+
+ /* soft halo so the white fluff reads against the bright sky */
+ var glow=ctx.createRadialGradient(0,-len*0.75,1,0,-len*0.75,len*0.85);
+ glow.addColorStop(0,'rgba(255,248,225,0.18)');
+ glow.addColorStop(1,'rgba(255,248,225,0)');
+ ctx.fillStyle=glow;
+ ctx.beginPath();ctx.arc(0,-len*0.75,len*0.85,0,6.29);ctx.fill();
+
+ /* filaments fanning up from the top of the stem */
+ var topY=-len*0.62,fil=len*0.78;
+ ctx.lineCap='round';
+ for(var i=0;i<25;i++){
+  var t=i/24,ang=-Math.PI/2+(t-0.5)*2.5;
+  var fl=fil*(0.72+0.34*Math.sin(t*Math.PI));
+  var ex=Math.cos(ang)*fl,ey=topY+Math.sin(ang)*fl*0.82;
+  ctx.strokeStyle='rgba(255,252,244,0.75)';
+  ctx.lineWidth=Math.max(0.45,len*0.028);
+  ctx.beginPath();ctx.moveTo(0,topY);
+  ctx.quadraticCurveTo(ex*0.45,topY+(ey-topY)*0.55,ex,ey);
+  ctx.stroke();
+  ctx.fillStyle='rgba(255,255,250,0.8)';
+  ctx.beginPath();ctx.arc(ex,ey,Math.max(0.5,len*0.032),0,6.29);ctx.fill();
+ }
+ /* center puff */
+ var puff=ctx.createRadialGradient(0,topY-fil*0.35,1,0,topY-fil*0.35,fil*0.62);
+ puff.addColorStop(0,'rgba(255,255,252,0.20)');
+ puff.addColorStop(1,'rgba(255,255,252,0)');
+ ctx.fillStyle=puff;
+ ctx.beginPath();ctx.arc(0,topY-fil*0.35,fil*0.62,0,6.29);ctx.fill();
+
+ /* stem down to the seed */
+ ctx.strokeStyle='rgba(250,244,230,0.95)';
+ ctx.lineWidth=Math.max(0.8,len*0.055);
+ ctx.beginPath();ctx.moveTo(0,topY);ctx.lineTo(0,-len*0.08);ctx.stroke();
+
+ /* the little brown seed itself */
+ var seedGrad=ctx.createLinearGradient(0,-len*0.14,0,len*0.16);
+ seedGrad.addColorStop(0,'#8a5a28');seedGrad.addColorStop(1,'#4c2f12');
+ ctx.fillStyle=seedGrad;
+ ctx.beginPath();
+ ctx.moveTo(0,-len*0.14);
+ ctx.bezierCurveTo(len*0.11,-len*0.02,len*0.09,len*0.10,0,len*0.17);
+ ctx.bezierCurveTo(-len*0.09,len*0.10,-len*0.11,-len*0.02,0,-len*0.14);
+ ctx.fill();
+
+ ctx.restore();
+}
+
+var last=performance.now();
+function frame(now){
+ var dt=Math.min(0.05,(now-last)/1000);last=now;
+ ctx.clearRect(0,0,W,H);
+
+ for(var i=0;i<motes.length;i++){
+  var m=motes[i];m.p+=dt*m.s;
+  ctx.globalAlpha=0.14+0.4*Math.abs(Math.sin(m.p));
+  ctx.fillStyle='#fff3d0';
+  ctx.beginPath();ctx.arc(m.x*W,m.y*H,m.r,0,6.29);ctx.fill();
+ }
+ ctx.globalAlpha=1;
+
+ for(var k=seeds.length-1;k>=0;k--){
+  var s=seeds[k];
+  if(s.delay>0){s.delay-=dt;continue}
+  s.age+=dt;
+  var f=s.age/s.life;
+  s.x+=s.vx*dt;
+  s.y+=s.vy*dt*(1-f*0.35);                  /* rise eases as it gets farther */
+  s.vx+=(7-s.vx)*0.12*dt;                   /* breath settles into a gentle rightward drift */
+  s.vy+=(-16-s.vy)*0.10*dt;
+  s.rot+=s.spin*dt;
+  if(s.age>=s.life||s.y<-50||s.x>W+60){seeds.splice(k,1);continue}
+  drawSeed(s,now);
+ }
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* share the wish: native share sheet, clipboard fallback */
+(function(){
+ var btn=document.getElementById('shareBtn');
+ btn.addEventListener('click',function(e){
+  e.stopPropagation();
+  var url='https://geemondc.github.io/make-a-wish/';
+  var text='Make a wish — tap and blow the dandelion seeds into the sunset.';
+  function copied(){
+   var old=btn.textContent;btn.textContent='✓ Link copied';
+   setTimeout(function(){btn.textContent=old},2200);
+  }
+  if(navigator.share){
+   navigator.share({title:'Make a Wish',text:text,url:url}).catch(function(){});
+  }else if(navigator.clipboard&&navigator.clipboard.writeText){
+   navigator.clipboard.writeText(text+' '+url).then(copied).catch(function(){});
+  }
+ });
+})();
+
+/* music: Valley Sunset, tap to play/pause, loops, never autoplays, never blows seeds */
+(function(){
+ var song=document.getElementById('song'),btn=document.getElementById('musicBtn');
+ function sync(){
+  var on=!song.paused;
+  btn.classList.toggle('on',on);
+  btn.setAttribute('aria-pressed',on?'true':'false');
+  btn.setAttribute('aria-label',on?'Pause Valley Sunset':'Play Valley Sunset');
+  btn.textContent=on?'❚❚ Valley Sunset':'♪ Valley Sunset';
+ }
+ btn.addEventListener('click',function(e){
+  e.stopPropagation();
+  if(song.paused){var pr=song.play();if(pr)pr.catch(sync);}
+  else song.pause();
+ });
+ song.addEventListener('play',sync);
+ song.addEventListener('pause',sync);
+ sync();
+})();
+})();
+</script></body></html>
