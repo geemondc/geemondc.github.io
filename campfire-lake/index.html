@@ -5,7 +5,7 @@
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;width:100%;touch-action:none;background:#0a1230;font-family:Georgia,'Cormorant Garamond',serif;color:#fdf6e9}
 #scene{position:fixed;inset:0;overflow:hidden}
-.film{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;will-change:filter,opacity;transition:opacity 1.8s linear}
+.film{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;will-change:opacity;transition:opacity 1.8s linear}
 #photo{z-index:1}#photo2{z-index:2;opacity:0}
 #tint{position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;transition:background 1.2s}
 #glow{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 35%,transparent 45%,rgba(10,5,20,.55) 100%);opacity:0;transition:opacity 1.2s}
@@ -53,7 +53,7 @@ body.menu-hidden #releaseHint{bottom:calc(env(safe-area-inset-bottom) + 76px)}
 #moveMenuBtn{background:transparent;color:#fdf6e9;border:1px solid rgba(253,246,233,.55)}
 #moveMenuBtn.on{background:#d9a441;color:#241610;font-weight:800;border-color:#d9a441}
 </style></head><body>
-<div id="scene"><video class="film" id="photo" src="film.mp4" poster="poster.jpg" autoplay muted playsinline preload="auto" aria-label="Campfire by a lake under the Milky Way with glowing tent"></video><video class="film" id="photo2" src="film.mp4" muted playsinline preload="auto" aria-hidden="true"></video><div id="tint"></div><div id="glow"></div></div>
+<div id="scene"><video class="film" id="photo" src="film.mp4" poster="poster.jpg" autoplay muted playsinline preload="auto" aria-label="Campfire by a lake under the Milky Way with glowing tent"></video><video class="film" id="photo2" src="film.mp4" muted playsinline preload="metadata" aria-hidden="true"></video><div id="tint"></div><div id="glow"></div></div>
 <div id="frame"></div>
 <header><h1>Campfire Lake</h1><p id="phase">starlight</p></header>
 <div id="clock" role="timer" aria-label="Clock. Drag to move."><div class="t" id="clockTime">--:--</div><div class="d" id="clockDate"></div></div>
@@ -67,7 +67,7 @@ body.menu-hidden #releaseHint{bottom:calc(env(safe-area-inset-bottom) + 76px)}
   <div class="hint" id="hint">Clock is locked · tap Move clock to place it</div>
 </div>
 <button id="showMenuBtn">Show menu</button>
-<audio id="song" src="song.mp3" loop preload="none"></audio>
+<audio id="song" src="song.mp3" loop preload="metadata"></audio>
 <button id="musicBtn" aria-pressed="false" aria-label="Play Sleepy Cat">♪ Sleepy Cat</button>
 <script>
 const $=id=>document.getElementById(id);
@@ -87,7 +87,9 @@ const K=[
 [21, .48,.80,-10,[30,40,95],.52,.95,'stars out'],
 [24, .42,.75,-12,[18,28,80],.55,1,'deep night']];
 function lerp(a,b,t){return a+(b-a)*t}
+let gradeKey='';
 function grade(h){
+  const key=Math.round(h*12);if(key===gradeKey)return 0;gradeKey=key;
   let i=0; while(i<K.length-2 && h>=K[i+1][0]) i++;
   const a=K[i],b=K[i+1],t=Math.min(1,Math.max(0,(h-a[0])/(b[0]-a[0])));
   const br=lerp(a[1],b[1],t),sa=lerp(a[2],b[2],t),hu=lerp(a[3],b[3],t);
@@ -193,19 +195,28 @@ applyHide();
 // music: royalty-free Sleepy Cat by Alejandro Magaña (Mixkit), tap to play/pause, loops, never autoplays
 (function(){
   const song=$('song'),btn=$('musicBtn');
+  let busy=false;
   function sync(){
-    const on=!song.paused;
+    const on=!song.paused&&!song.ended;
     btn.classList.toggle('on',on);
     btn.setAttribute('aria-pressed',on?'true':'false');
-    btn.setAttribute('aria-label',on?"Pause Sleepy Cat by Alejandro Magaña":"Play Sleepy Cat by Alejandro Magaña");
-    btn.textContent=on?"❚❚ Sleepy Cat":"♪ Sleepy Cat";
+    btn.setAttribute('aria-label',on?'Pause Sleepy Cat by Alejandro Magaña':'Play Sleepy Cat by Alejandro Magaña');
+    if(!busy)btn.textContent=on?'❚❚ Sleepy Cat':'♪ Sleepy Cat';
   }
-  btn.addEventListener('click',()=>{
-    if(song.paused){const pr=song.play();if(pr)pr.catch(sync);}
-    else song.pause();
+  btn.addEventListener('click',async()=>{
+    if(busy)return;
+    if(!song.paused){song.pause();sync();return;}
+    busy=true;btn.disabled=true;btn.textContent='♪ Loading…';
+    try{
+      if(song.readyState<2)song.load();
+      await song.play();
+    }catch(err){
+      btn.textContent='♪ Tap to try again';
+    }finally{
+      busy=false;btn.disabled=false;sync();
+    }
   });
-  song.addEventListener('play',sync);
-  song.addEventListener('pause',sync);
+  ['play','pause','ended','canplay','error'].forEach(ev=>song.addEventListener(ev,sync));
   sync();
 })();
 addEventListener('resize',applyClock);
