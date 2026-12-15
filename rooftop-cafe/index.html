@@ -50,12 +50,6 @@ button,a.btn{font:600 15px/1.15 -apple-system,BlinkMacSystemFont,'Segoe UI',sans
   <div id="musicMsg" role="status"></div>
 </div>
 <div id="controls">
-  <div class="row"><label for="timeScrub">Time of day</label><input id="timeScrub" type="range" min="0" max="1000" value="0" aria-label="Scrub from sunset to dusk"><span id="timeLabel" style="flex:0 0 52px;text-align:right;color:#f3d9a4">Sunset</span></div>
-  <div class="buttons" role="group" aria-label="Time mode">
-    <button id="liveBtn" type="button" aria-pressed="true">Resume loop</button>
-    <button id="holdBtn" type="button" aria-pressed="false">Hold</button>
-    <button id="realBtn" type="button" aria-pressed="false">Real time</button>
-  </div>
   <div class="row"><label for="size">Clock size</label><input id="size" type="range" min="34" max="72" value="44"></div>
   <div class="buttons">
     <button id="moveBtn" type="button">Move clock</button>
@@ -65,7 +59,7 @@ button,a.btn{font:600 15px/1.15 -apple-system,BlinkMacSystemFont,'Segoe UI',sans
     
     <a class="btn browse" href="https://thelivingphotos.com/envelopes.html">Browse more cards</a>
   </div>
-  <div class="hint" id="hint">Tap ♪ for music</div>
+  <div class="hint" id="hint">Sunset stays — tap ♪ for music</div>
 </div>
 <button id="showMenuBtn" type="button">Show menu</button>
 <audio id="song" src="song.mp3" loop preload="none"></audio>
@@ -75,94 +69,15 @@ button,a.btn{font:600 15px/1.15 -apple-system,BlinkMacSystemFont,'Segoe UI',sans
 function $(id){return document.getElementById(id);}
 function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
 
-/* Film time control: Live loop at real-time speed (1.0x), Hold at a chosen
-   sunset->dusk moment, or Real time (local hour mapped across the film,
-   held and refreshed each minute). Choice persists. Music/clock untouched. */
+/* Constant sunset film: motion only, lighting never changes. Real-time loop. */
 film.muted=true;
-var timeMode=store('rtc-mode')||'live';
-if(['live','hold','real'].indexOf(timeMode)<0)timeMode='live';
-var savedPos=parseFloat(store('rtc-pos'));
-if(!(savedPos>=0&&savedPos<=1))savedPos=0;
-var scrubbing=false;
-function clamp01(v){return Math.max(0,Math.min(1,v));}
-function filmFrac(){return film.duration?clamp01(film.currentTime/film.duration):savedPos;}
-function seekFrac(f){
-  f=clamp01(f);savedPos=f;
-  if(film.duration&&isFinite(film.duration)){
-    try{film.currentTime=Math.min(f*film.duration,Math.max(0,film.duration-0.05));}catch(e){}
-  }
-  syncScrub(f);
-}
-function syncScrub(f){
-  if(f===undefined)f=filmFrac();
-  if(!scrubbing)$('timeScrub').value=Math.round(clamp01(f)*1000);
-  $('timeLabel').textContent=f<0.34?'Sunset':(f<0.72?'Golden':'Dusk');
-}
-function realFrac(){
-  var now=new Date(),h=now.getHours()+now.getMinutes()/60+now.getSeconds()/3600;
-  return clamp01((h-8)/12); /* 8 AM = sunset start, 8 PM = dusk, held outside */
-}
-function playFilm(){
-  if(timeMode!=='live')return;
-  film.playbackRate=1.0;
-  var p=film.play();if(p&&p.catch)p.catch(function(){});
-}
-function applyMode(mode,seek){
-  timeMode=mode;store('rtc-mode',mode);
-  $('liveBtn').classList.toggle('on',mode==='live');
-  $('holdBtn').classList.toggle('on',mode==='hold');
-  $('realBtn').classList.toggle('on',mode==='real');
-  $('liveBtn').setAttribute('aria-pressed',mode==='live'?'true':'false');
-  $('holdBtn').setAttribute('aria-pressed',mode==='hold'?'true':'false');
-  $('realBtn').setAttribute('aria-pressed',mode==='real'?'true':'false');
-  if(mode==='live'){
-    if(seek!==undefined)seekFrac(seek);
-    playFilm();
-    $('hint').textContent='Looping — sunset to dusk · Tap ♪ for music';
-  }else if(mode==='hold'){
-    film.pause();
-    seekFrac(seek!==undefined?seek:filmFrac());
-    store('rtc-pos',String(savedPos));
-    $('hint').textContent='Held at this moment — slide to choose another';
-  }else{
-    film.pause();
-    seekFrac(realFrac());
-    $('hint').textContent='Real time — the view follows your clock';
-  }
-}
-$('liveBtn').addEventListener('click',function(){applyMode('live');});
-$('holdBtn').addEventListener('click',function(){applyMode('hold');});
-$('realBtn').addEventListener('click',function(){applyMode('real');});
-$('timeScrub').addEventListener('pointerdown',function(){scrubbing=true;});
-$('timeScrub').addEventListener('input',function(e){
-  scrubbing=true;
-  applyMode('hold',parseInt(e.target.value,10)/1000);
-});
-$('timeScrub').addEventListener('change',function(e){
-  scrubbing=false;
-  store('rtc-pos',String(clamp01(parseInt(e.target.value,10)/1000)));
-  syncScrub();
-});
-window.addEventListener('pointerup',function(){scrubbing=false;});
-film.addEventListener('timeupdate',function(){if(timeMode==='live')syncScrub();});
-film.addEventListener('loadedmetadata',function(){
-  if(timeMode==='hold')applyMode('hold',savedPos);
-  else if(timeMode==='real')applyMode('real');
-  else{seekFrac(savedPos);playFilm();}
-});
-film.addEventListener('ended',function(){if(timeMode==='live'){film.currentTime=0;playFilm();}});
-applyMode(timeMode,timeMode==='hold'?savedPos:undefined);
-setInterval(function(){
-  if(document.hidden)return;
-  if(timeMode==='live'&&film.paused)playFilm();
-  if(timeMode==='real')seekFrac(realFrac());
-},30000);
-document.addEventListener('visibilitychange',function(){
-  if(document.hidden)return;
-  if(timeMode==='live')playFilm();
-  if(timeMode==='real')seekFrac(realFrac());
-});
-
+film.playbackRate=1.0;
+function playFilm(){film.playbackRate=1.0;var p=film.play();if(p&&p.catch)p.catch(function(){});}
+film.addEventListener('loadedmetadata',playFilm);
+film.addEventListener('ended',function(){film.currentTime=0;playFilm();});
+setInterval(function(){if(!document.hidden&&film.paused)playFilm();},30000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)playFilm();});
+playFilm();
 
 /* Music: royalty-free "Romantic" by Francisco Alvear (Mixkit), looped. Plain play/pause. */
 function syncMusic(){
@@ -205,7 +120,7 @@ $('moveBtn').addEventListener('click',function(){
   clock.classList.toggle('moving',moveMode);
   $('moveBtn').textContent=moveMode?'🔒 Lock clock':'Move clock';
   $('moveBtn').classList.toggle('on',moveMode);
-  $('hint').textContent=moveMode?'Drag the clock where you want it, then Lock clock':'Tap ♪ for music';
+  $('hint').textContent=moveMode?'Drag the clock where you want it, then Lock clock':'Sunset stays — tap ♪ for music';
 });
 clock.addEventListener('pointerdown',function(e){
   if(!moveMode)return;
