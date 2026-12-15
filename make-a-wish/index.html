@@ -47,7 +47,7 @@ html,body{height:100%;overflow:hidden;background:#f7b955;font-family:Georgia,'Ti
  <div id="hint">Tap and blow…</div>
  <div id="hud">Wishes made: <b id="hudCount">0</b></div>
  <div id="after">
-  <button id="musicBtn" aria-pressed="false" aria-label="Play Valley Sunset">♪ Valley Sunset</button>
+  <button id="musicBtn" aria-pressed="false" aria-label="Play Serene Moments">♪ Serene Moments</button>
   <div class="wish">Make a wish.</div>
   <div class="doors">
    <a class="send" href="https://geemondc.github.io/send-a-window/">Send someone a window — $1</a>
@@ -55,7 +55,7 @@ html,body{height:100%;overflow:hidden;background:#f7b955;font-family:Georgia,'Ti
   </div>
   <div class="again">tap again, there are always more seeds</div>
  </div>
- <audio id="song" src="../porch-swing/song.mp3" loop preload="none"></audio>
+ <audio id="song" src="../northern-lights/song.mp3" loop preload="none"></audio>
 </div>
 <script>
 (function(){
@@ -103,27 +103,36 @@ var motes=[];
 for(var i=0;i<26;i++)motes.push({x:Math.random(),y:Math.random()*0.8,
  r:0.8+Math.random()*1.8,p:Math.random()*6.28,s:0.25+Math.random()*0.6});
 
+function headGeom(){
+ /* map the painted head through object-fit:cover, object-position:center 62% */
+ var sc=Math.max(W/900,H/1600),dw=900*sc,dh=1600*sc;
+ var ox=(W-dw)/2,oy=(H-dh)*0.62;
+ return {cx:ox+dw*0.50,cy:oy+dh*0.63,rx:dw*0.315,ry:dh*0.150};
+}
 function blow(dx,dy){
- /* seeds leave the painted head, lower center, and float up and to the right;
-    a swipe adds its direction and strength to the breath */
- var cx=W*0.50,cy=H*0.635;
+ /* seeds detach from the surface of the painted head, pop outward,
+    then the wind takes them up and to the right — brisk, not slow motion */
+ var g=headGeom();
  var swipeX=Math.max(-1,Math.min(1,dx/240)),swipeY=Math.max(-1,Math.min(1,dy/240));
- var n=34+Math.floor(Math.random()*10);
+ var n=38+Math.floor(Math.random()*12);
  for(var i=0;i<n;i++){
-  var a=Math.random()*6.28,r=Math.sqrt(Math.random());
+  /* bias to the top and right of the head, where the wind pulls them off */
+  var a=(-165+Math.random()*190)*Math.PI/180;
+  var r=0.45+0.55*Math.sqrt(Math.random());
+  var px=g.cx+Math.cos(a)*r*g.rx, py=g.cy+Math.sin(a)*r*g.ry;
+  var pop=34+Math.random()*46;
   seeds.push({
-   x:cx+Math.cos(a)*r*W*0.20,
-   y:cy+Math.sin(a)*r*H*0.085,
-   vx:16+Math.random()*30+swipeX*46,
-   vy:-(30+Math.random()*38)-Math.max(0,-swipeY)*40,
-   size:15+Math.random()*17,              /* seed length, px — big enough to see the fluff */
+   x:px,y:py,
+   vx:Math.cos(a)*pop+42+Math.random()*44+swipeX*70,
+   vy:Math.sin(a)*pop*0.7-(78+Math.random()*62)-Math.max(0,-swipeY)*60,
+   size:13+Math.random()*11,
    age:0,
-   life:7.5+Math.random()*4,
+   life:4+Math.random()*2,
    sway:Math.random()*6.28,
-   swayAmp:10+Math.random()*16,
+   swayAmp:6+Math.random()*9,
    rot:-0.5+Math.random()*0.7,
-   spin:(Math.random()-0.5)*0.5,
-   delay:Math.random()*0.55               /* the cloud loosens, it does not explode */
+   spin:(Math.random()-0.5)*0.7,
+   delay:Math.random()*0.35
   });
  }
  while(seeds.length>MAXSEEDS)seeds.shift();
@@ -132,7 +141,7 @@ function blow(dx,dy){
  hud.classList.add('show');
  hint.style.display='none';
  blowSound();
- setTimeout(function(){after.classList.add('show')},1500);
+ setTimeout(function(){after.classList.add('show')},1200);
 }
 
 var down=null;
@@ -164,7 +173,7 @@ function drawSeed(s,now){
 
  /* soft halo so the white fluff reads against the bright sky */
  var glow=ctx.createRadialGradient(0,-len*0.75,1,0,-len*0.75,len*0.85);
- glow.addColorStop(0,'rgba(255,248,225,0.18)');
+ glow.addColorStop(0,'rgba(255,248,225,0.30)');
  glow.addColorStop(1,'rgba(255,248,225,0)');
  ctx.fillStyle=glow;
  ctx.beginPath();ctx.arc(0,-len*0.75,len*0.85,0,6.29);ctx.fill();
@@ -229,8 +238,8 @@ function frame(now){
   var f=s.age/s.life;
   s.x+=s.vx*dt;
   s.y+=s.vy*dt*(1-f*0.35);                  /* rise eases as it gets farther */
-  s.vx+=(7-s.vx)*0.12*dt;                   /* breath settles into a gentle rightward drift */
-  s.vy+=(-16-s.vy)*0.10*dt;
+  s.vx+=(52-s.vx)*0.22*dt;                   /* breath settles into a gentle rightward drift */
+  s.vy+=(-58-s.vy)*0.18*dt;
   s.rot+=s.spin*dt;
   if(s.age>=s.life||s.y<-50||s.x>W+60){seeds.splice(k,1);continue}
   drawSeed(s,now);
@@ -258,19 +267,19 @@ requestAnimationFrame(frame);
  });
 })();
 
-/* music: Valley Sunset, tap to play/pause, loops, never autoplays, never blows seeds */
+/* music: Serene Moments, tap to play/pause, loops, never autoplays, never blows seeds */
 (function(){
  var song=document.getElementById('song'),btn=document.getElementById('musicBtn');
  function sync(){
   var on=!song.paused;
   btn.classList.toggle('on',on);
   btn.setAttribute('aria-pressed',on?'true':'false');
-  btn.setAttribute('aria-label',on?'Pause Valley Sunset':'Play Valley Sunset');
-  btn.textContent=on?'❚❚ Valley Sunset':'♪ Valley Sunset';
+  btn.setAttribute('aria-label',on?'Pause Serene Moments':'Play Serene Moments');
+  btn.textContent=on?'❚❚ Serene Moments':'♪ Serene Moments';
  }
  btn.addEventListener('click',function(e){
   e.stopPropagation();
-  if(song.paused){var pr=song.play();if(pr)pr.catch(sync);}
+  if(song.paused){if(song.readyState===0)song.load();var pr=song.play();if(pr)pr.catch(sync);}
   else song.pause();
  });
  song.addEventListener('play',sync);
