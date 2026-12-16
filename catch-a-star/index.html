@@ -39,10 +39,10 @@ html,body{height:100%;overflow:hidden;background:#101a3d;font-family:Georgia,'Ti
 #musicBtn{position:relative;z-index:5;display:inline-flex;margin-top:10px;pointer-events:auto;align-items:center;min-height:44px;padding:10px 15px;border-radius:999px;background:rgba(16,24,64,.66);color:#fff8ec;border:1px solid rgba(255,224,160,.9);font:600 15px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.32);backdrop-filter:blur(6px);cursor:pointer;touch-action:manipulation}
 #musicBtn.on{background:#d9a441;color:#2c1a05;border-color:#d9a441}
 .topPill{position:fixed;top:14px;z-index:9999;padding:9px 16px;border-radius:999px;background:rgba(10,14,28,.72);border:1px solid rgba(255,205,110,.85);color:#fff;font:600 15px system-ui,sans-serif;text-decoration:none;backdrop-filter:blur(6px);cursor:pointer}
-@media (min-aspect-ratio:2/3){#painting{object-position:center 82%}#hint{bottom:30%}}
+@media (min-aspect-ratio:1/1){#hint{bottom:42%}}
 </style></head><body>
 <div id="stage">
- <img id="painting" src="painting.jpg" alt="A glass jar glowing in a wildflower meadow under a starry night sky, a falling star arcing toward it">
+ <picture><source media="(min-aspect-ratio:1/1)" srcset="painting-wide.jpg"><img id="painting" src="painting.jpg" alt="A glass jar glowing in a wildflower meadow under a starry night sky, a falling star arcing toward it"></picture>
  <canvas id="fx"></canvas>
  <div id="title"><h1>Catch a Star</h1><p>a little thing we used to do</p><button id="musicBtn" aria-pressed="false" aria-label="Play Relax Beat">♪ Relax Beat</button></div>
  <div id="hint">Tap the sky…</div>
@@ -51,7 +51,7 @@ html,body{height:100%;overflow:hidden;background:#101a3d;font-family:Georgia,'Ti
   <div class="wish">Make a wish.</div>
   <input id="wishInput" maxlength="60" placeholder="write your wish…" autocomplete="off">
   <div class="doors">
-   <a class="send" href="https://thelivingphotos.com/envelopes.html?pick=lighthouse#sendcard">Send someone a window — $1</a>
+   <a class="send" href="https://thelivingphotos.com/envelopes.html?pick=catchastar#sendcard">Send someone this toy — $1</a>
    <button id="shareBtn" type="button">✉ Send this</button>
   </div>
   <div class="again">tap the sky again, there are always more stars</div>
@@ -71,9 +71,14 @@ function size(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c
 size();addEventListener('resize',size);
 var q=new URLSearchParams(location.search);if(q.get('wish'))wishInput.value=q.get('wish').slice(0,60);
 
-function jarGeom(){/* painting 900x1350, jar mouth ~ (0.50,0.665), jar center (0.50,0.72), bottom ~0.775; wide cover crop at 82% keeps full jar above wish controls */
- var sc=Math.max(W/900,H/1350),dw=900*sc,dh=1350*sc,ox=(W-dw)/2,oy=(H-dh)*((W/H>2/3)?.82:.5);
- return {mx:ox+0.50*dw,my:oy+0.665*dh,cx:ox+0.50*dw,cy:oy+0.72*dh,r:0.075*dw};
+function jarGeom(){
+ if(W>=H){/* wide painting 1920x1080: jar mouth (0.50,0.648), center (0.50,0.731), bottom ~0.776, sky fills top half */
+  var sc=Math.max(W/1920,H/1080),dw=1920*sc,dh=1080*sc,ox=(W-dw)/2,oy=(H-dh)/2;
+  return {mx:ox+0.50*dw,my:oy+0.648*dh,cx:ox+0.50*dw,cy:oy+0.731*dh,r:0.042*dw};
+ }
+ /* portrait painting 900x1350, jar mouth ~ (0.50,0.665), jar center (0.50,0.72), bottom ~0.775 */
+ var sc2=Math.max(W/900,H/1350),dw2=900*sc2,dh2=1350*sc2,ox2=(W-dw2)/2,oy2=(H-dh2)*.5;
+ return {mx:ox2+0.50*dw2,my:oy2+0.665*dh2,cx:ox2+0.50*dw2,cy:oy2+0.72*dh2,r:0.075*dw2};
 }
 var AC=null;
 function chime(){
@@ -89,9 +94,17 @@ var stars=[],sparks=[],caught=0,glow=0,glowTarget=0;
 var motes=[];for(var i=0;i<30;i++)motes.push({x:Math.random(),y:Math.random()*.75,r:.8+Math.random()*1.6,p:Math.random()*6.28,s:.3+Math.random()*.7});
 function launch(x,y){
  var j=jarGeom();
- x=Math.max(30,Math.min(W-30,x));y=Math.max(60,Math.min(H*.52,y));
- stars.push({x0:x,y0:y,cx:(x+j.mx)/2+(x<j.mx?-40:40),cy:Math.min(y,j.my)-H*.16,t:0,dur:1.5+Math.random()*.4,trail:[]});
- hint.style.opacity='0';
+ /* Clicking at or under the jar still catches: the star appears up in the
+    sky on the clicked side and arcs down into the mouth, instead of
+    starting below the mouth and flying up. */
+ if(y>j.my-30){
+  var side=(x<j.mx)?-1:1;
+  x=j.mx+side*Math.max(W*.24,180);
+  y=Math.max(70,j.my-H*.42);
+ }
+ x=Math.max(30,Math.min(W-30,x));y=Math.max(50,Math.min(j.my-40,y));
+ stars.push({x0:x,y0:y,cx:(x+j.mx)/2+(x<j.mx?-40:40),cy:Math.max(36,Math.min(y,j.my)-H*.15),t:0,dur:1.5+Math.random()*.4,trail:[]});
+ hint.style.animation='none';hint.style.opacity='0';
 }
 stage.addEventListener('pointerdown',function(e){
  if(e.target.closest('a,button,input'))return;
@@ -155,4 +168,6 @@ function share(){
  b.addEventListener('click',function(e){e.stopPropagation();share()});});
 wishInput.addEventListener('pointerdown',function(e){e.stopPropagation()});
 })();
-</script></body></html>
+</script><script>/* toy-card embed: hide store chrome inside the envelope */
+if(new URLSearchParams(location.search).get('embed')){var st=document.createElement('style');st.textContent='.topPill,#topShare,#ltShareBtn,#after,#send,#sendCard,#cta,a[href*="little-things"],a[href*="todays-toys"]{display:none!important}';document.head.appendChild(st);}</script>
+</body></html>
