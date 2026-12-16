@@ -14,8 +14,9 @@
 <meta name="description" content="Spin a rainbow pinwheel in a sunny flower meadow — swipe, tap, or make some noise. A little thing we used to do.">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;background:#6fb7e8;font-family:Georgia,'Times New Roman',serif}
+html,body{height:100%;overflow:hidden;background:linear-gradient(180deg,#5ea9e6 0%,#9fd3f2 34%,#cfe8c9 58%,#5d8f3e 100%);font-family:Georgia,'Times New Roman',serif}
 #stage{position:fixed;inset:0;touch-action:none;cursor:pointer}
+#backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;filter:blur(22px) saturate(1.15) brightness(.94);transform:scale(1.08);opacity:.72}
 #painting{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 18%}
 #fx{position:absolute;inset:0;width:100%;height:100%}
 #title{position:absolute;top:44%;left:0;right:0;text-align:center;color:#fff;text-shadow:0 2px 14px rgba(20,70,40,.85),0 1px 3px rgba(0,0,0,.55);pointer-events:none;padding:0 16px}
@@ -41,9 +42,10 @@ html,body{height:100%;overflow:hidden;background:#6fb7e8;font-family:Georgia,'Ti
 #privacy{color:rgba(255,255,255,.85);font-size:11.5px;font-style:italic;margin-top:10px;text-shadow:0 1px 6px rgba(20,70,40,.9);opacity:0;transition:opacity .6s}
 #privacy.show{opacity:1}
 .topPill{position:fixed;top:14px;z-index:9999;padding:9px 16px;border-radius:999px;background:rgba(12,44,26,.66);border:1px solid rgba(255,255,255,.85);color:#fff;font:600 15px system-ui,sans-serif;text-decoration:none;backdrop-filter:blur(6px);cursor:pointer}
-@media (min-aspect-ratio:2/3){#painting{object-position:center 6%}}
+@media (min-aspect-ratio:2/3){#painting{object-fit:contain;object-position:center center}}
 </style></head><body>
 <div id="stage">
+ <img id="backdrop" src="painting.jpg" alt="" aria-hidden="true">
  <img id="painting" src="painting.jpg" alt="A rainbow pinwheel on a stick in a sunny wildflower meadow under a blue sky">
  <canvas id="fx"></canvas>
  <div id="title"><h1>Pinwheel</h1><p>a little thing we used to do</p><button class="pillBtn" id="musicBtn" aria-pressed="false" aria-label="Play wind sounds">♪ Wind</button></div>
@@ -72,15 +74,14 @@ var title=document.getElementById('title'),hint=document.getElementById('hint'),
 var hud=document.getElementById('hud'),hudCount=document.getElementById('hudCount');
 var W,H,DPR;
 function size(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);layout()}
-function geom(){/* painting 900x1350, hub measured (0.455,0.193); wide=contain whole painting, narrow=cover */
- var wide=W/H>2/3,sc=Math.max(W/900,H/1350),dw=900*sc,dh=1350*sc,ox=(W-dw)/2,oy=(H-dh)*(wide?0.06:0.18);
- var cx=ox+0.455*dw,cy=oy+0.193*dh;
- var r=Math.min(0.27*dw,cy-16,H-cy-(wide?265:190)); /* wheel top never cut, room for title below */
- return {cx:cx,cy:cy,r:Math.max(90,r),dw:dw,dh:dh,wide:wide};
+function geom(){/* painting 900x1350; wide=zoomed out, whole field contain; narrow=cover */
+ var wide=W/H>2/3,sc=wide?Math.min(W/900,H/1350):Math.max(W/900,H/1350),dw=900*sc,dh=1350*sc,ox=(W-dw)/2,oy=wide?(H-dh)/2:(H-dh)*0.18;
+ var cx=ox+0.455*dw,cy=oy+0.205*dh;
+ var r=wide?0.285*dw:Math.min(0.27*dw,cy-16,H-cy-190);
+ return {cx:cx,cy:cy,r:Math.max(80,r),dw:dw,dh:dh,ox:ox,oy:oy,wide:wide};
 }
 function layout(){var g=geom();
- if(g.wide){title.style.top='58px';hint.style.top=(H-118)+'px';hud.style.top=(H-160)+'px';}
- else{var t=g.cy+g.r+8;title.style.top=t+'px';hint.style.top=(t+150)+'px';hud.style.top=(t+188)+'px';}}
+ var t=g.cy+g.r+8;title.style.top=t+'px';hint.style.top=(t+150)+'px';hud.style.top=(t+188)+'px';}
 size();addEventListener('resize',size);
 
 /* petal colors sampled from the painting, clockwise from the top:
@@ -129,23 +130,29 @@ function drawWheel(g,ang,alpha){
  ctx.restore();
 }
 
-function drawBackdrop(g){/* feathered sky patch masks the painted wheel at cover scale */
- var rx=g.dw*0.47,ry=g.dw*0.42;
- ctx.save();ctx.translate(g.cx,g.cy);ctx.scale(rx/ry,1);
- var gr=ctx.createRadialGradient(0,-ry*.25,ry*.08,0,0,ry);
- gr.addColorStop(0,'rgba(96,178,240,.99)');
- gr.addColorStop(.62,'rgba(118,194,246,.98)');
- gr.addColorStop(.86,'rgba(148,212,248,.88)');
- gr.addColorStop(1,'rgba(160,218,250,0)');
- ctx.beginPath();ctx.arc(0,0,ry,0,6.29);ctx.fillStyle=gr;ctx.fill();ctx.restore();
- /* stick, redrawn over the patch along the painted stick's line */
- ctx.beginPath();ctx.moveTo(g.cx,g.cy+g.r*0.04);
- ctx.lineTo(g.cx-g.r*0.10,g.cy+g.r*1.55);
- ctx.lineWidth=Math.max(3,g.r*0.045);ctx.lineCap='round';
- ctx.strokeStyle='rgba(196,152,96,.95)';ctx.stroke();
- ctx.beginPath();ctx.moveTo(g.cx-g.r*0.012,g.cy+g.r*0.04);
- ctx.lineTo(g.cx-g.r*0.112,g.cy+g.r*1.55);
- ctx.lineWidth=Math.max(1.2,g.r*0.016);ctx.strokeStyle='rgba(140,100,54,.8)';ctx.stroke();
+var patchCache=null,patchKey='';
+function drawBackdrop(g){/* sky patch sampled from painting's own sky, feathered, only over painted wheel */
+ var rx=g.r*1.34,ry=g.r*1.30,key=Math.round(rx)+'x'+Math.round(ry);
+ if(key!==patchKey){patchKey=key;patchCache=document.createElement('canvas');
+  patchCache.width=Math.ceil(rx*2);patchCache.height=Math.ceil(ry*2);
+  var pc=patchCache.getContext('2d'),img=document.getElementById('painting');
+  try{pc.filter='blur(7px)';}catch(e){}
+  /* sample clear sky/clouds from upper-right of painting into the patch */
+  pc.drawImage(img,img.naturalWidth*0.68,0,img.naturalWidth*0.32,img.naturalHeight*0.18,-rx*0.15,-ry*0.15,rx*2.3,ry*2.3);
+  try{pc.filter='none';}catch(e){}
+  pc.globalCompositeOperation='destination-in';
+  var fg=pc.createRadialGradient(rx,ry,ry*0.35,rx,ry,ry);
+  fg.addColorStop(0,'rgba(0,0,0,1)');fg.addColorStop(.72,'rgba(0,0,0,1)');
+  fg.addColorStop(.92,'rgba(0,0,0,.45)');fg.addColorStop(1,'rgba(0,0,0,0)');
+  pc.save();pc.translate(rx,ry);pc.scale(rx/ry,1);pc.translate(-rx,-ry);
+  pc.fillStyle=fg;pc.fillRect(0,0,rx*2,ry*2);pc.restore();
+ }
+ ctx.drawImage(patchCache,g.cx-rx,g.cy-ry);
+ var bx=g.cx-g.dw*0.055,by=g.oy+g.dh*0.70;
+ ctx.beginPath();ctx.moveTo(g.cx,g.cy+g.r*0.05);ctx.lineTo(bx,by);
+ ctx.lineWidth=Math.max(3,g.r*0.038);ctx.lineCap='round';ctx.strokeStyle='rgba(205,164,105,.96)';ctx.stroke();
+ ctx.beginPath();ctx.moveTo(g.cx-g.r*0.012,g.cy+g.r*0.05);ctx.lineTo(bx-g.r*0.012,by);
+ ctx.lineWidth=Math.max(1.2,g.r*0.014);ctx.strokeStyle='rgba(145,104,56,.75)';ctx.stroke();
 }
 
 var reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -157,24 +164,16 @@ var PETAL_C=['#ffffff','#ffd7e8','#ffe9a8','#ffb7d5','#fff3c4'];
 function seedField(){
  petals=[];clouds=[];blades=[];
  for(var i=0;i<42;i++)petals.push({x:Math.random(),y:Math.random(),s:2+Math.random()*4.5,ph:Math.random()*6.28,sp:.5+Math.random(),c:PETAL_C[i%5],rot:Math.random()*6.28});
- for(var j=0;j<6;j++)clouds.push({x:Math.random(),y:.02+Math.random()*.16,s:.7+Math.random()*.9,sp:.004+Math.random()*.006});
  for(var k=0;k<130;k++)blades.push({x:Math.random(),h:.03+Math.random()*.08,ph:Math.random()*6.28,w:1.4+Math.random()*2.2,
   c:['rgba(46,110,36,','rgba(74,140,44,','rgba(104,168,58,','rgba(58,128,52,'][k%4]});
 }
 seedField();
+var lastGeom=null;
 function drawField(now,dt){
  /* gust cycle: calm, then a gust rolls through every 6-11s */
  if(now>nextGust){gustTarget=(Math.random()<.72)?.35+Math.random()*.65:0;nextGust=now+2600+Math.random()*4200;}
  gust+=(gustTarget-gust)*(1-Math.exp(-dt*.7));
  var wind=.25+gust; /* 0.25 calm .. ~1.25 gusting */
- /* clouds drift right, faster in gusts */
- for(var j=0;j<clouds.length;j++){var c=clouds[j];
-  c.x+=(c.sp*(0.4+wind))*dt;if(c.x>1.25)c.x=-.25;
-  var cx=c.x*W,cy=c.y*H,cs=c.s*Math.min(W,700)*.10;
-  ctx.fillStyle='rgba(255,255,255,.20)';
-  [[0,0,1],[.55,.12,.72],[-.55,.14,.66],[.2,-.22,.6]].forEach(function(o){
-   ctx.beginPath();ctx.ellipse(cx+o[0]*cs,cy+o[1]*cs*.5,cs*o[2],cs*o[2]*.38,0,0,6.29);ctx.fill();});
- }
  /* petals / seeds streaming left-to-right on the wind */
  for(var i=0;i<petals.length;i++){var p=petals[i];
   p.x+=(.018+wind*.075)*p.sp*dt;p.y+=Math.sin(now*.0016+p.ph)*.028*dt+(gust>0.5?-.012*dt:.006*dt);
@@ -189,7 +188,7 @@ function drawField(now,dt){
  /* grass blades along the bottom, bending with the wind */
  ctx.lineCap='round';
  for(var k=0;k<blades.length;k++){var b=blades[k];
-  var bx=b.x*W,bh=b.h*H,bend=(6+wind*34)+Math.sin(now*.0022+b.ph)*(4+wind*9);
+  var bx=(lastGeom&&lastGeom.wide)?lastGeom.ox+b.x*lastGeom.dw:b.x*W,bh=b.h*H,bend=(6+wind*34)+Math.sin(now*.0022+b.ph)*(4+wind*9);
   ctx.strokeStyle=b.c+'.34)';ctx.lineWidth=b.w;
   ctx.beginPath();ctx.moveTo(bx,H+4);
   ctx.quadraticCurveTo(bx+bend*.35,H-bh*.6,bx+bend,H-bh);ctx.stroke();
@@ -316,7 +315,7 @@ function frame(now){
  var g=geom();
  ctx.clearRect(0,0,W,H);
  drawBackdrop(g);
- var windNow=reduced?0:drawField(now,dt); /* clouds/petals/grass over the sky patch */
+ lastGeom=g;var windNow=reduced?0:drawField(now,dt); /* petals/grass over the sky patch */
  if(!reduced&&!drag&&windNow>0.55){ /* gust catches the wheel */
   var gustVel=breeze+(windNow-.25)*4.2;
   if(gustVel>vel)vel+=(gustVel-vel)*(1-Math.exp(-dt*1.6));
