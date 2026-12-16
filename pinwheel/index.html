@@ -4,14 +4,14 @@
 <title>Pinwheel — Little Things</title>
 <meta property="og:type" content="website">
 <meta property="og:title" content="Pinwheel — Little Things">
-<meta property="og:description" content="Swipe it, tap it, or blow — spin the rainbow pinwheel in the sunny meadow.">
+<meta property="og:description" content="Swipe it, tap it, or make some noise — spin the rainbow pinwheel in the sunny meadow.">
 <meta property="og:image" content="https://geemondc.github.io/pinwheel/painting.jpg">
 <meta property="og:url" content="https://geemondc.github.io/pinwheel/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Pinwheel — Little Things">
-<meta name="twitter:description" content="Swipe it, tap it, or blow — spin the rainbow pinwheel in the sunny meadow.">
+<meta name="twitter:description" content="Swipe it, tap it, or make some noise — spin the rainbow pinwheel in the sunny meadow.">
 <meta name="twitter:image" content="https://geemondc.github.io/pinwheel/painting.jpg">
-<meta name="description" content="Spin a rainbow pinwheel in a sunny flower meadow — swipe, tap, or blow. A little thing we used to do.">
+<meta name="description" content="Spin a rainbow pinwheel in a sunny flower meadow — swipe, tap, or make some noise. A little thing we used to do.">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#6fb7e8;font-family:Georgia,'Times New Roman',serif}
@@ -46,11 +46,11 @@ html,body{height:100%;overflow:hidden;background:#6fb7e8;font-family:Georgia,'Ti
  <img id="painting" src="painting.jpg" alt="A rainbow pinwheel on a stick in a sunny wildflower meadow under a blue sky">
  <canvas id="fx"></canvas>
  <div id="title"><h1>Pinwheel</h1><p>a little thing we used to do</p><button class="pillBtn" id="musicBtn" aria-pressed="false" aria-label="Play Smile">♪ Smile</button></div>
- <div id="hint">Swipe it, tap it, or blow…</div>
+ <div id="hint">Swipe it, tap it, or make some noise…</div>
  <div id="hud">Spins: <b id="hudCount">0</b></div>
  <div id="after">
   <div id="btnRow">
-   <button class="pillBtn" id="blowBtn" aria-pressed="false">🎤 Blow to spin</button>
+   <button class="pillBtn" id="blowBtn" aria-pressed="false">🎤 Make some noise</button>
   </div>
   <div class="wish">Round and round it goes!</div>
   <div class="doors">
@@ -58,7 +58,7 @@ html,body{height:100%;overflow:hidden;background:#6fb7e8;font-family:Georgia,'Ti
    <button id="shareBtn" type="button">✉ Send this</button>
   </div>
   <div class="again">give it another good swipe</div>
-  <div id="privacy">Your microphone is only listened to on this device to hear you blow — nothing is recorded, saved, or sent anywhere.</div>
+  <div id="privacy">Your microphone is only listened to on this device to hear sound level — nothing is recorded, saved, or sent anywhere.</div>
  </div>
  <audio id="song" src="song.mp3" loop preload="none"></audio>
 </div>
@@ -205,7 +205,7 @@ stage.addEventListener('pointercancel',function(){drag=null});
 
 /* ---- blow (microphone, optional) ---- */
 var blowBtn=document.getElementById('blowBtn'),privacy=document.getElementById('privacy');
-var micStream=null,micAnalyser=null,micData=null,micBase=0.01,micCalibUntil=0,micSamples=[];
+var micStream=null,micAnalyser=null,micData=null,micBase=0.01,micCalibUntil=0,micSamples=[],micLevel=0;
 blowBtn.addEventListener('pointerdown',function(e){e.stopPropagation()});
 blowBtn.addEventListener('click',function(e){
  e.stopPropagation();
@@ -214,7 +214,7 @@ blowBtn.addEventListener('click',function(e){
   blowBtn.textContent='No mic — swipe instead';return;
  }
  blowBtn.textContent='Listening…';
- navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
+ navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}})
  .then(function(stream){
   micStream=stream;privacy.classList.add('show');
   AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
@@ -222,14 +222,14 @@ blowBtn.addEventListener('click',function(e){
   micAnalyser=AC.createAnalyser();micAnalyser.fftSize=1024;
   micData=new Float32Array(micAnalyser.fftSize);
   src.connect(micAnalyser);
-  micSamples=[];micCalibUntil=performance.now()+700;
-  blowBtn.textContent='🎤 Blow! (tap to stop)';blowBtn.classList.add('on');blowBtn.setAttribute('aria-pressed','true');
+  micSamples=[];micCalibUntil=performance.now()+500;micLevel=0;
+  blowBtn.textContent='🎤 Make some noise! (tap to stop)';blowBtn.classList.add('on');blowBtn.setAttribute('aria-pressed','true');
  }).catch(function(){blowBtn.textContent='No mic — swipe instead';});
 });
 function stopMic(){
  if(micStream)micStream.getTracks().forEach(function(t){t.stop()});
  micStream=null;micAnalyser=null;
- blowBtn.textContent='🎤 Blow to spin';blowBtn.classList.remove('on');blowBtn.setAttribute('aria-pressed','false');
+ blowBtn.textContent='🎤 Make some noise';blowBtn.classList.remove('on');blowBtn.setAttribute('aria-pressed','false');
 }
 function micTick(dt){
  if(!micAnalyser)return;
@@ -241,11 +241,14 @@ function micTick(dt){
   micSamples.sort(function(a,b){return a-b});
   micBase=Math.max(0.008,micSamples[Math.floor(micSamples.length*0.75)]);micSamples=[];
  }
- var excess=rms-Math.max(0.03,micBase*2,micBase+0.018);
- if(excess>0){
-  vel=Math.min(14,vel+excess*260*dt);
-  if(excess>0.012)markInteracted();
- }
+ /* any sound counts: voice, clap, hum, blow — loudness sets target speed */
+ micLevel=micLevel*0.55+rms*0.45;
+ var thr=Math.max(0.012,micBase*1.6,micBase+0.006);
+ if(micLevel<=thr){micBase=micBase*0.995+micLevel*0.005;return;}
+ var level=Math.min(1,(micLevel-thr)/0.10);
+ var target=breeze+level*11;
+ if(target>vel)vel+=(target-vel)*(1-Math.exp(-dt*7));
+ if(level>0.04)markInteracted();
 }
 
 var last=performance.now();
@@ -289,7 +292,7 @@ musicBtn.addEventListener('click',function(e){e.stopPropagation();
 });
 function share(){
  var url='https://geemondc.github.io/pinwheel/';
- var data={title:'Pinwheel — Little Things',text:'Swipe it, tap it, or blow — spin the rainbow pinwheel.',url:url};
+ var data={title:'Pinwheel — Little Things',text:'Swipe it, tap it, or make some noise — spin the rainbow pinwheel.',url:url};
  if(navigator.share){navigator.share(data).catch(function(){});}
  else if(navigator.clipboard){navigator.clipboard.writeText(url).then(function(){
   [document.getElementById('shareBtn'),document.getElementById('topShare')].forEach(function(b){var o=b.textContent;b.textContent='Link copied ✓';setTimeout(function(){b.textContent=o},1800)});});}
