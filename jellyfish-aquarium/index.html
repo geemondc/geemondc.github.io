@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Jellyfish Aquarium — Little Things</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="Jellyfish Aquarium — Little Things">
+<meta property="og:description" content="Tap the water and the glowing jellyfish come to say hello.">
+<meta property="og:image" content="https://geemondc.github.io/aquarium/assets/backdrop-glow.jpg">
+<meta property="og:url" content="https://geemondc.github.io/jellyfish-aquarium/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Jellyfish Aquarium — Little Things">
+<meta name="twitter:description" content="Tap the water and the glowing jellyfish come to say hello.">
+<meta name="twitter:image" content="https://geemondc.github.io/aquarium/assets/backdrop-glow.jpg">
+<meta name="description" content="Tap the water, stir a gentle current, and watch glowing jellyfish drift over to you — a little thing to relax with.">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#070b33;font-family:Georgia,'Times New Roman',serif}
+#stage{position:fixed;inset:0;touch-action:none;cursor:pointer}
+#painting{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+#shade{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 38%,transparent 55%,rgba(4,6,38,.28) 100%);pointer-events:none}
+.jelly{position:absolute;left:0;top:0;pointer-events:none;will-change:transform,filter;transform-origin:50% 32%}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#title{position:absolute;top:calc(max(22px,env(safe-area-inset-top)) + 54px);left:0;right:0;text-align:center;color:#fdf6ff;text-shadow:0 2px 14px rgba(10,8,70,.9),0 1px 3px rgba(0,0,0,.65);pointer-events:none;padding:0 16px;z-index:6}
+#title h1{font-size:clamp(31px,8.5vw,48px);font-weight:600;letter-spacing:.5px}
+#title p{font-size:clamp(14px,4vw,18px);font-style:italic;margin-top:4px}
+#hint{position:absolute;left:0;right:0;bottom:59%;text-align:center;color:#fdf6ff;font-size:clamp(17px,4.8vw,22px);font-style:italic;text-shadow:0 2px 12px rgba(10,8,70,.95),0 1px 3px rgba(0,0,0,.65);pointer-events:none;transition:opacity .8s;animation:jfPulse 2.8s ease-in-out infinite;z-index:6}
+@keyframes jfPulse{0%,100%{opacity:.75}50%{opacity:1}}
+#after{position:absolute;left:0;right:0;bottom:max(24px,env(safe-area-inset-bottom));text-align:center;pointer-events:none;padding:0 16px;z-index:6}
+#after .line,#after .doors,#after .again{opacity:0;transform:translateY(14px);transition:opacity .9s,transform .9s}
+#after.show .line,#after.show .doors,#after.show .again{opacity:1;transform:none}
+#after.show .doors button{pointer-events:auto}
+#after .line{color:#fdf6ff;font-size:clamp(21px,5.8vw,29px);font-style:italic;text-shadow:0 2px 14px rgba(10,8,70,.95),0 1px 3px rgba(0,0,0,.65);margin-bottom:11px}
+#after .doors{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+#shareBtn{display:inline-block;background:rgba(24,16,80,.62);color:#fdf6ff;border:1.5px solid rgba(216,180,254,.9);font-family:Georgia,serif;font-size:16.5px;font-weight:700;padding:12px 20px;border-radius:999px;cursor:pointer;backdrop-filter:blur(5px);touch-action:manipulation}
+#after .again{color:#fdf6ff;font-size:14px;font-style:italic;margin-top:12px;text-shadow:0 1px 8px rgba(10,8,70,.95)}
+#musicBtn{position:relative;z-index:7;display:inline-flex;margin-top:10px;pointer-events:auto;align-items:center;min-height:44px;padding:10px 15px;border-radius:999px;background:rgba(24,16,80,.66);color:#fdf6ff;border:1px solid rgba(216,180,254,.9);font:600 15px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.32);backdrop-filter:blur(6px);cursor:pointer;touch-action:manipulation}
+#musicBtn.on{background:#a855f7;color:#fff;border-color:#c084fc}
+.topPill{position:fixed;top:14px;z-index:9999;padding:9px 16px;border-radius:999px;background:rgba(10,10,36,.72);border:1px solid rgba(216,180,254,.85);color:#fff;font:600 15px system-ui,sans-serif;text-decoration:none;backdrop-filter:blur(6px);cursor:pointer}
+@media (min-aspect-ratio:1/1){#hint{bottom:40%}}
+@media (prefers-reduced-motion:reduce){#hint{animation:none}}
+</style></head><body>
+<div id="stage">
+ <img id="painting" src="../aquarium/assets/backdrop-glow.jpg" alt="A glowing aquarium at night, coral reef in neon colors and jellyfish drifting in deep blue water">
+ <div id="shade"></div>
+ <div id="jellies"></div>
+ <canvas id="fx"></canvas>
+ <div id="title"><h1>Jellyfish Aquarium</h1><p>they drift over to say hello</p><button id="musicBtn" aria-pressed="false" aria-label="Play music">♪ Music</button></div>
+ <div id="hint">Tap the water…</div>
+ <div id="after">
+  <div class="line">They like you.</div>
+  <div class="doors">
+   <button id="shareBtn" type="button">✉ Send this</button>
+  </div>
+  <div class="again">tap again, or drag slowly to stir the water</div>
+ </div>
+ <audio id="song" src="../aquarium-window/song.mp3" loop preload="none"></audio>
+</div>
+<a class="topPill" href="../todays-toys/" style="left:14px" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()">← Today's Toys</a>
+<button class="topPill" id="topShare" type="button" style="right:14px">✉ Send this</button>
+<script>
+(function(){
+var stage=document.getElementById('stage'),cv=document.getElementById('fx'),ctx=cv.getContext('2d');
+var hint=document.getElementById('hint'),after=document.getElementById('after');
+var W,H,DPR;
+function size(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+size();addEventListener('resize',size);
+var calm=matchMedia('(prefers-reduced-motion: reduce)').matches?.45:1;
+
+/* Seven jellyfish. Only jelly-a is a clean cutout — jelly-b..e still carry
+   chunks of the reef/fish from the backdrop — so the hero sprite returns at
+   different sizes, flips, depths and hues (blue, pink, teal, violet...).
+   Sizes are fractions of the smaller screen side so they sit right on a
+   phone and a desktop alike. */
+var SEEDS=[
+ {x:.20,y:.32,s:.30,o:.96,flip:1,hue:0},
+ {x:.74,y:.28,s:.24,o:.92,flip:-1,hue:58},
+ {x:.48,y:.42,s:.19,o:.88,flip:1,hue:-38},
+ {x:.86,y:.48,s:.15,o:.82,flip:-1,hue:112},
+ {x:.13,y:.54,s:.13,o:.80,flip:1,hue:32},
+ {x:.62,y:.58,s:.16,o:.74,flip:1,hue:-72},
+ {x:.34,y:.62,s:.11,o:.68,flip:-1,hue:84}
+];
+var wrap=document.getElementById('jellies'),jellies=[];
+SEEDS.forEach(function(seed,i){
+ var img=document.createElement('img');
+ img.className='jelly';img.alt='';img.draggable=false;
+ img.src='../aquarium/assets/sprites/jelly-a.png';
+ wrap.appendChild(img);
+ jellies.push({el:img,x:seed.x,y:seed.y,vx:0,vy:0,size:seed.s,op:seed.o,flip:seed.flip,hue:seed.hue,
+  phase:Math.random()*6.28,pulse:.55+Math.random()*.35,glow:0,
+  tx:seed.x,ty:seed.y,retarget:4+Math.random()*8,depth:seed.s});
+});
+function pickTarget(j){
+ j.tx=.10+Math.random()*.80;
+ j.ty=.16+Math.random()*.50;
+ j.retarget=8+Math.random()*7;
+}
+
+var AC=null;
+function blip(){
+ try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+  var t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+  o.type='sine';o.frequency.setValueAtTime(620+Math.random()*160,t);
+  o.frequency.exponentialRampToValueAtTime(300,t+.35);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.035,t+.03);
+  g.gain.exponentialRampToValueAtTime(.0001,t+.45);
+  o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.5);
+ }catch(e){}
+}
+
+var ripples=[],bubbles=[],taps=0;
+var motes=[];for(var i=0;i<42;i++)motes.push({x:Math.random(),y:Math.random(),r:.7+Math.random()*1.7,p:Math.random()*6.28,s:.25+Math.random()*.6});
+function addRipple(x,y,big){
+ ripples.push({x:x,y:y,r:6,max:big?118:64,life:0});
+ if(big)ripples.push({x:x,y:y,r:2,max:78,life:-.22});
+}
+function addBubbles(x,y,n){
+ for(var k=0;k<n;k++)bubbles.push({x:x+(Math.random()-.5)*46,y:y+(Math.random()-.5)*16,
+  r:1.6+Math.random()*4.6,vy:26+Math.random()*30,p:Math.random()*6.28});
+}
+function greet(x,y){
+ taps++;
+ hint.style.animation='none';hint.style.opacity='0';
+ after.classList.add('show');
+ addRipple(x,y,true);addBubbles(x,y,12);blip();
+ /* The nearest three glow brighter and ease over toward the tap. */
+ var sorted=jellies.slice().sort(function(a,b){
+  var da=Math.pow(a.x*W-x,2)+Math.pow(a.y*H-y,2),db=Math.pow(b.x*W-x,2)+Math.pow(b.y*H-y,2);
+  return da-db;});
+ sorted.slice(0,3).forEach(function(j,idx){
+  j.glow=1;
+  var dx=x-j.x*W,dy=y-j.y*H,d=Math.max(40,Math.hypot(dx,dy));
+  var pull=(idx===0?30:20)*calm;
+  j.vx+=dx/d*pull;j.vy+=dy/d*pull*.7;
+  j.tx=Math.max(.08,Math.min(.92,x/W+(Math.random()-.5)*.22));
+  j.ty=Math.max(.14,Math.min(.68,y/H+(Math.random()-.5)*.16));
+  j.retarget=9+Math.random()*6;
+ });
+}
+
+var dragging=false,lastPX=0,lastPY=0,lastRipple=0;
+stage.addEventListener('pointerdown',function(e){
+ if(e.target.closest('a,button,input'))return;
+ dragging=true;lastPX=e.clientX;lastPY=e.clientY;
+ greet(e.clientX,e.clientY);
+});
+stage.addEventListener('pointermove',function(e){
+ if(!dragging)return;
+ var dx=e.clientX-lastPX,dy=e.clientY-lastPY;
+ lastPX=e.clientX;lastPY=e.clientY;
+ if(!dx&&!dy)return;
+ /* A slow drag is a current: nearby jellyfish are carried with it. */
+ jellies.forEach(function(j){
+  var d=Math.hypot(j.x*W-e.clientX,j.y*H-e.clientY);
+  var reach=Math.max(W,H)*.42;
+  if(d<reach){var f=(1-d/reach)*.16*calm;j.vx+=dx*f;j.vy+=dy*f*.8;
+   j.glow=Math.min(1,j.glow+.012);}
+ });
+ var now=performance.now();
+ if(now-lastRipple>260&&Math.hypot(dx,dy)>4){lastRipple=now;addRipple(e.clientX,e.clientY,false);addBubbles(e.clientX,e.clientY,2);}
+});
+['pointerup','pointercancel','pointerleave'].forEach(function(ev){
+ stage.addEventListener(ev,function(){dragging=false;});});
+
+var ambient=2.5,last=performance.now();
+function frame(now){
+ var dt=Math.min(.05,(now-last)/1000);last=now;
+ var t=now/1000,unit=Math.min(W,H);
+ ctx.clearRect(0,0,W,H);
+
+ /* plankton motes, barely moving */
+ motes.forEach(function(m){
+  var tw=.3+.7*Math.abs(Math.sin(t*.5*m.s+m.p));
+  ctx.fillStyle='rgba(196,225,255,'+(.34*tw)+')';
+  ctx.beginPath();
+  ctx.arc(m.x*W+Math.sin(t*.12*m.s+m.p)*9,m.y*H+Math.cos(t*.09*m.s+m.p)*7,m.r,0,6.29);
+  ctx.fill();});
+
+ /* an occasional bubble finds its way up from the coral */
+ ambient-=dt;
+ if(ambient<=0){ambient=2.2+Math.random()*2.6;addBubbles(W*(.12+Math.random()*.76),H*.94,2);}
+
+ jellies.forEach(function(j){
+  j.retarget-=dt;if(j.retarget<=0)pickTarget(j);
+  /* gentle steering toward the wander point, hard-capped slow */
+  var dx=(j.tx-j.x)*W,dy=(j.ty-j.y)*H;
+  j.vx+=dx*.012*calm*dt*8;j.vy+=dy*.012*calm*dt*8;
+  var damp=Math.pow(.35,dt);j.vx*=damp;j.vy*=damp;
+  var sp=Math.hypot(j.vx,j.vy),max=34*calm;
+  if(sp>max){j.vx*=max/sp;j.vy*=max/sp;}
+  j.x+=j.vx*dt/W;j.y+=j.vy*dt/H;
+  j.x=Math.max(.05,Math.min(.95,j.x));j.y=Math.max(.10,Math.min(.74,j.y));
+  j.glow=Math.max(0,j.glow-dt*.16);
+
+  /* the swim pulse: bell squeezes, body lifts a breath, then relaxes */
+  var ph=t*j.pulse*calm+j.phase;
+  var squeeze=Math.sin(ph);
+  var w=j.size*unit*(1+.05*squeeze);
+  var bob=Math.sin(ph-.9)*unit*.012;
+  var sway=Math.sin(t*.32*calm+j.phase)*4+j.vx*.14;
+  var px=j.x*W,py=j.y*H+bob;
+  j.el.style.width=w+'px';
+  j.el.style.opacity=j.op;
+  j.el.style.transform='translate('+(px-w/2)+'px,'+(py-w*.30)+'px) rotate('+sway+'deg) scale('+(j.flip*(1-.035*squeeze))+','+(1+.045*squeeze)+')';
+  var blur=j.depth<.15?1.1:0;
+  j.el.style.filter='hue-rotate('+j.hue+'deg) brightness('+(1.02+j.glow*.55)+') saturate('+(1.05+j.glow*.35)+') drop-shadow(0 0 '+(10+j.glow*30)+'px rgba(168,140,255,'+(.38+j.glow*.5)+'))'+(blur?' blur('+blur+'px)':'');
+ });
+
+ ripples=ripples.filter(function(r){
+  r.life+=dt;if(r.life<0)return true;
+  r.r+=86*dt*calm+30*dt;
+  var f=1-r.r/r.max;if(f<=0)return false;
+  ctx.strokeStyle='rgba(205,235,255,'+(.55*f)+')';ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.ellipse(r.x,r.y,r.r,r.r*.72,0,0,6.29);ctx.stroke();
+  ctx.strokeStyle='rgba(196,160,255,'+(.30*f)+')';
+  ctx.beginPath();ctx.ellipse(r.x,r.y,r.r*.78,r.r*.56,0,0,6.29);ctx.stroke();
+  return true;});
+
+ bubbles=bubbles.filter(function(b){
+  b.y-=b.vy*dt*calm;b.x+=Math.sin(t*2.1+b.p)*14*dt;
+  if(b.y<H*.06)return false;
+  ctx.strokeStyle='rgba(215,240,255,.65)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,6.29);ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.55)';
+  ctx.beginPath();ctx.arc(b.x-b.r*.35,b.y-b.r*.35,Math.max(.7,b.r*.28),0,6.29);ctx.fill();
+  return true;});
+
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+var song=document.getElementById('song'),musicBtn=document.getElementById('musicBtn');
+musicBtn.addEventListener('pointerdown',function(e){e.stopPropagation()});
+musicBtn.addEventListener('click',function(e){e.stopPropagation();
+ if(!song.paused){song.pause();musicBtn.classList.remove('on');musicBtn.setAttribute('aria-pressed','false');return;}
+ var p=song.play();if(p&&p.then)p.then(function(){musicBtn.classList.add('on');musicBtn.setAttribute('aria-pressed','true')}).catch(function(){});
+});
+function share(){
+ var url='https://geemondc.github.io/jellyfish-aquarium/';
+ var data={title:'Jellyfish Aquarium — Little Things',text:'Tap the water and the glowing jellyfish come to say hello.',url:url};
+ if(navigator.share){navigator.share(data).catch(function(){});}
+ else if(navigator.clipboard){navigator.clipboard.writeText(url).then(function(){
+  [document.getElementById('shareBtn'),document.getElementById('topShare')].forEach(function(b){var o=b.textContent;b.textContent='Link copied ✓';setTimeout(function(){b.textContent=o},1800)});});}
+}
+['shareBtn','topShare'].forEach(function(id){var b=document.getElementById(id);
+ b.addEventListener('pointerdown',function(e){e.stopPropagation()});
+ b.addEventListener('click',function(e){e.stopPropagation();share()});});
+})();
+</script><script>/* toy-card embed: hide store chrome inside the envelope */
+if(new URLSearchParams(location.search).get('embed')){var st=document.createElement('style');st.textContent='.topPill,#topShare,#ltShareBtn,#after,#send,#sendCard,#cta,a[href*="little-things"],a[href*="todays-toys"]{display:none!important}';document.head.appendChild(st);}</script>
+</body></html>
