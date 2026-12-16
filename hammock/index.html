@@ -248,6 +248,18 @@
       g.addColorStop(0, 'rgba(255,240,180,' + (.35 * a) + ')');
       g.addColorStop(1, 'rgba(255,240,180,0)');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      // Daytime sea glints — the water sparkles in daylight too, so the
+      // piece reads living at poster scale before sunset arrives.
+      ctx.globalCompositeOperation = 'lighter';
+      for (i = 0; i < SPARK.length; i++){
+        e = SPARK[i];
+        var ga = a * Math.pow(Math.max(0, Math.sin(tsec * e[3] * 1.6 + e[2])), 3) * .85;
+        if (ga <= .02) continue;
+        g = ctx.createRadialGradient(e[0], e[1], 0, e[0], e[1], 7);
+        g.addColorStop(0, 'rgba(255,255,240,' + ga + ')');
+        g.addColorStop(1, 'rgba(180,240,255,0)');
+        ctx.fillStyle = g; ctx.fillRect(e[0] - 7, e[1] - 7, 14, 14);
+      }
     }
     if (o > .01){
       ctx.globalCompositeOperation = 'screen';
@@ -358,7 +370,11 @@
   function ignite(){
     if (!ignited){
       ignited = true;
-      anchorT = performance.now(); anchorP = 0;
+      anchorT = performance.now();
+      // Embedded (theater poster preview / wall): start late in the day
+      // hold so the light visibly travels within seconds of arrival —
+      // at poster scale the first 13s of held daylight reads as still.
+      anchorP = (window.self !== window.top || /(^|[#&])wall(?:nb)?([&#]|$)/.test(location.hash || '')) ? 10 : 0;
     }
     state = 'living';
     document.getElementById('ignite').style.display = 'none';
