@@ -740,6 +740,7 @@ const IC = {
   back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.8 5.4 8.2 12l6.6 6.6"/></svg>',
   chevd:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.4 9.2 12 15.8l6.6-6.6"/></svg>',
   x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  download:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10.5 12 15l4.5-4.5M4.5 19.5h15"/></svg>',
   share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2v11M8.2 6 12 2.6 15.8 6M6 10.4H4.8A1.3 1.3 0 0 0 3.5 11.7v8A1.3 1.3 0 0 0 4.8 21h14.4a1.3 1.3 0 0 0 1.3-1.3v-8a1.3 1.3 0 0 0-1.3-1.3H18"/></svg>',
   qr:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h6.5v6.5H4V4Zm1.8 1.8v2.9h2.9V5.8H5.8ZM13.5 4H20v6.5h-6.5V4Zm1.8 1.8v2.9h2.9V5.8h-2.9ZM4 13.5h6.5V20H4v-6.5Zm1.8 1.8v2.9h2.9v-2.9H5.8ZM13.5 13.5h2.9v2.9h-2.9zM18.2 13.5H20v1.8h-1.8zM18.2 17.1H20V20h-2.9v-1.8h1.1zM13.5 18.2h1.8V20h-1.8z"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4.8 12.6 4.6 4.6L19.2 7"/></svg>',
@@ -1430,15 +1431,19 @@ function initials(name){ return (name||'?').split(/\s+/).filter(Boolean).slice(0
 
 /* ================= NETWORK: fetch with relay fallback chain ================= */
 function withTimeout(promise, ms){ return Promise.race([promise, new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')), ms))]); }
-async function fetchText(url){
+async function fetchText(url, mode){
   /* Direct first (some feeds send CORS headers), then a relay chain.
      Every attempt is hard-aborted at 8s so a dead relay fails over fast
      instead of stalling the page (allorigins/codetabs both went down
      Nov 2026 and took ~20s each to time out). */
-  const tries = [ url,
-    'https://corsproxy.io/?url='+encodeURIComponent(url),
+  /* mode 'direct' = only the feed itself; 'relays' = only the relay chain.
+     Dec 16, 2026: corsproxy.io now 401s without a key, allorigins timed
+     out and codetabs 521'd on the Third Man Walking feed (which sends no
+     CORS header), so relays are the LAST resort, not the second. */
+  const relays = [
     'https://api.allorigins.win/raw?url='+encodeURIComponent(url),
     'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(url) ];
+  const tries = mode==='direct' ? [url] : mode==='relays' ? relays : [url, ...relays];
   let lastErr = new Error('network');
   for(const u of tries){
     const ctl = ('AbortController' in window) ? new AbortController() : null;
@@ -1518,8 +1523,30 @@ async function loadFeed(feedUrl, force){
   if(!force && feedMem[feedUrl] && now-feedMem[feedUrl].t < 30*60*1000) return feedMem[feedUrl];
   const ck = hashStr(feedUrl);
   if(!force){ const c = LS.get(ck, null); if(c && now-c.t < 30*60*1000){ feedMem[feedUrl]=c; return c; } }
-  const xml = await fetchText(feedUrl);
-  const parsed = parseFeed(xml, feedUrl);
+  let parsed = null, feedErr = null;
+  try{ parsed = parseFeed(await fetchText(feedUrl, 'direct'), feedUrl); }
+  catch(e){ feedErr = e; }
+  if(!parsed){
+    /* No-CORS feed (e.g. Third Man Walking on crushlivepoker.com): Apple
+       lists the same episodes with CORS headers and playable audio URLs,
+       so a known show loads from Apple instead of dying on dead relays. */
+    const rec = (typeof LIBRARY!=='undefined' && LIBRARY.find(x=>x.feed===feedUrl))
+      || (BAKED.shows||[]).find(x=>x.feed===feedUrl)
+      || Object.values(S.follows||{}).map(f=>f&&f.show).find(x=>x&&x.feed===feedUrl);
+    if(rec && /^\d+$/.test(String(rec.id))){
+      try{
+        const rows = await itunesLookupEpisodes(rec.id, 200);
+        const eps = rows.map(r=>{ const e = epFromItunes(r, rec); e.desc=''; e.descText=e.descText||e.desc||''; return e; })
+          .filter(e=>e.audio)
+          .sort((a,b)=>new Date(b.date)-new Date(a.date));
+        if(eps.length) parsed = { show:{ title:rec.name, desc:'', art:rec.art||'', author:rec.artist||'' }, eps };
+      }catch(e){ /* fall through to relays */ }
+    }
+  }
+  if(!parsed){
+    try{ parsed = parseFeed(await fetchText(feedUrl, 'relays'), feedUrl); }
+    catch(e){ throw feedErr || e; }
+  }
   parsed.t = now;
   feedMem[feedUrl] = parsed;
   // cache a trimmed copy (cap storage)
@@ -2027,7 +2054,8 @@ function openEpisodePage(ep){
       + '<button id="epSave" class="'+(S.saved[ep.key]?'':'off')+'">'+icon(S.saved[ep.key]?'saveFill':'save')+(S.saved[ep.key]?'Saved':'Save')+'</button>'
       + '<button id="epNext">'+icon('next')+'Play Next</button>'
       + '<button id="epAddQ">'+icon('addq')+'Add to On Deck</button>'
-      + '<button id="epShare">'+icon('share')+'Share</button></div>'
+      + '<button id="epShare">'+icon('share')+'Share</button>'
+      + '<button id="epDl">'+icon('download')+'Download</button></div>'
       + (ep.desc? '<div class="desc" id="epNotes">'+sanitizeHTML(ep.desc)+'</div>' : (ep.descText? '<div class="desc" id="epNotes">'+esc(ep.descText)+'</div>':''))
       + '</div>';
     const ef = createFace(body.querySelector('#epFace'), {mode:'episode'});
@@ -2037,6 +2065,7 @@ function openEpisodePage(ep){
     body.querySelector('#epNext').addEventListener('click', ()=>playNext(ep));
     body.querySelector('#epAddQ').addEventListener('click', ()=>addToQueue(ep));
     body.querySelector('#epShare').addEventListener('click', ()=>shareEp(ep));
+    body.querySelector('#epDl').addEventListener('click', ()=>{ if(ep.audio) window.open(ep.audio, '_blank', 'noopener'); });
     const notes = body.querySelector('#epNotes');
     if(notes) setupChapters(ep, notes);
   });
