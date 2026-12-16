@@ -14,10 +14,10 @@
 <meta name="description" content="Footprints in wet sand at sunset — tap to walk, and every so often a wave washes your steps away. A little thing we used to do.">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;background:#3a1d2e;font-family:Georgia,'Times New Roman',serif}
+html,body{position:fixed;inset:0;width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:#3a1d2e;font-family:Georgia,'Times New Roman',serif}
 #stage{position:fixed;inset:0;touch-action:none;cursor:pointer}
-#painting{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
-#fx{position:absolute;inset:0;width:100%;height:100%}
+#painting{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;touch-action:none;pointer-events:none;-webkit-user-drag:none}
+#fx{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #title{position:absolute;top:calc(max(22px,env(safe-area-inset-top)) + 54px);left:0;right:0;text-align:center;color:#fff6e0;text-shadow:0 2px 14px rgba(90,25,45,.95),0 1px 3px rgba(0,0,0,.7);pointer-events:none;padding:0 16px}
 #title h1{font-size:clamp(32px,8.5vw,48px);font-weight:600;letter-spacing:.5px}
 #title p{font-size:clamp(14px,4vw,18px);font-style:italic;margin-top:4px}
@@ -61,6 +61,8 @@ html,body{height:100%;overflow:hidden;background:#3a1d2e;font-family:Georgia,'Ti
 var stage=document.getElementById('stage'),cv=document.getElementById('fx'),ctx=cv.getContext('2d');
 var hint=document.getElementById('hint'),after=document.getElementById('after');
 var hud=document.getElementById('hud'),hudCount=document.getElementById('hudCount');
+document.addEventListener('touchmove',function(e){e.preventDefault()},{passive:false});
+document.addEventListener('gesturestart',function(e){e.preventDefault()});
 var W,H,DPR;
 function size(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
 size();addEventListener('resize',size);
@@ -91,7 +93,7 @@ var WAVE_EVERY=16000,WAVE_LEN=4200,nextWave=performance.now()+WAVE_EVERY,waveSta
 function stamp(x,y){
  var side=leftNext?-1:1;leftNext=!leftNext;
  prints.push({x:x+side*7,y:y,side:side,alpha:1,born:performance.now(),
-  s:.82+Math.random()*.3,rot:side*(.10+Math.random()*.10)});
+  s:.52+Math.random()*.16,rot:side*(.10+Math.random()*.10)});
  if(prints.length>90)prints.splice(0,prints.length-90);
  steps++;hudCount.textContent=steps;hud.classList.add('show');
  after.classList.add('show');hint.style.opacity='0';started=true;
@@ -99,29 +101,53 @@ function stamp(x,y){
 }
 stage.addEventListener('pointerdown',function(e){
  if(e.target.closest('a,button,input'))return;
- var y=Math.max(e.clientY,H*.40); /* keep steps on the sand, below the waterline */
- stamp(e.clientX,Math.min(y,H*.94));
+ /* only on the lower sand band, never in the water */
+ var y=Math.max(H*.60,Math.min(e.clientY,H*.93));
+ var x=Math.max(W*.08,Math.min(e.clientX,W*.92));
+ stamp(x,y);
 });
 function drawPrint(p,now){
  var age=(now-p.born)/260,pop=age>=1?1:.72+.28*(1-Math.pow(1-age,3));
  var s=p.s*pop*(H/844+.35),a=p.alpha;
  if(a<=0)return;
  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.scale(p.side*s,s);
- /* pressed wet sand: dark sole + heel, pale rim of pushed-up sand */
- function blob(cx,cy,rx,ry,fill){
-  ctx.fillStyle=fill;ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,6.29);ctx.fill();
+ /* Canonical RIGHT foot, toes up: big toe on the inner (left) side,
+    wide ball, narrow curved arch on inner side, rounded heel.
+    Mirrored by p.side for the left foot. Length ~76 units, width ~30. */
+ function footPath(dx,dy){
+  ctx.beginPath();
+  /* start at inner ball, sweep outer edge down to heel, up inner arch */
+  ctx.moveTo(-11+dx,-24+dy);
+  ctx.bezierCurveTo(-14+dx,-18+dy,-14.5+dx,-10+dy,-12+dx,-3+dy);   /* inner ball */
+  ctx.bezierCurveTo(-7+dx,3+dy,-4.5+dx,7+dy,-5+dx,13+dy);          /* arch curves in */
+  ctx.bezierCurveTo(-5.5+dx,19+dy,-8+dx,24+dy,-6+dx,30+dy);         /* into heel inner */
+  ctx.bezierCurveTo(-4+dx,36+dy,4+dx,37+dy,7.5+dx,33+dy);          /* heel bottom round */
+  ctx.bezierCurveTo(10.5+dx,29+dy,10+dx,22+dy,10.5+dx,15+dy);      /* heel outer */
+  ctx.bezierCurveTo(11+dx,7+dy,13+dx,0+dy,14+dx,-8+dy);            /* outer midfoot fuller */
+  ctx.bezierCurveTo(15+dx,-17+dy,12+dx,-25+dy,6+dx,-28+dy);        /* outer ball */
+  ctx.bezierCurveTo(0+dx,-31+dy,-8+dx,-30+dy,-11+dx,-24+dy);       /* across ball top */
+  ctx.closePath();
  }
- blob(1.5,3,15,27,'rgba(255,226,190,'+(.34*a)+')');       /* sunlit rim */
- blob(0,0,14,26,'rgba(96,48,38,'+(.52*a)+')');            /* sole */
- blob(0,-9,11.5,15,'rgba(70,32,28,'+(.42*a)+')');         /* ball of foot */
- blob(0,19,9.5,10,'rgba(70,32,28,'+(.48*a)+')');          /* heel */
- var toes=[[-11,-27,4.6],[-4,-31,5.4],[3.5,-31.5,5],[10,-29,4.2],[15.5,-24.5,3.4]];
+ /* sunlit rim of pushed-up sand, offset down-right */
+ footPath(1.6,2.6);ctx.fillStyle='rgba(255,226,190,'+(.34*a)+')';ctx.fill();
+ /* pressed wet-sand sole */
+ footPath(0,0);ctx.fillStyle='rgba(96,48,38,'+(.52*a)+')';ctx.fill();
+ /* deeper pressure: ball + heel */
+ ctx.fillStyle='rgba(70,32,28,'+(.40*a)+')';
+ ctx.beginPath();ctx.ellipse(-1,-17,10.5,10,0,0,6.29);ctx.fill();
+ ctx.beginPath();ctx.ellipse(1,27,7,8.5,0,0,6.29);ctx.fill();
+ /* toes: big toe biggest on inner side, shrinking outward, in an arc */
+ var toes=[[-11.5,-35,5.6,7],[-4,-38.5,4.4,5.8],[2.5,-38,3.9,5.2],[8.5,-36,3.3,4.5],[13.5,-32.5,2.7,3.8]];
  for(var i=0;i<toes.length;i++){
-  blob(toes[i][0]+1,toes[i][1]+2,toes[i][2],toes[i][2]*1.25,'rgba(255,226,190,'+(.30*a)+')');
-  blob(toes[i][0],toes[i][1],toes[i][2],toes[i][2]*1.25,'rgba(80,38,32,'+(.52*a)+')');
+  var t=toes[i];
+  ctx.fillStyle='rgba(255,226,190,'+(.30*a)+')';
+  ctx.beginPath();ctx.ellipse(t[0]+1,t[1]+2,t[2],t[3],-.12,0,6.29);ctx.fill();
+  ctx.fillStyle='rgba(80,38,32,'+(.54*a)+')';
+  ctx.beginPath();ctx.ellipse(t[0],t[1],t[2],t[3],-.12,0,6.29);ctx.fill();
  }
- /* wet sheen inside the print */
- blob(-3,-4,6,17,'rgba(255,190,160,'+(.16*a)+')');
+ /* wet sheen along arch */
+ ctx.fillStyle='rgba(255,190,160,'+(.15*a)+')';
+ ctx.beginPath();ctx.ellipse(-2,2,4.5,15,.08,0,6.29);ctx.fill();
  ctx.restore();
 }
 function drawWave(now){
@@ -134,10 +160,11 @@ function drawWave(now){
  if(t>=1){washing=false;nextWave=now+WAVE_EVERY;prints=[];return;}
  /* foam front travels from the waterline (38% down) up over the sand to 96%, then recedes */
  var reach=t<.55?(t/.55):(1-(t-.55)/.45);
- var front=H*(.36+.62*reach);
+ var front=H*(.36+.63*reach);
  /* erase prints the water has covered */
  for(var i=0;i<prints.length;i++){
-  if(prints[i].y<front)prints[i].alpha=Math.max(0,prints[i].alpha-.045);
+  if(prints[i].y<front)prints[i].washed=true;
+  if(prints[i].washed)prints[i].alpha=Math.max(0,prints[i].alpha-.09);
  }
  prints=prints.filter(function(p){return p.alpha>0});
  /* translucent sheet + foam edge */
