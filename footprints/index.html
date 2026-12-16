@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Footprints — Little Things</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="Footprints — Little Things">
+<meta property="og:description" content="Tap the wet sand and leave footprints at sunset — then watch the wave wash them away.">
+<meta property="og:image" content="https://geemondc.github.io/footprints/painting.jpg">
+<meta property="og:url" content="https://geemondc.github.io/footprints/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Footprints — Little Things">
+<meta name="twitter:description" content="Tap the wet sand and leave footprints at sunset — then watch the wave wash them away.">
+<meta name="twitter:image" content="https://geemondc.github.io/footprints/painting.jpg">
+<meta name="description" content="Footprints in wet sand at sunset — tap to walk, and every so often a wave washes your steps away. A little thing we used to do.">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#3a1d2e;font-family:Georgia,'Times New Roman',serif}
+#stage{position:fixed;inset:0;touch-action:none;cursor:pointer}
+#painting{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+#fx{position:absolute;inset:0;width:100%;height:100%}
+#title{position:absolute;top:calc(max(22px,env(safe-area-inset-top)) + 54px);left:0;right:0;text-align:center;color:#fff6e0;text-shadow:0 2px 14px rgba(90,25,45,.95),0 1px 3px rgba(0,0,0,.7);pointer-events:none;padding:0 16px}
+#title h1{font-size:clamp(32px,8.5vw,48px);font-weight:600;letter-spacing:.5px}
+#title p{font-size:clamp(14px,4vw,18px);font-style:italic;margin-top:4px}
+#hint{position:absolute;left:0;right:0;bottom:44%;text-align:center;color:#fff6e0;font-size:clamp(17px,4.8vw,22px);font-style:italic;text-shadow:0 2px 12px rgba(90,25,45,.95),0 1px 3px rgba(0,0,0,.7);pointer-events:none;transition:opacity .8s;animation:fpPulse 2.6s ease-in-out infinite}
+@keyframes fpPulse{0%,100%{opacity:.78}50%{opacity:1}}
+#hud{position:absolute;top:calc(max(22px,env(safe-area-inset-top)) + 152px);left:50%;transform:translateX(-50%);background:rgba(70,28,42,.58);color:#fff6e0;border:1px solid rgba(255,214,170,.7);border-radius:999px;padding:8px 18px;font-size:17px;opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap}
+#hud.show{opacity:1}#hud b{color:#ffd9a8}
+#after{position:absolute;left:0;right:0;bottom:max(24px,env(safe-area-inset-bottom));text-align:center;pointer-events:none;padding:0 16px}
+#after .wish,#after .doors,#after .again{opacity:0;transform:translateY(14px);transition:opacity .9s,transform .9s}
+#after.show .wish,#after.show .doors,#after.show .again{opacity:1;transform:none}
+#after.show .doors a,#after.show .doors button{pointer-events:auto}
+#after .wish{color:#fff6e0;font-size:clamp(21px,5.8vw,29px);font-style:italic;text-shadow:0 2px 14px rgba(90,25,45,.95),0 1px 3px rgba(0,0,0,.7);margin-bottom:11px}
+#after .doors{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+#after .send{display:inline-block;background:linear-gradient(180deg,#f6c453,#e09a2b);color:#3a2403;text-decoration:none;font-size:16.5px;font-weight:700;padding:13px 22px;border-radius:999px;box-shadow:0 6px 22px rgba(0,0,0,.4)}
+#shareBtn{display:inline-block;background:rgba(70,28,42,.62);color:#fff6e0;border:1.5px solid rgba(255,214,170,.85);font-family:Georgia,serif;font-size:16.5px;font-weight:700;padding:12px 20px;border-radius:999px;cursor:pointer;backdrop-filter:blur(5px);touch-action:manipulation}
+#after .again{color:#fff6e0;font-size:14px;font-style:italic;margin-top:12px;text-shadow:0 1px 8px rgba(90,25,45,.95)}
+#musicBtn{position:relative;z-index:5;display:inline-flex;margin-bottom:12px;pointer-events:auto;align-items:center;min-height:44px;padding:10px 15px;border-radius:999px;background:rgba(70,28,42,.66);color:#fff6e0;border:1px solid rgba(255,214,170,.9);font:600 15px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.32);backdrop-filter:blur(6px);cursor:pointer;touch-action:manipulation}
+#musicBtn.on{background:#d9a441;color:#2c1a05;border-color:#d9a441}
+.topPill{position:fixed;top:14px;z-index:9999;padding:9px 16px;border-radius:999px;background:rgba(40,16,30,.72);border:1px solid rgba(255,205,140,.85);color:#fff;font:600 15px system-ui,sans-serif;text-decoration:none;backdrop-filter:blur(6px);cursor:pointer}
+</style></head><body>
+<div id="stage">
+ <img id="painting" src="painting.jpg" alt="Empty beach at sunset, turquoise waves washing pink-gold wet sand with seashells">
+ <canvas id="fx"></canvas>
+ <div id="title"><h1>Footprints</h1><p>a little thing we used to do</p></div>
+ <div id="hint">Tap the sand and walk…</div>
+ <div id="hud">Steps: <b id="hudCount">0</b></div>
+ <div id="after">
+  <button id="musicBtn" aria-pressed="false" aria-label="Play Waves">♪ Waves</button>
+  <div class="wish">Leave your mark — for a little while.</div>
+  <div class="doors">
+   <a class="send" href="https://thelivingphotos.com/envelopes.html?pick=lighthouse#sendcard">Send someone a window — $1</a>
+   <button id="shareBtn" type="button">✉ Send this</button>
+  </div>
+  <div class="again">the wave comes and washes them away</div>
+ </div>
+ <audio id="song" src="song.mp3" loop preload="none"></audio>
+</div>
+<a class="topPill" href="../little-things/" style="left:14px" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()">← Little Things</a>
+<button class="topPill" id="topShare" type="button" style="right:14px">✉ Send this</button>
+<script>
+(function(){
+var stage=document.getElementById('stage'),cv=document.getElementById('fx'),ctx=cv.getContext('2d');
+var hint=document.getElementById('hint'),after=document.getElementById('after');
+var hud=document.getElementById('hud'),hudCount=document.getElementById('hudCount');
+var W,H,DPR;
+function size(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+size();addEventListener('resize',size);
+var AC=null;
+function softStep(){
+ try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+  var len=AC.sampleRate*.18,buf=AC.createBuffer(1,len,AC.sampleRate),ch=buf.getChannelData(0);
+  for(var j=0;j<len;j++)ch[j]=(Math.random()*2-1)*Math.sin(Math.PI*j/len);
+  var src=AC.createBufferSource();src.buffer=buf;
+  var f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=520;
+  var g=AC.createGain();g.gain.value=.12;
+  src.connect(f).connect(g).connect(AC.destination);src.start();
+ }catch(e){}
+}
+function washSound(){
+ try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+  var dur=2.6,len=AC.sampleRate*dur,buf=AC.createBuffer(1,len,AC.sampleRate),ch=buf.getChannelData(0),v=0;
+  for(var j=0;j<len;j++){v=v*.94+(Math.random()*2-1)*.06;ch[j]=v*Math.sin(Math.PI*j/len)*2.4;}
+  var src=AC.createBufferSource();src.buffer=buf;
+  var f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=760;f.Q.value=.55;
+  var g=AC.createGain();g.gain.value=.16;
+  src.connect(f).connect(g).connect(AC.destination);src.start();
+ }catch(e){}
+}
+var prints=[],steps=0,leftNext=true,started=false;
+/* wave: every ~16s a foam sheet sweeps up the sand and back, erasing prints it passes */
+var WAVE_EVERY=16000,WAVE_LEN=4200,nextWave=performance.now()+WAVE_EVERY,waveStart=0,washing=false;
+function stamp(x,y){
+ var side=leftNext?-1:1;leftNext=!leftNext;
+ prints.push({x:x+side*7,y:y,side:side,alpha:1,born:performance.now(),
+  s:.82+Math.random()*.3,rot:side*(.10+Math.random()*.10)});
+ if(prints.length>90)prints.splice(0,prints.length-90);
+ steps++;hudCount.textContent=steps;hud.classList.add('show');
+ after.classList.add('show');hint.style.opacity='0';started=true;
+ softStep();
+}
+stage.addEventListener('pointerdown',function(e){
+ if(e.target.closest('a,button,input'))return;
+ var y=Math.max(e.clientY,H*.40); /* keep steps on the sand, below the waterline */
+ stamp(e.clientX,Math.min(y,H*.94));
+});
+function drawPrint(p,now){
+ var age=(now-p.born)/260,pop=age>=1?1:.72+.28*(1-Math.pow(1-age,3));
+ var s=p.s*pop*(H/844+.35),a=p.alpha;
+ if(a<=0)return;
+ ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.scale(p.side*s,s);
+ /* pressed wet sand: dark sole + heel, pale rim of pushed-up sand */
+ function blob(cx,cy,rx,ry,fill){
+  ctx.fillStyle=fill;ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,6.29);ctx.fill();
+ }
+ blob(1.5,3,15,27,'rgba(255,226,190,'+(.34*a)+')');       /* sunlit rim */
+ blob(0,0,14,26,'rgba(96,48,38,'+(.52*a)+')');            /* sole */
+ blob(0,-9,11.5,15,'rgba(70,32,28,'+(.42*a)+')');         /* ball of foot */
+ blob(0,19,9.5,10,'rgba(70,32,28,'+(.48*a)+')');          /* heel */
+ var toes=[[-11,-27,4.6],[-4,-31,5.4],[3.5,-31.5,5],[10,-29,4.2],[15.5,-24.5,3.4]];
+ for(var i=0;i<toes.length;i++){
+  blob(toes[i][0]+1,toes[i][1]+2,toes[i][2],toes[i][2]*1.25,'rgba(255,226,190,'+(.30*a)+')');
+  blob(toes[i][0],toes[i][1],toes[i][2],toes[i][2]*1.25,'rgba(80,38,32,'+(.52*a)+')');
+ }
+ /* wet sheen inside the print */
+ blob(-3,-4,6,17,'rgba(255,190,160,'+(.16*a)+')');
+ ctx.restore();
+}
+function drawWave(now){
+ if(!washing){
+  if(now>=nextWave&&prints.length){washing=true;waveStart=now;washSound();}
+  else if(now>=nextWave){nextWave=now+WAVE_EVERY;}
+  return;
+ }
+ var t=(now-waveStart)/WAVE_LEN;
+ if(t>=1){washing=false;nextWave=now+WAVE_EVERY;prints=[];return;}
+ /* foam front travels from the waterline (38% down) up over the sand to 96%, then recedes */
+ var reach=t<.55?(t/.55):(1-(t-.55)/.45);
+ var front=H*(.36+.62*reach);
+ /* erase prints the water has covered */
+ for(var i=0;i<prints.length;i++){
+  if(prints[i].y<front)prints[i].alpha=Math.max(0,prints[i].alpha-.045);
+ }
+ prints=prints.filter(function(p){return p.alpha>0});
+ /* translucent sheet + foam edge */
+ var grad=ctx.createLinearGradient(0,H*.30,0,front);
+ grad.addColorStop(0,'rgba(190,235,235,0)');
+ grad.addColorStop(.75,'rgba(200,240,238,.20)');
+ grad.addColorStop(1,'rgba(240,255,252,.42)');
+ ctx.fillStyle=grad;ctx.fillRect(0,H*.30,W,front-H*.30);
+ ctx.strokeStyle='rgba(255,255,250,.85)';ctx.lineWidth=3;ctx.beginPath();
+ for(var x=0;x<=W;x+=14){
+  var yy=front+Math.sin(x*.045+now*.006)*5+Math.sin(x*.013-now*.003)*4;
+  if(x===0)ctx.moveTo(x,yy);else ctx.lineTo(x,yy);
+ }
+ ctx.stroke();
+ /* foam bubbles along the edge */
+ ctx.fillStyle='rgba(255,255,252,.75)';
+ for(var b=0;b<46;b++){
+  var bx=(b*97.3+now*.02)%W,by=front-4-((b*53.7)%26)+Math.sin(b*7+now*.005)*3;
+  ctx.beginPath();ctx.arc(bx,by,1.4+(b%4),0,6.29);ctx.fill();
+ }
+}
+function frame(now){
+ ctx.clearRect(0,0,W,H);
+ for(var i=0;i<prints.length;i++)drawPrint(prints[i],now);
+ drawWave(now);
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+var song=document.getElementById('song'),musicBtn=document.getElementById('musicBtn');
+musicBtn.addEventListener('pointerdown',function(e){e.stopPropagation()});
+musicBtn.addEventListener('click',function(e){e.stopPropagation();
+ if(!song.paused){song.pause();musicBtn.classList.remove('on');musicBtn.setAttribute('aria-pressed','false');return;}
+ var p=song.play();if(p&&p.then)p.then(function(){musicBtn.classList.add('on');musicBtn.setAttribute('aria-pressed','true')}).catch(function(){});
+});
+function share(){
+ var url='https://geemondc.github.io/footprints/';
+ var data={title:'Footprints — Little Things',text:'Tap the wet sand and leave footprints at sunset — then watch the wave wash them away.',url:url};
+ if(navigator.share){navigator.share(data).catch(function(){});}
+ else if(navigator.clipboard){navigator.clipboard.writeText(url).then(function(){
+  [document.getElementById('shareBtn'),document.getElementById('topShare')].forEach(function(b){var o=b.textContent;b.textContent='Link copied ✓';setTimeout(function(){b.textContent=o},1800)});});}
+}
+['shareBtn','topShare'].forEach(function(id){var b=document.getElementById(id);
+ b.addEventListener('pointerdown',function(e){e.stopPropagation()});
+ b.addEventListener('click',function(e){e.stopPropagation();share()});});
+})();
+</script></body></html>
