@@ -93,11 +93,20 @@ var prints=[],steps=0,rightNext=true,started=false,lastX=null,lastY=null;
 var WAVE_EVERY=16000,WAVE_LEN=4200,nextWave=performance.now()+WAVE_EVERY,waveStart=0,washing=false;
 function stamp(x,y){
  var side=rightNext?1:-1;rightNext=!rightNext; /* Right, Left, Right, Left... */
- var rot=0;
- if(lastX!==null){var dx=x-lastX,dy=y-lastY;if(dx*dx+dy*dy>900)rot=Math.atan2(dx,-dy);}
- rot=Math.max(-1.1,Math.min(1.1,rot));
+ /* The user points where the trail leads: this click sets the direction.
+    The previous print smoothly turns to face this click, and the new
+    print starts facing the same way it was walked to. No random facing.
+    First print faces up until the second click points the way. */
+ var rot=prints.length?prints[prints.length-1].targetRot:0;
+ if(lastX!==null){
+  var dx=x-lastX,dy=y-lastY;
+  if(dx*dx+dy*dy>100){
+   rot=Math.atan2(dx,-dy); /* full range: trail can lead any direction */
+   if(prints.length)prints[prints.length-1].targetRot=rot;
+  }
+ }
  prints.push({x:x,y:y,side:side,alpha:1,born:performance.now(),
-  s:.40+Math.random()*.10,rot:rot+side*.06});
+  s:.45,rot:rot,targetRot:rot});
  lastX=x;lastY=y;
  if(prints.length>90)prints.splice(0,prints.length-90);
  steps++;hudCount.textContent=steps;hud.classList.add('show');
@@ -169,7 +178,7 @@ function drawWave(now){
  /* Shoreline angle matches the photo: edge runs diagonally from upper
     right down toward lower right; surf sweeps down-left across the sand,
     erasing prints, then recedes back up-right. */
- var dx=.643,dy=.766;             /* shoreline front at 40° from vertical, upper right → lower right */
+ var dx=.5,dy=.866;               /* shoreline front at 30° from vertical, upper right → lower right */
  var nx=-dy,ny=dx;                /* sweep direction (down-left) */
  var maxD=Math.hypot(W,H)*1.05;
  var cx=W*1.02+nx*reach*maxD, cy=-H*.08+ny*reach*maxD;
@@ -203,9 +212,17 @@ function drawWave(now){
  }
  ctx.restore();
 }
+var lastFrame=0;
 function frame(now){
  ctx.clearRect(0,0,W,H);
- for(var i=0;i<prints.length;i++)drawPrint(prints[i],now);
+ var dt=Math.min(50,lastFrame?now-lastFrame:16);lastFrame=now;
+ var k=1-Math.pow(.002,dt/1000); /* smooth ~0.5s turn toward next click */
+ for(var i=0;i<prints.length;i++){
+  var p=prints[i],d=p.targetRot-p.rot;
+  d=Math.atan2(Math.sin(d),Math.cos(d)); /* shortest way around */
+  p.rot+=d*k;
+  drawPrint(p,now);
+ }
  drawWave(now);
  requestAnimationFrame(frame);
 }
