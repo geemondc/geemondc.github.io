@@ -4,12 +4,12 @@
 <title>Pinwheel — Little Things</title>
 <meta property="og:type" content="website">
 <meta property="og:title" content="Pinwheel — Little Things">
-<meta property="og:description" content="Swipe it, tap it, or make some noise — spin the rainbow pinwheel in the sunny meadow.">
+<meta property="og:description" content="Swipe it, tap it, or make some noise — spin the rainbow pinwheel in the sunny meadow, wind blowing.">
 <meta property="og:image" content="https://geemondc.github.io/pinwheel/painting.jpg">
 <meta property="og:url" content="https://geemondc.github.io/pinwheel/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Pinwheel — Little Things">
-<meta name="twitter:description" content="Swipe it, tap it, or make some noise — spin the rainbow pinwheel in the sunny meadow.">
+<meta name="twitter:description" content="Swipe it, tap it, or make some noise — spin the rainbow pinwheel in the sunny meadow, wind blowing.">
 <meta name="twitter:image" content="https://geemondc.github.io/pinwheel/painting.jpg">
 <meta name="description" content="Spin a rainbow pinwheel in a sunny flower meadow — swipe, tap, or make some noise. A little thing we used to do.">
 <style>
@@ -41,14 +41,12 @@ html,body{height:100%;overflow:hidden;background:#6fb7e8;font-family:Georgia,'Ti
 #privacy{color:rgba(255,255,255,.85);font-size:11.5px;font-style:italic;margin-top:10px;text-shadow:0 1px 6px rgba(20,70,40,.9);opacity:0;transition:opacity .6s}
 #privacy.show{opacity:1}
 .topPill{position:fixed;top:14px;z-index:9999;padding:9px 16px;border-radius:999px;background:rgba(12,44,26,.66);border:1px solid rgba(255,255,255,.85);color:#fff;font:600 15px system-ui,sans-serif;text-decoration:none;backdrop-filter:blur(6px);cursor:pointer}
-#backdrop{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(18px) brightness(.86) saturate(1.08);transform:scale(1.08);pointer-events:none}
-@media (min-aspect-ratio:2/3){#backdrop{display:block}#painting{object-fit:contain;object-position:center}}
+@media (min-aspect-ratio:2/3){#painting{object-position:center 6%}}
 </style></head><body>
 <div id="stage">
- <img id="backdrop" src="painting.jpg" alt="" aria-hidden="true">
  <img id="painting" src="painting.jpg" alt="A rainbow pinwheel on a stick in a sunny wildflower meadow under a blue sky">
  <canvas id="fx"></canvas>
- <div id="title"><h1>Pinwheel</h1><p>a little thing we used to do</p><button class="pillBtn" id="musicBtn" aria-pressed="false" aria-label="Play Smile">♪ Smile</button></div>
+ <div id="title"><h1>Pinwheel</h1><p>a little thing we used to do</p><button class="pillBtn" id="musicBtn" aria-pressed="false" aria-label="Play wind sounds">♪ Wind</button></div>
  <div id="hint">Swipe it, tap it, or make some noise…</div>
  <div id="hud">Spins: <b id="hudCount">0</b></div>
  <div id="after">
@@ -75,13 +73,14 @@ var hud=document.getElementById('hud'),hudCount=document.getElementById('hudCoun
 var W,H,DPR;
 function size(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);layout()}
 function geom(){/* painting 900x1350, hub measured (0.455,0.193); wide=contain whole painting, narrow=cover */
- var wide=W/H>2/3,sc=wide?Math.min(W/900,H/1350):Math.max(W/900,H/1350),dw=900*sc,dh=1350*sc,ox=(W-dw)/2,oy=wide?(H-dh)/2:(H-dh)*0.18;
+ var wide=W/H>2/3,sc=Math.max(W/900,H/1350),dw=900*sc,dh=1350*sc,ox=(W-dw)/2,oy=(H-dh)*(wide?0.06:0.18);
  var cx=ox+0.455*dw,cy=oy+0.193*dh;
- var r=Math.min(0.27*dw,cy-16,H-cy-190); /* wheel top never cut, room for title below */
- return {cx:cx,cy:cy,r:Math.max(90,r)};
+ var r=Math.min(0.27*dw,cy-16,H-cy-(wide?265:190)); /* wheel top never cut, room for title below */
+ return {cx:cx,cy:cy,r:Math.max(90,r),dw:dw,dh:dh,wide:wide};
 }
-function layout(){var g=geom(),t=g.cy+g.r+8;
- title.style.top=t+'px';hint.style.top=(t+150)+'px';hud.style.top=(t+188)+'px';}
+function layout(){var g=geom();
+ if(g.wide){title.style.top='58px';hint.style.top=(H-118)+'px';hud.style.top=(H-160)+'px';}
+ else{var t=g.cy+g.r+8;title.style.top=t+'px';hint.style.top=(t+150)+'px';hud.style.top=(t+188)+'px';}}
 size();addEventListener('resize',size);
 
 /* petal colors sampled from the painting, clockwise from the top:
@@ -130,27 +129,73 @@ function drawWheel(g,ang,alpha){
  ctx.restore();
 }
 
-function drawBackdrop(g){/* feathered elliptical sky patch masks painted wheel (tips reach ~1.45r sideways) */
- ctx.save();ctx.translate(g.cx,g.cy);ctx.scale(1.5,1.06);
- var gr=ctx.createRadialGradient(0,0,g.r*0.1,0,0,g.r*1.02);
- gr.addColorStop(0,'rgba(110,186,242,.96)');
- gr.addColorStop(.68,'rgba(126,198,246,.94)');
- gr.addColorStop(.88,'rgba(150,212,248,.55)');
+function drawBackdrop(g){/* feathered sky patch masks the painted wheel at cover scale */
+ var rx=g.dw*0.47,ry=g.dw*0.42;
+ ctx.save();ctx.translate(g.cx,g.cy);ctx.scale(rx/ry,1);
+ var gr=ctx.createRadialGradient(0,-ry*.25,ry*.08,0,0,ry);
+ gr.addColorStop(0,'rgba(96,178,240,.99)');
+ gr.addColorStop(.62,'rgba(118,194,246,.98)');
+ gr.addColorStop(.86,'rgba(148,212,248,.88)');
  gr.addColorStop(1,'rgba(160,218,250,0)');
- ctx.beginPath();ctx.arc(0,0,g.r*1.02,0,6.29);ctx.fillStyle=gr;ctx.fill();ctx.restore();
- /* stick, redrawn over the disc along the painted stick's line */
+ ctx.beginPath();ctx.arc(0,0,ry,0,6.29);ctx.fillStyle=gr;ctx.fill();ctx.restore();
+ /* stick, redrawn over the patch along the painted stick's line */
  ctx.beginPath();ctx.moveTo(g.cx,g.cy+g.r*0.04);
- ctx.lineTo(g.cx-g.r*0.20,g.cy+g.r*1.55);
+ ctx.lineTo(g.cx-g.r*0.10,g.cy+g.r*1.55);
  ctx.lineWidth=Math.max(3,g.r*0.045);ctx.lineCap='round';
  ctx.strokeStyle='rgba(196,152,96,.95)';ctx.stroke();
  ctx.beginPath();ctx.moveTo(g.cx-g.r*0.012,g.cy+g.r*0.04);
- ctx.lineTo(g.cx-g.r*0.212,g.cy+g.r*1.55);
+ ctx.lineTo(g.cx-g.r*0.112,g.cy+g.r*1.55);
  ctx.lineWidth=Math.max(1.2,g.r*0.016);ctx.strokeStyle='rgba(140,100,54,.8)';ctx.stroke();
 }
 
 var reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 var angle=0.24,vel=reduced?0:0.45,breeze=reduced?0:0.45;
 var totalTurns=0,interacted=false,sparks=[];
+/* living field: gusts, drifting petals/seeds, swaying grass, drifting clouds */
+var gust=0,gustTarget=0,nextGust=0,petals=[],clouds=[],blades=[];
+var PETAL_C=['#ffffff','#ffd7e8','#ffe9a8','#ffb7d5','#fff3c4'];
+function seedField(){
+ petals=[];clouds=[];blades=[];
+ for(var i=0;i<42;i++)petals.push({x:Math.random(),y:Math.random(),s:2+Math.random()*4.5,ph:Math.random()*6.28,sp:.5+Math.random(),c:PETAL_C[i%5],rot:Math.random()*6.28});
+ for(var j=0;j<6;j++)clouds.push({x:Math.random(),y:.02+Math.random()*.16,s:.7+Math.random()*.9,sp:.004+Math.random()*.006});
+ for(var k=0;k<130;k++)blades.push({x:Math.random(),h:.03+Math.random()*.08,ph:Math.random()*6.28,w:1.4+Math.random()*2.2,
+  c:['rgba(46,110,36,','rgba(74,140,44,','rgba(104,168,58,','rgba(58,128,52,'][k%4]});
+}
+seedField();
+function drawField(now,dt){
+ /* gust cycle: calm, then a gust rolls through every 6-11s */
+ if(now>nextGust){gustTarget=(Math.random()<.72)?.35+Math.random()*.65:0;nextGust=now+2600+Math.random()*4200;}
+ gust+=(gustTarget-gust)*(1-Math.exp(-dt*.7));
+ var wind=.25+gust; /* 0.25 calm .. ~1.25 gusting */
+ /* clouds drift right, faster in gusts */
+ for(var j=0;j<clouds.length;j++){var c=clouds[j];
+  c.x+=(c.sp*(0.4+wind))*dt;if(c.x>1.25)c.x=-.25;
+  var cx=c.x*W,cy=c.y*H,cs=c.s*Math.min(W,700)*.10;
+  ctx.fillStyle='rgba(255,255,255,.20)';
+  [[0,0,1],[.55,.12,.72],[-.55,.14,.66],[.2,-.22,.6]].forEach(function(o){
+   ctx.beginPath();ctx.ellipse(cx+o[0]*cs,cy+o[1]*cs*.5,cs*o[2],cs*o[2]*.38,0,0,6.29);ctx.fill();});
+ }
+ /* petals / seeds streaming left-to-right on the wind */
+ for(var i=0;i<petals.length;i++){var p=petals[i];
+  p.x+=(.018+wind*.075)*p.sp*dt;p.y+=Math.sin(now*.0016+p.ph)*.028*dt+(gust>0.5?-.012*dt:.006*dt);
+  p.rot+=dt*(1+wind*2)*p.sp;
+  if(p.x>1.04){p.x=-.04;p.y=Math.random()*.85;}
+  if(p.y<-.04)p.y=1.02;if(p.y>1.04)p.y=-.02;
+  ctx.save();ctx.translate(p.x*W,p.y*H);ctx.rotate(p.rot);
+  ctx.globalAlpha=.55+.35*Math.sin(now*.002+p.ph);
+  ctx.fillStyle=p.c;ctx.beginPath();ctx.ellipse(0,0,p.s,p.s*.45,0,0,6.29);ctx.fill();
+  ctx.restore();ctx.globalAlpha=1;
+ }
+ /* grass blades along the bottom, bending with the wind */
+ ctx.lineCap='round';
+ for(var k=0;k<blades.length;k++){var b=blades[k];
+  var bx=b.x*W,bh=b.h*H,bend=(6+wind*34)+Math.sin(now*.0022+b.ph)*(4+wind*9);
+  ctx.strokeStyle=b.c+'.34)';ctx.lineWidth=b.w;
+  ctx.beginPath();ctx.moveTo(bx,H+4);
+  ctx.quadraticCurveTo(bx+bend*.35,H-bh*.6,bx+bend,H-bh);ctx.stroke();
+ }
+ return wind;
+}
 function markInteracted(){
  if(interacted)return;interacted=true;
  hud.classList.add('show');after.classList.add('show');hint.style.opacity='0';
@@ -271,6 +316,11 @@ function frame(now){
  var g=geom();
  ctx.clearRect(0,0,W,H);
  drawBackdrop(g);
+ var windNow=reduced?0:drawField(now,dt); /* clouds/petals/grass over the sky patch */
+ if(!reduced&&!drag&&windNow>0.55){ /* gust catches the wheel */
+  var gustVel=breeze+(windNow-.25)*4.2;
+  if(gustVel>vel)vel+=(gustVel-vel)*(1-Math.exp(-dt*1.6));
+ }
  if(Math.abs(vel)>3&&!drag){ /* motion ghosts */
   drawWheel(g,angle-vel*0.028,0.10);
   drawWheel(g,angle-vel*0.014,0.18);

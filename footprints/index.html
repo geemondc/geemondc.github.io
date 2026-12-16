@@ -37,12 +37,10 @@ html,body{position:fixed;inset:0;width:100%;height:100%;height:100dvh;overflow:h
 #musicBtn{position:relative;z-index:5;display:inline-flex;margin-top:10px;pointer-events:auto;align-items:center;min-height:44px;padding:10px 15px;border-radius:999px;background:rgba(70,28,42,.66);color:#fff6e0;border:1px solid rgba(255,214,170,.9);font:600 15px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.32);backdrop-filter:blur(6px);cursor:pointer;touch-action:manipulation}
 #musicBtn.on{background:#d9a441;color:#2c1a05;border-color:#d9a441}
 .topPill{position:fixed;top:14px;z-index:9999;padding:9px 16px;border-radius:999px;background:rgba(40,16,30,.72);border:1px solid rgba(255,205,140,.85);color:#fff;font:600 15px system-ui,sans-serif;text-decoration:none;backdrop-filter:blur(6px);cursor:pointer}
-#backdrop{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(28px) brightness(.72) saturate(1.15);transform:scale(1.15);pointer-events:none}
-@media (min-aspect-ratio:2/3){#backdrop{display:block}#painting{object-fit:contain;object-position:center}}
+@media (min-aspect-ratio:2/3){#painting{object-position:center 62%}}
 </style></head><body>
 <div id="stage">
- <img id="backdrop" src="painting.jpg" alt="" aria-hidden="true">
- \1 src="painting.jpg" alt="Empty beach at sunset, turquoise waves washing pink-gold wet sand with seashells">
+ <img id="painting" src="painting.jpg" alt="Empty beach at sunset, turquoise waves washing pink-gold wet sand with seashells">
  <canvas id="fx"></canvas>
  <div id="title"><h1>Footprints</h1><p>a little thing we used to do</p><button id="musicBtn" aria-pressed="false" aria-label="Play Waves">♪ Waves</button></div>
  <div id="hint">Tap the sand and walk…</div>
@@ -91,7 +89,7 @@ function washSound(){
  }catch(e){}
 }
 var prints=[],steps=0,leftNext=true,started=false;
-/* wave: every ~16s a foam sheet sweeps up the sand and back, erasing prints it passes */
+/* wave: every ~16s surf sweeps in from the right over the sand, erases, recedes right */
 var WAVE_EVERY=16000,WAVE_LEN=4200,nextWave=performance.now()+WAVE_EVERY,waveStart=0,washing=false;
 function stamp(x,y){
  var side=leftNext?-1:1;leftNext=!leftNext;
@@ -106,8 +104,7 @@ stage.addEventListener('pointerdown',function(e){
  if(e.target.closest('a,button,input'))return;
  /* only on the lower sand band, never in the water */
  var y=Math.max(H*.60,Math.min(e.clientY,H*.93));
- var dw=(W/H>2/3)?H*2/3:W,ox=(W-dw)/2;
- var x=Math.max(ox+dw*.08,Math.min(e.clientX,ox+dw*.92));
+ var x=Math.max(W*.06,Math.min(e.clientX,W*.94));
  stamp(x,y);
 });
 function drawPrint(p,now){
@@ -162,31 +159,45 @@ function drawWave(now){
  }
  var t=(now-waveStart)/WAVE_LEN;
  if(t>=1){washing=false;nextWave=now+WAVE_EVERY;prints=[];return;}
- /* foam front travels from the waterline (38% down) up over the sand to 96%, then recedes */
+ /* wave comes in from the RIGHT where the surf is in the painting,
+    sweeps LEFT over the sand, then recedes back to the right.
+    Front is a diagonal shoreline: further right at the top, like the photo. */
  var reach=t<.55?(t/.55):(1-(t-.55)/.45);
- var front=H*(.36+.63*reach);
- /* erase prints the water has covered */
+ reach=reach*reach*(3-2*reach); /* ease in/out */
+ function frontX(y){return W*(1.08-1.16*reach)+ (H*.55-y)*.22;}
+ /* erase prints the water has covered (right of the front) */
  for(var i=0;i<prints.length;i++){
-  if(prints[i].y<front)prints[i].washed=true;
+  if(prints[i].x>frontX(prints[i].y))prints[i].washed=true;
   if(prints[i].washed)prints[i].alpha=Math.max(0,prints[i].alpha-.09);
  }
  prints=prints.filter(function(p){return p.alpha>0});
- /* translucent sheet + foam edge */
- var grad=ctx.createLinearGradient(0,H*.30,0,front);
- grad.addColorStop(0,'rgba(190,235,235,0)');
- grad.addColorStop(.75,'rgba(200,240,238,.20)');
- grad.addColorStop(1,'rgba(240,255,252,.42)');
- ctx.fillStyle=grad;ctx.fillRect(0,H*.30,W,front-H*.30);
- ctx.strokeStyle='rgba(255,255,250,.85)';ctx.lineWidth=3;ctx.beginPath();
- for(var x=0;x<=W;x+=14){
-  var yy=front+Math.sin(x*.045+now*.006)*5+Math.sin(x*.013-now*.003)*4;
-  if(x===0)ctx.moveTo(x,yy);else ctx.lineTo(x,yy);
+ /* translucent sheet to the right of the front */
+ var grad=ctx.createLinearGradient(frontX(H*.7),0,W,0);
+ grad.addColorStop(0,'rgba(240,255,252,.42)');
+ grad.addColorStop(.25,'rgba(200,240,238,.20)');
+ grad.addColorStop(1,'rgba(190,235,235,.05)');
+ ctx.fillStyle=grad;ctx.beginPath();
+ ctx.moveTo(frontX(0),0);
+ for(var y=0;y<=H;y+=16)ctx.lineTo(frontX(y)+Math.sin(y*.03+now*.006)*6,y);
+ ctx.lineTo(W,H);ctx.lineTo(W,0);ctx.closePath();ctx.fill();
+ /* foam edge along the diagonal front */
+ ctx.strokeStyle='rgba(255,255,250,.88)';ctx.lineWidth=3.5;ctx.beginPath();
+ for(var y2=0;y2<=H;y2+=14){
+  var xx=frontX(y2)+Math.sin(y2*.045+now*.006)*5+Math.sin(y2*.013-now*.003)*4;
+  if(y2===0)ctx.moveTo(xx,y2);else ctx.lineTo(xx,y2);
  }
  ctx.stroke();
- /* foam bubbles along the edge */
+ ctx.strokeStyle='rgba(255,255,250,.45)';ctx.lineWidth=7;ctx.beginPath();
+ for(var y3=0;y3<=H;y3+=14){
+  var xx3=frontX(y3)+14+Math.sin(y3*.04-now*.005)*5;
+  if(y3===0)ctx.moveTo(xx3,y3);else ctx.lineTo(xx3,y3);
+ }
+ ctx.stroke();
+ /* foam bubbles just behind the edge */
  ctx.fillStyle='rgba(255,255,252,.75)';
  for(var b=0;b<46;b++){
-  var bx=(b*97.3+now*.02)%W,by=front-4-((b*53.7)%26)+Math.sin(b*7+now*.005)*3;
+  var by=(b*97.3)%H,bx=frontX(by)+4+((b*53.7)%30)+Math.sin(b*7+now*.005)*3;
+  if(bx>W)continue;
   ctx.beginPath();ctx.arc(bx,by,1.4+(b%4),0,6.29);ctx.fill();
  }
 }
