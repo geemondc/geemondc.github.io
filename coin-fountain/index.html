@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Coin Fountain — Little Things</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="Coin Fountain — Little Things">
+<meta property="og:description" content="Tap the water, toss a coin in the fountain, and make a wish.">
+<meta property="og:image" content="https://geemondc.github.io/coin-fountain/painting.jpg">
+<meta property="og:url" content="https://geemondc.github.io/coin-fountain/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Coin Fountain — Little Things">
+<meta name="twitter:description" content="Tap the water, toss a coin in the fountain, and make a wish.">
+<meta name="twitter:image" content="https://geemondc.github.io/coin-fountain/painting.jpg">
+<meta name="description" content="Tap the turquoise water, toss a gold coin into the Italian fountain, and make a wish — a little thing we used to do.">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0d3b42;font-family:Georgia,'Times New Roman',serif}
+#stage{position:fixed;inset:0;touch-action:none;cursor:pointer}
+#painting{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+#fx{position:absolute;inset:0;width:100%;height:100%}
+#title{position:absolute;top:calc(max(22px,env(safe-area-inset-top)) + 54px);left:0;right:0;text-align:center;color:#fff8ec;text-shadow:0 2px 14px rgba(8,48,56,.9),0 1px 3px rgba(0,0,0,.6);pointer-events:none;padding:0 16px}
+#title h1{font-size:clamp(32px,8.5vw,48px);font-weight:600;letter-spacing:.5px}
+#title p{font-size:clamp(14px,4vw,18px);font-style:italic;margin-top:4px}
+#hint{position:absolute;left:0;right:0;bottom:44%;text-align:center;color:#fff8ec;font-size:clamp(17px,4.8vw,22px);font-style:italic;text-shadow:0 2px 12px rgba(8,48,56,.95),0 1px 3px rgba(0,0,0,.6);pointer-events:none;transition:opacity .8s;animation:cfPulse 2.6s ease-in-out infinite}
+@keyframes cfPulse{0%,100%{opacity:.78}50%{opacity:1}}
+#hud{position:absolute;top:calc(max(22px,env(safe-area-inset-top)) + 152px);left:50%;transform:translateX(-50%);background:rgba(10,54,62,.58);color:#fff8ec;border:1px solid rgba(255,224,160,.7);border-radius:999px;padding:8px 18px;font-size:17px;opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap}
+#hud.show{opacity:1}#hud b{color:#ffe1a0}
+#after{position:absolute;left:0;right:0;bottom:max(24px,env(safe-area-inset-bottom));text-align:center;pointer-events:none;padding:0 16px}
+#after .wish,#after .doors,#after .again,#wishInput{opacity:0;transform:translateY(14px);transition:opacity .9s,transform .9s}
+#after.show .wish,#after.show .doors,#after.show .again,#after.show #wishInput{opacity:1;transform:none}
+#after.show .doors a,#after.show .doors button,#after.show #wishInput{pointer-events:auto}
+#after .wish{color:#fff8ec;font-size:clamp(21px,5.8vw,29px);font-style:italic;text-shadow:0 2px 14px rgba(8,48,56,.95),0 1px 3px rgba(0,0,0,.6);margin-bottom:11px}
+#wishInput{display:block;margin:0 auto 12px;width:min(340px,86vw);padding:12px 18px;border-radius:999px;border:1.5px solid rgba(255,224,160,.85);background:rgba(10,54,62,.62);color:#fff8ec;font:italic 16px Georgia,serif;text-align:center;outline:none;backdrop-filter:blur(5px)}
+#wishInput::placeholder{color:rgba(255,248,236,.78)}
+#after .doors{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+#after .send{display:inline-block;background:linear-gradient(180deg,#f6c453,#e09a2b);color:#3a2403;text-decoration:none;font-size:16.5px;font-weight:700;padding:13px 22px;border-radius:999px;box-shadow:0 6px 22px rgba(0,0,0,.4)}
+#shareBtn{display:inline-block;background:rgba(10,54,62,.62);color:#fff8ec;border:1.5px solid rgba(255,224,160,.85);font-family:Georgia,serif;font-size:16.5px;font-weight:700;padding:12px 20px;border-radius:999px;cursor:pointer;backdrop-filter:blur(5px);touch-action:manipulation}
+#after .again{color:#fff8ec;font-size:14px;font-style:italic;margin-top:12px;text-shadow:0 1px 8px rgba(8,48,56,.95)}
+#musicBtn{position:relative;z-index:5;display:inline-flex;margin-bottom:12px;pointer-events:auto;align-items:center;min-height:44px;padding:10px 15px;border-radius:999px;background:rgba(10,54,62,.66);color:#fff8ec;border:1px solid rgba(255,224,160,.9);font:600 15px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.32);backdrop-filter:blur(6px);cursor:pointer;touch-action:manipulation}
+#musicBtn.on{background:#d9a441;color:#2c1a05;border-color:#d9a441}
+.topPill{position:fixed;top:14px;z-index:9999;padding:9px 16px;border-radius:999px;background:rgba(10,14,28,.72);border:1px solid rgba(255,205,110,.85);color:#fff;font:600 15px system-ui,sans-serif;text-decoration:none;backdrop-filter:blur(6px);cursor:pointer}
+</style></head><body>
+<div id="stage">
+ <img id="painting" src="painting.jpg" alt="A stone wishing fountain with turquoise water and gold coins in a sunny Italian piazza with cafe umbrellas and pink flowers">
+ <canvas id="fx"></canvas>
+ <div id="title"><h1>Coin Fountain</h1><p>a little thing we used to do</p></div>
+ <div id="hint">Tap the water…</div>
+ <div id="hud">Coins tossed: <b id="hudCount">0</b></div>
+ <div id="after">
+  <button id="musicBtn" aria-pressed="false" aria-label="Play Sicilian Cafe">♪ Sicilian Cafe</button>
+  <div class="wish">Make a wish.</div>
+  <input id="wishInput" maxlength="60" placeholder="write your wish…" autocomplete="off">
+  <div class="doors">
+   <a class="send" href="https://thelivingphotos.com/envelopes.html?pick=lighthouse#sendcard">Send someone a window — $1</a>
+   <button id="shareBtn" type="button">✉ Send this</button>
+  </div>
+  <div class="again">tap the water again, wishes are free</div>
+ </div>
+ <audio id="song" src="song.mp3" loop preload="none"></audio>
+</div>
+<a class="topPill" href="../little-things/" style="left:14px" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()">← Little Things</a>
+<button class="topPill" id="topShare" type="button" style="right:14px">✉ Send this</button>
+<script>
+(function(){
+var stage=document.getElementById('stage'),cv=document.getElementById('fx'),ctx=cv.getContext('2d');
+var hint=document.getElementById('hint'),after=document.getElementById('after');
+var hud=document.getElementById('hud'),hudCount=document.getElementById('hudCount');
+var wishInput=document.getElementById('wishInput');
+var W,H,DPR;
+function size(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+size();addEventListener('resize',size);
+var q=new URLSearchParams(location.search);if(q.get('wish'))wishInput.value=q.get('wish').slice(0,60);
+
+function basinGeom(){/* painting 900x1350, basin water ellipse center (0.50,0.635), radii (0.46,0.175), cover crop */
+ var sc=Math.max(W/900,H/1350),dw=900*sc,dh=1350*sc,ox=(W-dw)/2,oy=(H-dh)/2;
+ return {cx:ox+0.50*dw,cy:oy+0.635*dh,rx:0.46*dw,ry:0.175*dh};
+}
+function clampToBasin(x,y){
+ var b=basinGeom(),dx=(x-b.cx)/b.rx,dy=(y-b.cy)/b.ry,d=dx*dx+dy*dy;
+ if(d>0.72){var s=Math.sqrt(0.72/d);x=b.cx+(x-b.cx)*s;y=b.cy+(y-b.cy)*s;}
+ return {x:x,y:y};
+}
+var AC=null;
+function plink(){
+ try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+  var t=AC.currentTime,base=1560+Math.random()*420;
+  [[base,.055,.9],[base*1.34,.028,.6],[base*2.02,.012,.35]].forEach(function(p){
+   var o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=p[0];
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(p[1],t+.012);
+   g.gain.exponentialRampToValueAtTime(.0001,t+p[2]);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+p[2]+.05);});
+  /* soft splash: short filtered noise */
+  var len=AC.sampleRate*.22,buf=AC.createBuffer(1,len,AC.sampleRate),ch=buf.getChannelData(0);
+  for(var i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len);
+  var src=AC.createBufferSource();src.buffer=buf;
+  var f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=1400;f.Q.value=.7;
+  var ng=AC.createGain();ng.gain.setValueAtTime(.06,t);ng.gain.exponentialRampToValueAtTime(.0001,t+.22);
+  src.connect(f).connect(ng).connect(AC.destination);src.start(t);
+ }catch(e){}
+}
+var coins=[],ripples=[],drops=[],settled=[],tossed=0;
+var motes=[];for(var i=0;i<26;i++)motes.push({x:Math.random(),y:.45+Math.random()*.4,r:.8+Math.random()*1.5,p:Math.random()*6.28,s:.3+Math.random()*.7});
+function toss(x,y){
+ var target=clampToBasin(x,y);
+ var sx=Math.max(40,Math.min(W-40,x+(Math.random()-.5)*60)),sy=H*.96;
+ coins.push({x0:sx,y0:sy,x1:target.x,y1:target.y,
+  cx:(sx+target.x)/2,cy:Math.min(sy,target.y)-H*.34,
+  t:0,dur:1.05+Math.random()*.25,spin:Math.random()*6.28,phase:'fly',sink:0});
+ hint.style.opacity='0';
+}
+stage.addEventListener('pointerdown',function(e){
+ if(e.target.closest('a,button,input'))return;
+ toss(e.clientX,e.clientY);
+});
+function drawCoin(x,y,r,flip,alpha){
+ ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.scale(Math.max(.12,Math.abs(flip)),1);
+ var g=ctx.createRadialGradient(-r*.35,-r*.35,r*.1,0,0,r);
+ g.addColorStop(0,'#fff3b0');g.addColorStop(.55,'#f6c453');g.addColorStop(1,'#b97e14');
+ ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,6.29);ctx.fill();
+ ctx.strokeStyle='rgba(122,78,8,.85)';ctx.lineWidth=1.6;ctx.stroke();
+ ctx.strokeStyle='rgba(255,244,190,.9)';ctx.lineWidth=1.1;
+ ctx.beginPath();ctx.arc(0,0,r*.68,0,6.29);ctx.stroke();
+ ctx.fillStyle='rgba(122,78,8,.9)';ctx.font='bold '+Math.round(r*1.05)+'px Georgia,serif';
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('★',0,1);
+ ctx.restore();
+}
+var last=performance.now();
+function frame(now){
+ var dt=Math.min(.05,(now-last)/1000);last=now;
+ ctx.clearRect(0,0,W,H);
+ /* settled coins glinting under the water */
+ settled.forEach(function(s,k){
+  var tw=.35+.65*Math.abs(Math.sin(now/700+s.p));
+  ctx.fillStyle='rgba(255,226,140,'+(.28+.5*tw)+')';
+  ctx.beginPath();ctx.ellipse(s.x,s.y,7,3.4,0,0,6.29);ctx.fill();
+  if(tw>.92){ctx.strokeStyle='rgba(255,246,200,'+(tw-.55)+')';ctx.lineWidth=1.2;
+   ctx.beginPath();ctx.moveTo(s.x-9,s.y);ctx.lineTo(s.x+9,s.y);
+   ctx.moveTo(s.x,s.y-6);ctx.lineTo(s.x,s.y+6);ctx.stroke();}
+ });
+ motes.forEach(function(m){var tw=.3+.7*Math.abs(Math.sin(now/1000*m.s+m.p));
+  ctx.fillStyle='rgba(220,255,250,'+(.4*tw)+')';ctx.beginPath();ctx.arc(m.x*W,m.y*H,m.r,0,6.29);ctx.fill();});
+ ripples=ripples.filter(function(r){
+  r.life+=dt;var f=r.life/r.max;if(f>=1)return false;
+  ctx.strokeStyle='rgba(235,255,252,'+((1-f)*.75)+')';ctx.lineWidth=2.2*(1-f)+.6;
+  ctx.beginPath();ctx.ellipse(r.x,r.y,8+f*r.r,(8+f*r.r)*.36,0,0,6.29);ctx.stroke();
+  return true;
+ });
+ drops=drops.filter(function(p){
+  p.life+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=520*dt;
+  var f=1-p.life/p.max;if(f<=0)return false;
+  ctx.fillStyle='rgba(225,255,252,'+(f*.9)+')';ctx.beginPath();ctx.arc(p.x,p.y,2.2*f+.7,0,6.29);ctx.fill();
+  return true;
+ });
+ coins=coins.filter(function(c){
+  if(c.phase==='fly'){
+   c.t+=dt/c.dur;var t=Math.min(1,c.t),u=1-t;
+   var x=u*u*c.x0+2*u*t*c.cx+t*t*c.x1,y=u*u*c.y0+2*u*t*c.cy+t*t*c.y1;
+   var r=15+7*Math.sin(t*Math.PI);
+   var gl=ctx.createRadialGradient(x,y,0,x,y,r*2.4);
+   gl.addColorStop(0,'rgba(255,236,160,.55)');gl.addColorStop(1,'rgba(255,214,110,0)');
+   ctx.fillStyle=gl;ctx.beginPath();ctx.arc(x,y,r*2.4,0,6.29);ctx.fill();
+   drawCoin(x,y,r,Math.cos(c.spin+t*16),1);
+   if(t>=1){
+    c.phase='sink';c.sink=0;plink();
+    tossed++;hudCount.textContent=tossed;hud.classList.add('show');after.classList.add('show');
+    for(var n=0;n<3;n++)ripples.push({x:c.x1,y:c.y1,life:-n*.16,max:1.5+n*.35,r:52+n*30});
+    for(var m=0;m<20;m++)drops.push({x:c.x1,y:c.y1,vx:(Math.random()-.5)*150,vy:-70-Math.random()*150,life:0,max:.45+Math.random()*.3});
+   }
+   return true;
+  }
+  /* sink: shrink, drift down a touch, fade to a glint */
+  c.sink+=dt;var sf=Math.min(1,c.sink/.9);
+  drawCoin(c.x1,c.y1+sf*14,15*(1-sf*.55),Math.cos(c.spin+16+sf*3),1-sf*.92);
+  if(sf>=1){
+   settled.push({x:c.x1,y:c.y1+14,p:Math.random()*6.28});
+   if(settled.length>24)settled.shift();
+   return false;
+  }
+  return true;
+ });
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+var song=document.getElementById('song'),musicBtn=document.getElementById('musicBtn');
+musicBtn.addEventListener('pointerdown',function(e){e.stopPropagation()});
+musicBtn.addEventListener('click',function(e){e.stopPropagation();
+ if(!song.paused){song.pause();musicBtn.classList.remove('on');musicBtn.setAttribute('aria-pressed','false');return;}
+ var p=song.play();if(p&&p.then)p.then(function(){musicBtn.classList.add('on');musicBtn.setAttribute('aria-pressed','true')}).catch(function(){});
+});
+function share(){
+ var url='https://geemondc.github.io/coin-fountain/'+(wishInput.value.trim()?'?wish='+encodeURIComponent(wishInput.value.trim()):'');
+ var data={title:'Coin Fountain — Little Things',text:'Toss a coin in the fountain and make a wish.',url:url};
+ if(navigator.share){navigator.share(data).catch(function(){});}
+ else if(navigator.clipboard){navigator.clipboard.writeText(url).then(function(){
+  [document.getElementById('shareBtn'),document.getElementById('topShare')].forEach(function(b){var o=b.textContent;b.textContent='Link copied ✓';setTimeout(function(){b.textContent=o},1800)});});}
+}
+['shareBtn','topShare'].forEach(function(id){var b=document.getElementById(id);
+ b.addEventListener('pointerdown',function(e){e.stopPropagation()});
+ b.addEventListener('click',function(e){e.stopPropagation();share()});});
+wishInput.addEventListener('pointerdown',function(e){e.stopPropagation()});
+})();
+</script></body></html>
