@@ -41,12 +41,12 @@ html,body{height:100%;overflow:hidden;background:#6fb7e8;font-family:Georgia,'Ti
 #privacy{color:rgba(255,255,255,.85);font-size:11.5px;font-style:italic;margin-top:10px;text-shadow:0 1px 6px rgba(20,70,40,.9);opacity:0;transition:opacity .6s}
 #privacy.show{opacity:1}
 .topPill{position:fixed;top:14px;z-index:9999;padding:9px 16px;border-radius:999px;background:rgba(12,44,26,.66);border:1px solid rgba(255,255,255,.85);color:#fff;font:600 15px system-ui,sans-serif;text-decoration:none;backdrop-filter:blur(6px);cursor:pointer}
-#backdrop{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(28px) brightness(.72) saturate(1.15);transform:scale(1.15);pointer-events:none}
+#backdrop{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(18px) brightness(.86) saturate(1.08);transform:scale(1.08);pointer-events:none}
 @media (min-aspect-ratio:2/3){#backdrop{display:block}#painting{object-fit:contain;object-position:center}}
 </style></head><body>
 <div id="stage">
  <img id="backdrop" src="painting.jpg" alt="" aria-hidden="true">
- \1 src="painting.jpg" alt="A rainbow pinwheel on a stick in a sunny wildflower meadow under a blue sky">
+ <img id="painting" src="painting.jpg" alt="A rainbow pinwheel on a stick in a sunny wildflower meadow under a blue sky">
  <canvas id="fx"></canvas>
  <div id="title"><h1>Pinwheel</h1><p>a little thing we used to do</p><button class="pillBtn" id="musicBtn" aria-pressed="false" aria-label="Play Smile">♪ Smile</button></div>
  <div id="hint">Swipe it, tap it, or make some noise…</div>
@@ -74,12 +74,14 @@ var title=document.getElementById('title'),hint=document.getElementById('hint'),
 var hud=document.getElementById('hud'),hudCount=document.getElementById('hudCount');
 var W,H,DPR;
 function size(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);layout()}
-function geom(){/* painting 900x1350, pinwheel hub ~(0.465,0.21), cover crop, object-position center 18% */
+function geom(){/* painting 900x1350, hub measured (0.455,0.193); wide=contain whole painting, narrow=cover */
  var wide=W/H>2/3,sc=wide?Math.min(W/900,H/1350):Math.max(W/900,H/1350),dw=900*sc,dh=1350*sc,ox=(W-dw)/2,oy=wide?(H-dh)/2:(H-dh)*0.18;
- return {cx:ox+0.465*dw,cy:oy+0.21*dh,r:Math.min(0.34*dw,0.40*H)};
+ var cx=ox+0.455*dw,cy=oy+0.193*dh;
+ var r=Math.min(0.27*dw,cy-16,H-cy-190); /* wheel top never cut, room for title below */
+ return {cx:cx,cy:cy,r:Math.max(90,r)};
 }
 function layout(){var g=geom(),t=g.cy+g.r+8;
- title.style.top=t+'px';hint.style.top=(t+128)+'px';hud.style.top=(t+166)+'px';}
+ title.style.top=t+'px';hint.style.top=(t+150)+'px';hud.style.top=(t+188)+'px';}
 size();addEventListener('resize',size);
 
 /* petal colors sampled from the painting, clockwise from the top:
@@ -128,12 +130,14 @@ function drawWheel(g,ang,alpha){
  ctx.restore();
 }
 
-function drawBackdrop(g){/* soft sky disc masks the painted wheel so only the spinning one shows */
- var gr=ctx.createRadialGradient(g.cx,g.cy,g.r*0.1,g.cx,g.cy,g.r*1.05);
- gr.addColorStop(0,'rgba(128,196,244,.97)');
- gr.addColorStop(.72,'rgba(128,196,244,.95)');
- gr.addColorStop(1,'rgba(150,212,248,0)');
- ctx.beginPath();ctx.arc(g.cx,g.cy,g.r*1.05,0,6.29);ctx.fillStyle=gr;ctx.fill();
+function drawBackdrop(g){/* feathered elliptical sky patch masks painted wheel (tips reach ~1.45r sideways) */
+ ctx.save();ctx.translate(g.cx,g.cy);ctx.scale(1.5,1.06);
+ var gr=ctx.createRadialGradient(0,0,g.r*0.1,0,0,g.r*1.02);
+ gr.addColorStop(0,'rgba(110,186,242,.96)');
+ gr.addColorStop(.68,'rgba(126,198,246,.94)');
+ gr.addColorStop(.88,'rgba(150,212,248,.55)');
+ gr.addColorStop(1,'rgba(160,218,250,0)');
+ ctx.beginPath();ctx.arc(0,0,g.r*1.02,0,6.29);ctx.fillStyle=gr;ctx.fill();ctx.restore();
  /* stick, redrawn over the disc along the painted stick's line */
  ctx.beginPath();ctx.moveTo(g.cx,g.cy+g.r*0.04);
  ctx.lineTo(g.cx-g.r*0.20,g.cy+g.r*1.55);
