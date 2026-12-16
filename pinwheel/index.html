@@ -16,8 +16,9 @@
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:linear-gradient(180deg,#5ea9e6 0%,#9fd3f2 34%,#cfe8c9 58%,#5d8f3e 100%);font-family:Georgia,'Times New Roman',serif}
 #stage{position:fixed;inset:0;touch-action:none;cursor:pointer}
-#backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;filter:blur(22px) saturate(1.15) brightness(.94);transform:scale(1.08);opacity:.72}
-#painting{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 18%}
+#painting,#paintingWide{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#painting{object-position:center 18%}
+#paintingWide{display:none;object-position:15% 15%}
 #fx{position:absolute;inset:0;width:100%;height:100%}
 #title{position:absolute;top:44%;left:0;right:0;text-align:center;color:#fff;text-shadow:0 2px 14px rgba(20,70,40,.85),0 1px 3px rgba(0,0,0,.55);pointer-events:none;padding:0 16px}
 #title h1{font-size:clamp(32px,8.5vw,48px);font-weight:600;letter-spacing:.5px}
@@ -42,11 +43,11 @@ html,body{height:100%;overflow:hidden;background:linear-gradient(180deg,#5ea9e6 
 #privacy{color:rgba(255,255,255,.85);font-size:11.5px;font-style:italic;margin-top:10px;text-shadow:0 1px 6px rgba(20,70,40,.9);opacity:0;transition:opacity .6s}
 #privacy.show{opacity:1}
 .topPill{position:fixed;top:14px;z-index:9999;padding:9px 16px;border-radius:999px;background:rgba(12,44,26,.66);border:1px solid rgba(255,255,255,.85);color:#fff;font:600 15px system-ui,sans-serif;text-decoration:none;backdrop-filter:blur(6px);cursor:pointer}
-@media (min-aspect-ratio:2/3){#painting{object-fit:contain;object-position:center center}}
+@media (min-aspect-ratio:1/1){#painting{display:none}#paintingWide{display:block}}
 </style></head><body>
 <div id="stage">
- <img id="backdrop" src="painting.jpg" alt="" aria-hidden="true">
  <img id="painting" src="painting.jpg" alt="A rainbow pinwheel on a stick in a sunny wildflower meadow under a blue sky">
+ <img id="paintingWide" src="painting-wide.jpg" alt="" aria-hidden="true">
  <canvas id="fx"></canvas>
  <div id="title"><h1>Pinwheel</h1><p>a little thing we used to do</p><button class="pillBtn" id="musicBtn" aria-pressed="false" aria-label="Play wind sounds">♪ Wind</button></div>
  <div id="hint">Swipe it, tap it, or make some noise…</div>
@@ -57,7 +58,7 @@ html,body{height:100%;overflow:hidden;background:linear-gradient(180deg,#5ea9e6 
   </div>
   <div class="wish">Round and round it goes!</div>
   <div class="doors">
-   <a class="send" href="https://thelivingphotos.com/envelopes.html?pick=lighthouse#sendcard">Send someone a window — $1</a>
+   <a class="send" href="https://thelivingphotos.com/envelopes.html?pick=pinwheel#sendcard">Send someone this toy — $1</a>
    <button id="shareBtn" type="button">✉ Send this</button>
   </div>
   <div class="again">give it another good swipe</div>
@@ -74,11 +75,18 @@ var title=document.getElementById('title'),hint=document.getElementById('hint'),
 var hud=document.getElementById('hud'),hudCount=document.getElementById('hudCount');
 var W,H,DPR;
 function size(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);layout()}
-function geom(){/* painting 900x1350; wide=zoomed out, whole field contain; narrow=cover */
- var wide=W/H>2/3,sc=wide?Math.min(W/900,H/1350):Math.max(W/900,H/1350),dw=900*sc,dh=1350*sc,ox=(W-dw)/2,oy=wide?(H-dh)/2:(H-dh)*0.18;
- var cx=ox+0.455*dw,cy=oy+0.205*dh;
- var r=wide?0.285*dw:Math.min(0.27*dw,cy-16,H-cy-190);
- return {cx:cx,cy:cy,r:Math.max(80,r),dw:dw,dh:dh,ox:ox,oy:oy,wide:wide};
+function geom(){/* wide screens: painting-wide.jpg 1920x1080 cover full screen, field big;
+   hub at (0.1706,0.205) of the wide painting. Phone portrait: painting.jpg 900x1350 cover. */
+ var wide=W>=H;
+ if(wide){
+  var sc=Math.max(W/1920,H/1080),dw=1920*sc,dh=1080*sc;
+  var ox=(W-dw)*0.15,oy=(H-dh)*0.15;
+  return {cx:ox+0.1706*dw,cy:oy+0.205*dh,r:Math.max(64,0.0911*dw),dw:dw,dh:dh,ox:ox,oy:oy,wide:true};
+ }
+ var sc2=Math.max(W/900,H/1350),dw2=900*sc2,dh2=1350*sc2,ox2=(W-dw2)/2,oy2=(H-dh2)*0.18;
+ var cx=ox2+0.455*dw2,cy=oy2+0.205*dh2;
+ var r=Math.min(0.27*dw2,cy-16,H-cy-190);
+ return {cx:cx,cy:cy,r:Math.max(80,r),dw:dw2,dh:dh2,ox:ox2,oy:oy2,wide:false};
 }
 function layout(){var g=geom();
  var t=g.cy+g.r+8;title.style.top=t+'px';hint.style.top=(t+150)+'px';hud.style.top=(t+188)+'px';}
@@ -131,11 +139,13 @@ function drawWheel(g,ang,alpha){
 }
 
 var patchCache=null,patchKey='';
-function drawBackdrop(g){/* sky patch sampled from painting's own sky, feathered, only over painted wheel */
- var rx=g.r*1.34,ry=g.r*1.30,key=Math.round(rx)+'x'+Math.round(ry);
+function drawBackdrop(g){/* wide painting already has the painted wheel erased — no patch, just the stick.
+   Phone portrait: sky patch sampled from painting's own sky, feathered, only over painted wheel */
+ if(!g.wide){
+ var rx=g.r*1.38,ry=g.r*1.34,key=Math.round(rx)+'x'+Math.round(ry);
  if(key!==patchKey){patchKey=key;patchCache=document.createElement('canvas');
   patchCache.width=Math.ceil(rx*2);patchCache.height=Math.ceil(ry*2);
-  var pc=patchCache.getContext('2d'),img=document.getElementById('painting');
+  var pc=patchCache.getContext('2d'),img=document.getElementById(g.wide?'paintingWide':'painting');
   try{pc.filter='blur(7px)';}catch(e){}
   /* sample clear sky/clouds from upper-right of painting into the patch */
   pc.drawImage(img,img.naturalWidth*0.68,0,img.naturalWidth*0.32,img.naturalHeight*0.18,-rx*0.15,-ry*0.15,rx*2.3,ry*2.3);
@@ -148,7 +158,8 @@ function drawBackdrop(g){/* sky patch sampled from painting's own sky, feathered
   pc.fillStyle=fg;pc.fillRect(0,0,rx*2,ry*2);pc.restore();
  }
  ctx.drawImage(patchCache,g.cx-rx,g.cy-ry);
- var bx=g.cx-g.dw*0.055,by=g.oy+g.dh*0.70;
+ }
+ var bx=g.ox+(g.wide?0.133:0.355)*g.dw,by=g.oy+g.dh*0.694; /* painted stick line, hub to flowers */
  ctx.beginPath();ctx.moveTo(g.cx,g.cy+g.r*0.05);ctx.lineTo(bx,by);
  ctx.lineWidth=Math.max(3,g.r*0.038);ctx.lineCap='round';ctx.strokeStyle='rgba(205,164,105,.96)';ctx.stroke();
  ctx.beginPath();ctx.moveTo(g.cx-g.r*0.012,g.cy+g.r*0.05);ctx.lineTo(bx-g.r*0.012,by);
@@ -188,7 +199,7 @@ function drawField(now,dt){
  /* grass blades along the bottom, bending with the wind */
  ctx.lineCap='round';
  for(var k=0;k<blades.length;k++){var b=blades[k];
-  var bx=(lastGeom&&lastGeom.wide)?lastGeom.ox+b.x*lastGeom.dw:b.x*W,bh=b.h*H,bend=(6+wind*34)+Math.sin(now*.0022+b.ph)*(4+wind*9);
+  var bx=b.x*W,bh=b.h*H,bend=(6+wind*34)+Math.sin(now*.0022+b.ph)*(4+wind*9);
   ctx.strokeStyle=b.c+'.34)';ctx.lineWidth=b.w;
   ctx.beginPath();ctx.moveTo(bx,H+4);
   ctx.quadraticCurveTo(bx+bend*.35,H-bh*.6,bx+bend,H-bh);ctx.stroke();
@@ -357,4 +368,6 @@ function share(){
  b.addEventListener('pointerdown',function(e){e.stopPropagation()});
  b.addEventListener('click',function(e){e.stopPropagation();share()});});
 })();
-</script></body></html>
+</script><script>/* toy-card embed: hide store chrome inside the envelope */
+if(new URLSearchParams(location.search).get('embed')){var st=document.createElement('style');st.textContent='.topPill,#topShare,#ltShareBtn,#after,#send,#sendCard,#cta,a[href*="little-things"],a[href*="todays-toys"]{display:none!important}';document.head.appendChild(st);}</script>
+</body></html>
