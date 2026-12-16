@@ -28,6 +28,9 @@ h2{font-weight:normal;color:var(--gold);font-size:24px;margin:30px 0 14px;letter
 .frame{position:relative;display:block;aspect-ratio:16/9;background:#000}
 .frame img{width:100%;height:100%;object-fit:cover;display:block}
 .play{position:absolute;right:10px;bottom:10px;width:34px;height:34px;border-radius:50%;background:rgba(10,8,5,.72);color:var(--gold);display:flex;align-items:center;justify-content:center;font-size:13px;border:1px solid rgba(212,175,106,.5)}
+.frame .liveprev{position:absolute;left:0;top:0;width:1280px;height:720px;border:0;pointer-events:none;transform-origin:0 0;opacity:0;transition:opacity .6s ease;background:transparent}
+.frame.live .liveprev{opacity:1}
+.frame.live .play{display:none}
 .poster .t{display:block;padding:10px 12px 12px;font-size:16px;line-height:1.3}
 footer{text-align:center;color:var(--dim);padding:8px 20px 40px;font-size:14px}
 footer a{color:var(--gold);text-decoration:none}
@@ -91,7 +94,7 @@ body.light .pagenav a.on,body.light .pagenav button.on{background:var(--gold);co
 <header>
   <div class="brand">Living Photos</div>
   <h1 data-en="The Theater" data-es="El Teatro">The Theater</h1>
-  <p class="sub" data-en="Everything lives here — windows to sit in, toys to play, and cards to send. Pick a poster and it plays full-screen, like a movie. Nothing moves until you choose." data-es="Todo vive aqu&#237;: ventanas para sentarse, juguetes para jugar y tarjetas para enviar. Elige un p&#243;ster y se reproduce en pantalla completa, como una pel&#237;cula. Nada se mueve hasta que t&#250; eliges.">Everything lives here — windows to sit in, toys to play, and cards to send. Pick a poster and it plays full-screen, like a movie. Nothing moves until you choose.</p>
+  <p class="sub" data-en="Everything lives here — windows to sit in, toys to play, and cards to send. Every poster here is already living — no click needed. Tap one and it plays full-screen, like a movie." data-es="Todo vive aqu&#237;: ventanas para sentarse, juguetes para jugar y tarjetas para enviar. Cada p&#243;ster ya est&#225; vivo, sin tocar nada. Toca uno y se reproduce en pantalla completa, como una pel&#237;cula.">Everything lives here — windows to sit in, toys to play, and cards to send. Every poster here is already living — no click needed. Tap one and it plays full-screen, like a movie.</p>
 </header>
 <nav class="pagenav" aria-label="Living Photos pages"><a href="index.html" data-en="Living Photos" data-es="Fotos Vivientes">Living Photos</a><a href="theater.html" class="on" aria-current="page" data-en="The Theater" data-es="El Teatro">The Theater</a><a href="envelopes.html" data-en="Cards &amp; Envelopes" data-es="Tarjetas y Sobres">Cards &amp; Envelopes</a><a href="envelopes.html#notes" data-en="Living Notes" data-es="Notas Vivientes">Living Notes</a><button type="button" id="langBtn">Español</button><button type="button" id="darkBtn" class="on" aria-pressed="true" data-en="Dark" data-es="Oscuro">Dark</button><button type="button" id="qrBtn" aria-pressed="false">&#9646; QR</button></nav><div class="qrcard" id="qrCard"><div class="qrt" data-en="Scan to open this page" data-es="Escanea para abrir esta p&aacute;gina">Scan to open this page</div><canvas id="qrCanvas" width="174" height="174" aria-label="QR code for this page"></canvas></div><div class="goldrule"></div>
 <section class="fourways"><h2 class="fw-h" data-en="Like one? It&#8217;s yours, four ways." data-es="&#191;Te gusta uno? Es tuyo, de cuatro maneras.">Like one? It&#8217;s yours, four ways.</h2><p class="fw-p" data-en="Every picture in this theater can be watched here, sent as a Living Card, kept as a Living Photo, or folded into a Living Note. The buttons under a poster show you its doors." data-es="Cada imagen de este teatro se puede ver aqu&#237;, enviar como Tarjeta Viviente, guardar como Foto Viviente o doblar como Nota Viviente. Los botones debajo de cada p&#243;ster muestran sus puertas.">Every picture in this theater can be watched here, sent as a Living Card, kept as a Living Photo, or folded into a Living Note. The buttons under a poster show you its doors.</p></section>
@@ -282,6 +285,55 @@ var QM=["11111110001001110001001111111", "10000010011010011000101000001", "10111
   thStage.addEventListener('click', function(e){ if(e.target===thStage) thClose(); });
   document.addEventListener('keydown', function(e){ if(e.key==='Escape'&&thStage.classList.contains('open')) thClose(); });
 })();
+
+  /* LIVING POSTERS (Dec 16, Gary: all visible living, no click): every
+     poster in view plays its own piece inside the frame — no MAKE LIVING
+     button, no tap. Rendered at 1280x720 and scaled into the 16/9 frame
+     so the whole photo shows. Only visible posters load; off-screen
+     previews unload so the wall stays light. Jukebox posters preview
+     their scene directly, not the sealed envelope. */
+  function previewURL(u){
+    var m=u.match(/living-card-sample\/\?scene=([a-z0-9]+)/i);
+    if(m) return 'https://geemondc.github.io/'+m[1]+'-scene/';
+    return u;
+  }
+  function fitPreview(frame){
+    var f=frame.querySelector('.liveprev'); if(!f) return;
+    var w=frame.clientWidth; if(w) f.style.transform='scale('+(w/1280)+')';
+  }
+  function loadPreview(link){
+    var frame=link.querySelector('.frame');
+    if(!frame || frame.querySelector('.liveprev')) return;
+    var f=document.createElement('iframe');
+    f.className='liveprev'; f.title='Living preview';
+    f.setAttribute('loading','lazy'); f.setAttribute('tabindex','-1');
+    f.setAttribute('aria-hidden','true');
+    f.addEventListener('load',function(){ fitPreview(frame); setTimeout(function(){ frame.classList.add('live'); },900); });
+    f.src=previewURL(link.getAttribute('data-src'));
+    frame.appendChild(f); fitPreview(frame);
+  }
+  function unloadPreview(link){
+    var frame=link.querySelector('.frame'); if(!frame) return;
+    var f=frame.querySelector('.liveprev');
+    if(f) f.remove();
+    frame.classList.remove('live');
+  }
+  var dwell={};
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      var link=e.target, key=link.getAttribute('data-src');
+      if(e.isIntersecting){
+        dwell[key]=setTimeout(function(){ loadPreview(link); },200);
+      }else{
+        clearTimeout(dwell[key]);
+        unloadPreview(link);
+      }
+    });
+  },{rootMargin:'60px 0px',threshold:0.2});
+  document.querySelectorAll('.plink[data-src]').forEach(function(l){ io.observe(l); });
+  window.addEventListener('resize',function(){
+    document.querySelectorAll('.frame.live').forEach(fitPreview);
+  });
 </script>
 </body>
 </html>
