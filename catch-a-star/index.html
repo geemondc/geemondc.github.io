@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Catch a Star — Little Things</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="Catch a Star — Little Things">
+<meta property="og:description" content="Tap the sky and catch a falling star in the jar.">
+<meta property="og:image" content="https://geemondc.github.io/catch-a-star/painting.jpg">
+<meta property="og:url" content="https://geemondc.github.io/catch-a-star/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Catch a Star — Little Things">
+<meta name="twitter:description" content="Tap the sky and catch a falling star in the jar.">
+<meta name="twitter:image" content="https://geemondc.github.io/catch-a-star/painting.jpg">
+<meta name="description" content="Tap the night sky, catch a falling star in the jar, and make a wish — a little thing we used to do.">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#101a3d;font-family:Georgia,'Times New Roman',serif}
+#stage{position:fixed;inset:0;touch-action:none;cursor:pointer}
+#painting{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+#fx{position:absolute;inset:0;width:100%;height:100%}
+#title{position:absolute;top:calc(max(22px,env(safe-area-inset-top)) + 54px);left:0;right:0;text-align:center;color:#fff8ec;text-shadow:0 2px 14px rgba(10,16,60,.85),0 1px 3px rgba(0,0,0,.6);pointer-events:none;padding:0 16px}
+#title h1{font-size:clamp(32px,8.5vw,48px);font-weight:600;letter-spacing:.5px}
+#title p{font-size:clamp(14px,4vw,18px);font-style:italic;margin-top:4px}
+#hint{position:absolute;left:0;right:0;bottom:46%;text-align:center;color:#fff8ec;font-size:clamp(17px,4.8vw,22px);font-style:italic;text-shadow:0 2px 12px rgba(10,16,60,.95),0 1px 3px rgba(0,0,0,.6);pointer-events:none;transition:opacity .8s;animation:csPulse 2.6s ease-in-out infinite}
+@keyframes csPulse{0%,100%{opacity:.78}50%{opacity:1}}
+#hud{position:absolute;top:calc(max(22px,env(safe-area-inset-top)) + 152px);left:50%;transform:translateX(-50%);background:rgba(16,24,64,.55);color:#fff8ec;border:1px solid rgba(255,224,160,.7);border-radius:999px;padding:8px 18px;font-size:17px;opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap}
+#hud.show{opacity:1}#hud b{color:#ffe1a0}
+#after{position:absolute;left:0;right:0;bottom:max(24px,env(safe-area-inset-bottom));text-align:center;pointer-events:none;padding:0 16px}
+#after .wish,#after .doors,#after .again,#wishInput{opacity:0;transform:translateY(14px);transition:opacity .9s,transform .9s}
+#after.show .wish,#after.show .doors,#after.show .again,#after.show #wishInput{opacity:1;transform:none}
+#after.show .doors a,#after.show .doors button,#after.show #wishInput{pointer-events:auto}
+#after .wish{color:#fff8ec;font-size:clamp(21px,5.8vw,29px);font-style:italic;text-shadow:0 2px 14px rgba(10,16,60,.95),0 1px 3px rgba(0,0,0,.6);margin-bottom:11px}
+#wishInput{display:block;margin:0 auto 12px;width:min(340px,86vw);padding:12px 18px;border-radius:999px;border:1.5px solid rgba(255,224,160,.85);background:rgba(16,24,64,.62);color:#fff8ec;font:italic 16px Georgia,serif;text-align:center;outline:none;backdrop-filter:blur(5px)}
+#wishInput::placeholder{color:rgba(255,248,236,.75)}
+#after .doors{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+#after .send{display:inline-block;background:linear-gradient(180deg,#f6c453,#e09a2b);color:#3a2403;text-decoration:none;font-size:16.5px;font-weight:700;padding:13px 22px;border-radius:999px;box-shadow:0 6px 22px rgba(0,0,0,.4)}
+#shareBtn{display:inline-block;background:rgba(16,24,64,.62);color:#fff8ec;border:1.5px solid rgba(255,224,160,.85);font-family:Georgia,serif;font-size:16.5px;font-weight:700;padding:12px 20px;border-radius:999px;cursor:pointer;backdrop-filter:blur(5px);touch-action:manipulation}
+#after .again{color:#fff8ec;font-size:14px;font-style:italic;margin-top:12px;text-shadow:0 1px 8px rgba(10,16,60,.95)}
+#musicBtn{position:relative;z-index:5;display:inline-flex;margin-bottom:12px;pointer-events:auto;align-items:center;min-height:44px;padding:10px 15px;border-radius:999px;background:rgba(16,24,64,.66);color:#fff8ec;border:1px solid rgba(255,224,160,.9);font:600 15px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.32);backdrop-filter:blur(6px);cursor:pointer;touch-action:manipulation}
+#musicBtn.on{background:#d9a441;color:#2c1a05;border-color:#d9a441}
+.topPill{position:fixed;top:14px;z-index:9999;padding:9px 16px;border-radius:999px;background:rgba(10,14,28,.72);border:1px solid rgba(255,205,110,.85);color:#fff;font:600 15px system-ui,sans-serif;text-decoration:none;backdrop-filter:blur(6px);cursor:pointer}
+</style></head><body>
+<div id="stage">
+ <img id="painting" src="painting.jpg" alt="A glass jar glowing in a wildflower meadow under a starry night sky, a falling star arcing toward it">
+ <canvas id="fx"></canvas>
+ <div id="title"><h1>Catch a Star</h1><p>a little thing we used to do</p></div>
+ <div id="hint">Tap the sky…</div>
+ <div id="hud">Stars caught: <b id="hudCount">0</b></div>
+ <div id="after">
+  <button id="musicBtn" aria-pressed="false" aria-label="Play Staring at the Night Sky">♪ Night Sky</button>
+  <div class="wish">Make a wish.</div>
+  <input id="wishInput" maxlength="60" placeholder="write your wish…" autocomplete="off">
+  <div class="doors">
+   <a class="send" href="https://thelivingphotos.com/envelopes.html?pick=lighthouse#sendcard">Send someone a window — $1</a>
+   <button id="shareBtn" type="button">✉ Send this</button>
+  </div>
+  <div class="again">tap the sky again, there are always more stars</div>
+ </div>
+ <audio id="song" src="song.mp3" loop preload="none"></audio>
+</div>
+<a class="topPill" href="../little-things/" style="left:14px" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()">← Little Things</a>
+<button class="topPill" id="topShare" type="button" style="right:14px">✉ Send this</button>
+<script>
+(function(){
+var stage=document.getElementById('stage'),cv=document.getElementById('fx'),ctx=cv.getContext('2d');
+var hint=document.getElementById('hint'),after=document.getElementById('after');
+var hud=document.getElementById('hud'),hudCount=document.getElementById('hudCount');
+var wishInput=document.getElementById('wishInput');
+var W,H,DPR;
+function size(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+size();addEventListener('resize',size);
+var q=new URLSearchParams(location.search);if(q.get('wish'))wishInput.value=q.get('wish').slice(0,60);
+
+function jarGeom(){/* painting 900x1350, jar mouth ~ (0.50,0.655), jar center (0.50,0.705), cover crop */
+ var sc=Math.max(W/900,H/1350),dw=900*sc,dh=1350*sc,ox=(W-dw)/2,oy=(H-dh)/2;
+ return {mx:ox+0.50*dw,my:oy+0.655*dh,cx:ox+0.50*dw,cy:oy+0.705*dh,r:0.075*dw};
+}
+var AC=null;
+function chime(){
+ try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+  var t=AC.currentTime,base=1046+Math.random()*220;
+  [[base,.05,1.6],[base*1.5,.02,1.1],[base*2,.009,.7]].forEach(function(p){
+   var o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=p[0];
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(p[1],t+.02);
+   g.gain.exponentialRampToValueAtTime(.0001,t+p[2]);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+p[2]+.05);});
+ }catch(e){}
+}
+var stars=[],sparks=[],caught=0,glow=0,glowTarget=0;
+var motes=[];for(var i=0;i<30;i++)motes.push({x:Math.random(),y:Math.random()*.75,r:.8+Math.random()*1.6,p:Math.random()*6.28,s:.3+Math.random()*.7});
+function launch(x,y){
+ var j=jarGeom();
+ x=Math.max(30,Math.min(W-30,x));y=Math.max(60,Math.min(H*.52,y));
+ stars.push({x0:x,y0:y,cx:(x+j.mx)/2+(x<j.mx?-40:40),cy:Math.min(y,j.my)-H*.16,t:0,dur:1.5+Math.random()*.4,trail:[]});
+ hint.style.opacity='0';
+}
+stage.addEventListener('pointerdown',function(e){
+ if(e.target.closest('a,button,input'))return;
+ launch(e.clientX,e.clientY);
+});
+var last=performance.now();
+function frame(now){
+ var dt=Math.min(.05,(now-last)/1000);last=now;
+ ctx.clearRect(0,0,W,H);
+ var j=jarGeom();
+ glow+=(glowTarget-glow)*Math.min(1,dt*2.2);
+ if(glow>.01){var R=j.r*(2.2+glow*2.6),g=ctx.createRadialGradient(j.cx,j.cy,0,j.cx,j.cy,R);
+  g.addColorStop(0,'rgba(255,214,110,'+(.34*glow)+')');g.addColorStop(.55,'rgba(255,190,80,'+(.16*glow)+')');g.addColorStop(1,'rgba(255,190,80,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(j.cx,j.cy,R,0,6.29);ctx.fill();
+  /* caught stars twinkling inside jar */
+  for(var k=0;k<Math.min(caught,14);k++){var a=k*2.399,rr=j.r*.55*Math.sqrt((k%7)/7);
+   var sx=j.cx+Math.cos(a)*rr,sy=j.cy+Math.sin(a)*rr*.8+((k*37)%10-5);
+   var tw=.55+.45*Math.sin(now/380+k*1.7);
+   ctx.fillStyle='rgba(255,236,170,'+(.85*tw*glow)+')';ctx.beginPath();ctx.arc(sx,sy,2.1,0,6.29);ctx.fill();}
+ }
+ motes.forEach(function(m){var tw=.35+.65*Math.abs(Math.sin(now/900*m.s+m.p));
+  ctx.fillStyle='rgba(255,240,190,'+(.5*tw)+')';ctx.beginPath();ctx.arc(m.x*W,m.y*H,m.r,0,6.29);ctx.fill();});
+ stars=stars.filter(function(s){
+  s.t+=dt/s.dur;var t=Math.min(1,s.t),u=1-t;
+  var x=u*u*s.x0+2*u*t*s.cx+t*t*j.mx,y=u*u*s.y0+2*u*t*s.cy+t*t*j.my;
+  s.trail.push({x:x,y:y});if(s.trail.length>26)s.trail.shift();
+  s.trail.forEach(function(p,idx){var f=idx/s.trail.length;
+   ctx.fillStyle='rgba(255,205,90,'+(f*.55)+')';ctx.beginPath();ctx.arc(p.x,p.y,1+f*3.4,0,6.29);ctx.fill();});
+  var hg=ctx.createRadialGradient(x,y,0,x,y,26);
+  hg.addColorStop(0,'rgba(255,246,200,.95)');hg.addColorStop(.3,'rgba(255,214,110,.75)');hg.addColorStop(1,'rgba(255,190,80,0)');
+  ctx.fillStyle=hg;ctx.beginPath();ctx.arc(x,y,26,0,6.29);ctx.fill();
+  ctx.fillStyle='#fffbe8';ctx.beginPath();ctx.arc(x,y,4.2,0,6.29);ctx.fill();
+  if(t>=1){caught++;hudCount.textContent=caught;hud.classList.add('show');after.classList.add('show');
+   glowTarget=Math.min(1,.3+caught*.14);chime();
+   for(var n=0;n<22;n++)sparks.push({x:j.mx,y:j.my,vx:(Math.random()-.5)*130,vy:-40-Math.random()*110,life:0,max:.7+Math.random()*.5});
+   return false;}
+  return true;
+ });
+ sparks=sparks.filter(function(p){p.life+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=150*dt;
+  var f=1-p.life/p.max;if(f<=0)return false;
+  ctx.fillStyle='rgba(255,224,150,'+(f*.9)+')';ctx.beginPath();ctx.arc(p.x,p.y,2*f+.6,0,6.29);ctx.fill();return true;});
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+var song=document.getElementById('song'),musicBtn=document.getElementById('musicBtn');
+musicBtn.addEventListener('pointerdown',function(e){e.stopPropagation()});
+musicBtn.addEventListener('click',function(e){e.stopPropagation();
+ if(!song.paused){song.pause();musicBtn.classList.remove('on');musicBtn.setAttribute('aria-pressed','false');return;}
+ var p=song.play();if(p&&p.then)p.then(function(){musicBtn.classList.add('on');musicBtn.setAttribute('aria-pressed','true')}).catch(function(){});
+});
+function share(){
+ var url='https://geemondc.github.io/catch-a-star/'+(wishInput.value.trim()?'?wish='+encodeURIComponent(wishInput.value.trim()):'');
+ var data={title:'Catch a Star — Little Things',text:'Catch a falling star and make a wish.',url:url};
+ if(navigator.share){navigator.share(data).catch(function(){});}
+ else if(navigator.clipboard){navigator.clipboard.writeText(url).then(function(){
+  [document.getElementById('shareBtn'),document.getElementById('topShare')].forEach(function(b){var o=b.textContent;b.textContent='Link copied ✓';setTimeout(function(){b.textContent=o},1800)});});}
+}
+['shareBtn','topShare'].forEach(function(id){var b=document.getElementById(id);
+ b.addEventListener('pointerdown',function(e){e.stopPropagation()});
+ b.addEventListener('click',function(e){e.stopPropagation();share()});});
+wishInput.addEventListener('pointerdown',function(e){e.stopPropagation()});
+})();
+</script></body></html>
