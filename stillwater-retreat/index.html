@@ -42,7 +42,7 @@ main{align-self:center;text-align:center;width:min(680px,100%)}
 @keyframes rip{from{transform:scale(.25);opacity:.9}to{transform:scale(2.6);opacity:0}}
 #breathWord{font-size:clamp(20px,3.4vw,30px);font-style:italic;text-shadow:0 2px 16px rgba(0,0,0,.7);min-height:1.4em}
 #guideLine{font-size:clamp(16px,2.4vw,21px);font-style:italic;opacity:.94;text-shadow:0 2px 14px rgba(0,0,0,.75);min-height:2.6em;padding:0 10px}
-nav{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}nav.sub{margin-top:10px;gap:8px}nav.sub button{padding:10px 18px;font-size:15px;letter-spacing:.04em}
+#centerToggleWrap{margin-top:10px;text-align:center}#centerToggleBtn{min-height:36px;padding:7px 18px;font-size:13.5px;letter-spacing:.08em;opacity:.88;background:rgba(20,32,38,.38)}nav{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}nav.sub{margin-top:10px;gap:8px}nav.sub button{padding:10px 18px;font-size:15px;letter-spacing:.04em}
 button{font-family:inherit;color:#fff8ec;background:rgba(20,32,38,.42);border:1px solid rgba(255,244,214,.5);border-radius:999px;padding:14px 26px;font-size:18px;letter-spacing:.06em;cursor:pointer;backdrop-filter:blur(8px);transition:.25s}
 button:hover,button.on{background:rgba(255,238,200,.88);color:#26343a}
 .big{font-size:clamp(18px,2.6vw,23px);padding:16px 34px}
@@ -75,6 +75,7 @@ body.dark #dark{opacity:.94}body.dark #ui{opacity:.12}
 <button id="darkBtn" type="button">Dark screen</button>
 <button id="stopBtn" type="button">■ Rest</button>
 </nav>
+<div id="centerToggleWrap"><button id="centerToggleBtn" type="button" aria-pressed="false">Hide buttons</button></div>
 </main><div></div></div>
 <div id="clock" role="timer" aria-label="Clock — drag to move"><div class="w" id="clockDay"></div><div class="t" id="clockTime">--:--</div><div class="d" id="clockDate"></div><div id="envName"></div></div>
 <div id="actions"><button id="musicBtn" type="button" aria-pressed="false">♪ Serene View</button></div>
@@ -189,21 +190,25 @@ bowl.classList.add('breathe');say('Follow the reflection in the bowl. In… and 
 const cycle=()=>{word.textContent='breathe in';ripple();breathTimer=setTimeout(()=>{word.textContent='hold, softly';breathTimer=setTimeout(()=>{word.textContent='and let go';breathTimer=setTimeout(cycle,4000)},2000)},4000)};cycle();armFade()}
 function stopBreathe(){clearTimeout(breathTimer);document.getElementById('bowl').classList.remove('breathe');document.getElementById('breathWord').textContent='touch the bowl'}
 function ripple(){const r=document.createElement('div');r.className='ripple';document.getElementById('bowlWrap').appendChild(r);setTimeout(()=>r.remove(),4600)}
-function waterSound(){if(!AC||!master)return;const t0=AC.currentTime;
-[[0,920,.22],[.3,640,.13]].forEach(([dt,f0,vol])=>{const t=t0+dt;
-[[f0,vol],[f0*2,vol*.3]].forEach(([f,v])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';
-o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.42,t+.18);
-g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+.5);
-o.connect(g);g.connect(master);o.start(t);o.stop(t+.55)})});
-const sp=AC.createBufferSource();sp.buffer=noiseBuffer('pink');
-const sf=AC.createBiquadFilter();sf.type='bandpass';sf.frequency.value=950;sf.Q.value=.7;
-const sg=AC.createGain();sg.gain.setValueAtTime(.10,t0);sg.gain.exponentialRampToValueAtTime(.0001,t0+.75);
-sp.connect(sf);sf.connect(sg);sg.connect(master);sp.start(t0,Math.random()*3,.8)}
+function gongSound(){if(!AC||!master)return;const t0=AC.currentTime;
+/* soft gong: low inharmonic partials, slow swell in, long gentle decay — no clang, no splash */
+const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;lp.Q.value=.4;lp.connect(master);
+[[98,.20,11],[147,.11,9],[196,.085,8],[247,.05,6.5],[294,.038,5.5],[392,.02,4]].forEach(([f,v,dur])=>{
+[0,1.7].forEach(det=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;o.detune.value=det;
+g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v/(det?2.2:1),t0+.9);
+g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+o.connect(g);g.connect(lp);o.start(t0);o.stop(t0+dur+.2)})});
+/* faint mallet touch, heavily softened */
+const m=AC.createBufferSource();m.buffer=noiseBuffer('brown');
+const mf=AC.createBiquadFilter();mf.type='lowpass';mf.frequency.value=320;
+const mg=AC.createGain();mg.gain.setValueAtTime(0,t0);mg.gain.linearRampToValueAtTime(.05,t0+.25);
+mg.gain.exponentialRampToValueAtTime(.0001,t0+1.6);
+m.connect(mf);mf.connect(mg);mg.connect(master);m.start(t0,Math.random()*3,1.8)}
 function oceanRipple(){const r=document.getElementById('bowlWrap').getBoundingClientRect();
 const o=document.createElement('div');o.className='nxocean-ripple';
 o.style.left=(r.left+r.width/2)+'px';o.style.top=(r.top+r.height/2)+'px';
 document.body.appendChild(o);setTimeout(()=>o.remove(),4300)}
-document.getElementById('bowlWrap').onclick=()=>{initAudio();waterSound();ripple();
+document.getElementById('bowlWrap').onclick=()=>{initAudio();gongSound();ripple();
 setTimeout(ripple,450);setTimeout(oceanRipple,650)};
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{initAudio();mode=b.dataset.mode;
 document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('on',x===b));stopBreathe();
@@ -234,10 +239,11 @@ song.addEventListener('play',syncMusic);song.addEventListener('pause',syncMusic)
 $('hideMenuBtn').onclick=()=>{$('controls').style.display='none';$('showMenuBtn').style.display='block'};
 $('showMenuBtn').onclick=()=>{$('controls').style.display='grid';$('showMenuBtn').style.display='none'};
 let buttonsHidden=store('eb-hide-buttons')==='1',bowlHidden=store('eb-hide-bowl')==='1';
-function syncCenter(){document.body.classList.toggle('nx-hide-buttons',buttonsHidden);document.body.classList.toggle('nx-hide-bowl',bowlHidden);const clean=buttonsHidden&&bowlHidden;$('hideButtonsBtn').textContent=buttonsHidden?'Show buttons':'Hide buttons';$('hideButtonsBtn').setAttribute('aria-pressed',buttonsHidden?'true':'false');$('hideBowlBtn').textContent=bowlHidden?'Show bowl':'Hide bowl';$('hideBowlBtn').setAttribute('aria-pressed',bowlHidden?'true':'false');$('cleanViewBtn').textContent=clean?'Show center':'Clean view';$('cleanViewBtn').setAttribute('aria-pressed',clean?'true':'false');store('eb-hide-buttons',buttonsHidden?'1':'0');store('eb-hide-bowl',bowlHidden?'1':'0')}
+function syncCenter(){document.body.classList.toggle('nx-hide-buttons',buttonsHidden);document.body.classList.toggle('nx-hide-bowl',bowlHidden);const clean=buttonsHidden&&bowlHidden;$('hideButtonsBtn').textContent=buttonsHidden?'Show buttons':'Hide buttons';$('hideButtonsBtn').setAttribute('aria-pressed',buttonsHidden?'true':'false');$('centerToggleBtn').textContent=buttonsHidden?'Show buttons':'Hide buttons';$('centerToggleBtn').setAttribute('aria-pressed',buttonsHidden?'true':'false');$('hideBowlBtn').textContent=bowlHidden?'Show bowl':'Hide bowl';$('hideBowlBtn').setAttribute('aria-pressed',bowlHidden?'true':'false');$('cleanViewBtn').textContent=clean?'Show center':'Clean view';$('cleanViewBtn').setAttribute('aria-pressed',clean?'true':'false');store('eb-hide-buttons',buttonsHidden?'1':'0');store('eb-hide-bowl',bowlHidden?'1':'0')}
 function setButtonsHidden(v){buttonsHidden=v;if(v&&typeof closePanel==='function')closePanel();syncCenter()}
 function setBowlHidden(v){bowlHidden=v;if(v&&typeof stopBreathe==='function')stopBreathe();syncCenter()}
 $('hideButtonsBtn').onclick=()=>setButtonsHidden(!buttonsHidden);
+$('centerToggleBtn').onclick=()=>setButtonsHidden(!buttonsHidden);
 $('hideBowlBtn').onclick=()=>setBowlHidden(!bowlHidden);
 $('cleanViewBtn').onclick=()=>{const clean=!(buttonsHidden&&bowlHidden);buttonsHidden=clean;bowlHidden=clean;if(clean){if(typeof closePanel==='function')closePanel();if(typeof stopBreathe==='function')stopBreathe();$('controls').style.display='none';$('showMenuBtn').style.display='block'}syncCenter()};
 syncCenter();
