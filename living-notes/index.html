@@ -853,6 +853,20 @@
   .sheet .notetext{transition-duration:.35s}
   .sheet.shp.go1 .shapeLayer svg,.sheet.shp.go1 .shapeLayer svg *{animation-duration:1.25s !important}
   .sheet.shp .shapeLayer{transition:opacity .35s ease}
+
+  /* origami-remix-1218: panel-by-panel crease physics, spring settle */
+  .sheet.shp .fold{transition-timing-function:cubic-bezier(.34,1.28,.42,1),ease}
+  .sheet.shp .shapeLayer{transition:opacity .8s ease;filter:drop-shadow(0 10px 14px rgba(60,40,10,.28))}
+  .sheet.shp.go2 .shapeLayer{opacity:.92}
+  .sheet.shp.go3 .shapeLayer{opacity:.45}
+  .sheet.shp.go4 .shapeLayer{opacity:0}
+  .sheet.shp.settled{animation:oxSettle1218 .55s cubic-bezier(.34,1.4,.42,1)}
+  @keyframes oxSettle1218{0%{transform:scale(.985)}55%{transform:scale(1.012)}100%{transform:scale(1)}}
+  .cr.go1 .cr-wing{animation:oxCraneFlap1218 1.25s cubic-bezier(.45,.05,.3,1) both}
+  .cr.go1 .cr-wingf{animation:oxCraneFlapF1218 1.25s cubic-bezier(.45,.05,.3,1) both}
+  @keyframes oxCraneFlap1218{0%{transform:rotate(0)}14%{transform:rotate(-16deg)}26%{transform:rotate(-2deg)}38%{transform:rotate(-18deg)}50%{transform:rotate(-4deg)}100%{transform:rotate(-28deg)}}
+  @keyframes oxCraneFlapF1218{0%{transform:rotate(0)}14%{transform:rotate(-11deg)}26%{transform:rotate(-1deg)}38%{transform:rotate(-13deg)}50%{transform:rotate(-3deg)}100%{transform:rotate(-18deg)}}
+  .sheet.shp.refolding .shapeLayer{opacity:1}
 </style>
 </head>
 <body>
@@ -1844,6 +1858,15 @@
       })
       .then(function(){ return tweenP(inst, 1, 2600 * T); });
   };
+  window.__v2close = function(kind, pace){
+    var inst = insts[kind];
+    if (!inst) return Promise.resolve();
+    var T = pace || 1;
+    if (REDUCED) T = Math.min(T, 0.06);
+    if (inst.balloonG){ inst.balloonG.setAttribute("opacity","0"); inst.balloonG.style.transform=""; }
+    inst.svgG.style.opacity = "";
+    return tweenP(inst, 0, 2600 * T);
+  };
   window.__v2reset = function(kind){
     var inst = insts[kind];
     if (!inst) return;
@@ -1990,11 +2013,11 @@
   DEMO.writetuck = { to:"Friend", from:"Me", body:"Psst — this is the real one. Corner tucked, passed hand to hand, just like junior high.\nDon’t let the teacher see it." };
   DEMO.pullhere = { to:"Friend", from:"Me", body:"You pulled the tab — that’s the whole trick. The note tells you how to open it.\nNow it’s yours." };
   DEMO.fortune = { to:"Friend", from:"Me", body:"The fortune says: a good day is coming. Pass it on." };
-  DEMO.crane = { to:"Friend", from:"Me", body:"For hope, and for thanks. Some people fold a thousand of these — start with one." };
-  DEMO.boat = { to:"Friend", from:"Me", body:"Set sail. Your next adventure is closer than it looks." };
+  DEMO.crane = { to:"Taylor", from:"Casey", body:"For hope, and for thanks. Some people fold a thousand of these — start with one." };
+  DEMO.boat = { to:"Taylor", from:"Casey", body:"Set sail. Your next adventure is closer than it looks." };
   DEMO.butterfly = { to:"Friend", from:"Me", body:"A little kindness, delivered by wing." };
-  DEMO.flower = { to:"Friend", from:"Me", body:"Thank you. For everything — and for the small things too." };
-  DEMO.star = { to:"Friend", from:"Me", body:"You did it. A little star for a big moment." };
+  DEMO.flower = { to:"Taylor", from:"Casey", body:"Thank you. For everything — and for the small things too." };
+  DEMO.star = { to:"Taylor", from:"Casey", body:"You did it. A little star for a big moment." };
   DEMO.bedroomwindow = { to:"Friend", from:"Me", body:"Sweet dreams — pause the game a minute and watch the moon.\nThe whole valley is lit up tonight, just for you." };
   DEMO.trainride = { to:"Friend", from:"Me", body:"All aboard — this one is rolling your way with a smile.\nWatch the countryside go by and think of me." };
   DEMO.dayflight = { to:"Friend", from:"Me", body:"Flying your way, high and bright.\nHope your day lifts off just like this." };
@@ -2058,11 +2081,11 @@
   DEMO.cabin = { to:"Friend", from:"Me", body:"Up at the cabin, pine air and a quiet porch.\nThere is a chair out here with your name on it." };
   DEMO.windowanywhere = { to:"Friend", from:"Me", body:"A window that can open anywhere — pick a place, any place.\nToday it opens on somewhere beautiful, for you." };
   DEMO.aquarium = { to:"Friend", from:"Me", body:"In the quiet blue of the aquarium, everything drifts slow.\nGliding by to say hello." };
-  DEMO.heart = { to:"Friend", from:"Me", body:"A heartfelt note, in a heart. You already know the rest." };
+  DEMO.heart = { to:"Taylor", from:"Casey", body:"A heartfelt note, in a heart. You already know the rest." };
   DEMO.pinwheel = { to:"Friend", from:"Me", body:"A spin of happiness. Congratulations!" };
   DEMO.airplane = { to:"Friend", from:"Me", body:"Flying your way — catch. Thinking of you from far away." };
   DEMO.hat = { to:"Friend", from:"Me", body:"Hats off to you. Congratulations — seriously." };
-  DEMO.balloon = { to:"Friend", from:"Me", body:"A little surprise, folded round. Pop it open." };
+  DEMO.balloon = { to:"Taylor", from:"Casey", body:"A little surprise, folded round. Pop it open." };
   DEMO.dog = { to:"Friend", from:"Me", body:"From a friend's desk to yours. Have the best day." };
   var demo = DEMO[kind] || (isYellowPaper ? DEMO.yellow : DEMO.notebook);
   function clamp(s, n){ s = (s == null ? "" : String(s)); return s.length > n ? s.slice(0, n) : s; }
@@ -2290,10 +2313,29 @@
       shade(tr, 1050 * T); sheet.classList.add("go3"); await wait(980 * T);
     }
     sheet.classList.add("open", "settled");
-    hint.textContent = V.hint || (isYellowPaper ? "A yellow pad note — a little longer, a little bigger."
-                                : "Passed in class, the old way — now by link.");
+    hint.textContent = (["crane","boat","flower","star","heart","balloon"].indexOf(kind) >= 0)
+      ? "Tap the note to fold it back." : (V.hint || (isYellowPaper ? "A yellow pad note — a little longer, a little bigger."
+                                : "Passed in class, the old way — now by link."));
     replay.classList.add("on");
     opened = true; busy = false;
+  }
+  async function close(){
+    if (!opened || busy) return; busy = true;
+    sheet.classList.remove("settled","open");
+    hint.textContent = "";
+    if (machine === "foldsv2" && window.__v2close){
+      await window.__v2close(kind, T);
+    } else if (machine === "shape"){
+      sheet.classList.add("refolding");
+      sheet.classList.remove("go4"); await wait(620 * T);
+      sheet.classList.remove("go3"); await wait(700 * T);
+      sheet.classList.remove("go2"); await wait(620 * T);
+      sheet.classList.remove("go1","refolding"); await wait(500 * T);
+    }
+    wrap.classList.remove("centered");
+    hint.textContent = "Tap the note to unfold it";
+    replay.classList.remove("on");
+    opened = false; busy = false;
   }
   function reset(){
     if (busy) return;
@@ -2317,7 +2359,8 @@
   }
   document.getElementById("stage").addEventListener("click", function(e){
     if (e.target.closest(".composer") || e.target.closest("button")) return;
-    open();
+    if (opened && ["crane","boat","flower","star","heart","balloon"].indexOf(kind) >= 0) close();
+    else open();
   });
   sheet.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " "){ e.preventDefault(); open(); } });
   replay.addEventListener("click", reset);
