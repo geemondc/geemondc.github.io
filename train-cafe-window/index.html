@@ -41,9 +41,10 @@ button,a.btn{font:600 15px/1.15 -apple-system,BlinkMacSystemFont,'Segoe UI',sans
   .nxbrand{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:9;display:inline-flex;gap:6px;align-items:center;padding:8px 14px;border-radius:999px;background:rgba(10,8,20,.55);border:1px solid rgba(217,164,65,.55);color:#fdf6e9;font-size:13px;font-style:italic;text-decoration:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
   .nxbrand b{font-style:normal;color:#f2d98c;font-weight:600}
 @media(max-width:560px){.nxbrand{bottom:calc(env(safe-area-inset-bottom) + 222px);left:12px}}
+#tapPlay{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 240px);transform:translateX(-50%);z-index:30;display:none;padding:12px 20px;border-radius:999px;background:#d9a441;color:#241610;border:0;font-weight:700}
 </style></head><body>
 <img id="poster" src="poster.svg" alt="">
-<video id="film" preload="none" poster="poster.svg" muted loop playsinline webkit-playsinline disablepictureinpicture aria-label="Train café at golden hour — coffee and cake on the table, cat asleep on the seat, countryside and villages passing both windows"></video>
+<video id="film" autoplay preload="auto" poster="poster.svg" muted loop playsinline webkit-playsinline disablepictureinpicture aria-label="Train café at golden hour — coffee and cake on the table, cat asleep on the seat, countryside and villages passing both windows"></video>
 
 <div id="frame"></div>
 <header><h1>Train Café</h1><p>coffee steaming, cat asleep, countryside rolling by</p></header>
@@ -66,9 +67,9 @@ button,a.btn{font:600 15px/1.15 -apple-system,BlinkMacSystemFont,'Segoe UI',sans
   </div>
   <div class="hint" id="hint">Tap ♪ for music</div>
 </div>
+<button id="tapPlay" type="button">▶ Tap to play</button>
 <button id="showMenuBtn" type="button">Show menu</button>
 <audio id="song" src="../music-picks/Meditation_Impromptu_02.mp3" loop preload="none"></audio>
-<script async src="film.js" onload="window.__trainFilmReady&&window.__trainFilmReady()"></script>
 <script>
 (function(){
 'use strict';
@@ -76,12 +77,30 @@ function $(id){return document.getElementById(id);}
 function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
 
 /* Film: one plain native loop. No crossfade, no timers touching it. */
-var film=$('film');film.muted=true;film.setAttribute('playsinline','');
-function playFilm(){var p=film.play();if(p&&p.catch)p.catch(function(){});}
+var film=$('film');film.muted=true;film.defaultMuted=true;film.setAttribute('muted','');film.setAttribute('playsinline','');film.setAttribute('webkit-playsinline','');
+var tapPlay=$('tapPlay');
+function playFilm(){film.muted=true;var p=film.play();if(p&&p.catch)p.catch(function(){});}
+film.addEventListener('playing',function(){tapPlay.style.display='none';});
+film.addEventListener('canplay',playFilm);
 film.addEventListener('ended',function(){film.currentTime=0;playFilm();});
-function loadFilm(){if(film.src)return;if(window.__trainFilm){film.src=window.__trainFilm;playFilm();}}
-window.__trainFilmReady=loadFilm;loadFilm();
+/* iOS Safari will not autoplay a big base64 data-URI video. Fetch film.js as
+   text, decode to a Blob, play the blob URL - reliable muted inline autoplay. */
+var filmLoading=false;
+function loadFilm(){
+  if(film.src||filmLoading)return;filmLoading=true;
+  fetch('film.js?v=phone2').then(function(r){return r.text();}).then(function(t){
+    var b64=t.slice(t.indexOf(',')+1).replace(/[";\s]/g,'');
+    var bin=atob(b64),bytes=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    film.src=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}));
+    film.load();playFilm();
+  }).catch(function(){filmLoading=false;tapPlay.style.display='block';});
+}
+loadFilm();
+tapPlay.addEventListener('click',function(){loadFilm();playFilm();});
 document.addEventListener('pointerdown',function(){loadFilm();if(film.paused)playFilm();},true);
+document.addEventListener('touchend',function(){if(film.paused)playFilm();},true);
+setTimeout(function(){if(film.paused)tapPlay.style.display='block';},3500);
 setInterval(function(){if(!document.hidden&&film.paused&&film.src)playFilm();},4000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)playFilm();});
 
@@ -166,4 +185,4 @@ $('showMenuBtn').addEventListener('click',function(){
 })();
 </script>
 <a class="nxbrand" href="https://thelivingphotos.com/?ref=train-cafe-window" aria-label="A Living Photo — explore more at The Living Photos">&#10022; A Living Photo &middot; <b>Explore more &#8599;</b></a>
-<!-- sound-on-default-1218 --><script>(function(){var a=document.getElementById('song')||document.querySelector('audio');if(!a)return;var b=document.getElementById('musicBtn');function sync(){if(b&&!a.paused){b.classList.add('on');b.setAttribute('aria-pressed','true')}}function go(){var p=a.play();if(p)p.then(sync).catch(function(){})}if(!window.matchMedia('(pointer:coarse)').matches)go();document.addEventListener('pointerdown',function(e){if(a.paused&&!(b&&(e.target===b||b.contains(e.target))))go()},true)})();</script></body><!--phone1219--></html>
+<!-- sound-on-default-1218 --><script>(function(){var a=document.getElementById('song')||document.querySelector('audio');if(!a)return;var b=document.getElementById('musicBtn');function sync(){if(b&&!a.paused){b.classList.add('on');b.setAttribute('aria-pressed','true')}}function go(){var p=a.play();if(p)p.then(sync).catch(function(){})}if(!window.matchMedia('(pointer:coarse)').matches)go();document.addEventListener('pointerdown',function(e){if(a.paused&&!(b&&(e.target===b||b.contains(e.target))))go()},true)})();</script></body><!--phone2-1219--></html>
