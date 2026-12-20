@@ -70,11 +70,15 @@ a.btn{background:#d9a441;color:#241610;font-weight:700}
   .nxbrand{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:9;display:inline-flex;gap:6px;align-items:center;padding:8px 14px;border-radius:999px;background:rgba(10,8,20,.55);border:1px solid rgba(217,164,65,.55);color:#fdf6e9;font-size:13px;font-style:italic;text-decoration:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
   .nxbrand b{font-style:normal;color:#f2d98c;font-weight:600}
   .nxbrand:active{transform:scale(.97)}
+  /* nxbeach: beach sound button, top-right beside title */
+  #beachBtn{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:9999;display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border-radius:999px;background:rgba(36,22,16,.78);color:#fdf6e9;border:1px solid rgba(217,164,65,.85);font:600 15px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  #beachBtn.on{background:#d9a441;color:#241610}
 </style></head><body>
 <div id="scene"><video class="film" id="photo" src="film-hd.mp4" poster="lighthouse.jpg" autoplay muted playsinline preload="auto" aria-label="Lighthouse at sunset, waves moving"></video><video class="film" id="photo2" src="film-hd.mp4" muted playsinline preload="auto" aria-hidden="true"></video><div id="beam" style="z-index:3"></div>
 <div id="tint"></div><div id="glow"></div><div id="dots"></div></div>
 <div id="frame"></div>
 <header><h1>Lighthouse, at your hour</h1><p id="phase">morning light</p></header>
+<button id="beachBtn" type="button" aria-pressed="false" aria-label="Beach sound on or off">🌊 Beach sound</button>
 <div id="clock" role="timer" aria-label="Clock. Drag to move."><div class="w" id="clockDay"></div><div class="t" id="clockTime">--:--</div><div class="d" id="clockDate"></div></div>
 <div id="controls">
   <div id="menuHandle">⠿ Drag menu anywhere, then Lock menu</div>
@@ -339,4 +343,49 @@ const FREE_LABEL="Send today's free window";
 })();
 </script>
 <a class="nxbrand" href="https://thelivingphotos.com/?ref=time-window" aria-label="A Living Photo — explore more at The Living Photos">&#10022; A Living Photo &middot; <b>Explore more &#8599;</b></a>
+<script>
+/* Beach sound ON by default (Gary Dec 20): real waves recording, public
+   domain (Waves.ogg, Dsw4, Wikimedia Commons), 60s seamless loop.
+   beach.js fetched as text after load, decoded to a Blob URL so the
+   page itself stays small. Browsers block sound before a tap, so if
+   autoplay is refused the first tap anywhere starts it. */
+(function(){
+  var btn=document.getElementById('beachBtn');
+  var wantOn=true, audio=null, loading=false;
+  function sync(){
+    var on=!!(audio&&!audio.paused);
+    btn.textContent=on?'❚❚ Beach sound':'🌊 Beach sound';
+    btn.classList.toggle('on',on);
+    btn.setAttribute('aria-pressed',on?'true':'false');
+  }
+  function play(){
+    if(!audio||!wantOn)return;
+    var p; try{p=audio.play();}catch(e){sync();return;}
+    if(p&&p.then)p.then(sync).catch(sync); else sync();
+  }
+  function load(){
+    if(audio||loading)return; loading=true;
+    fetch('beach.js').then(function(r){return r.text();}).then(function(t){
+      var m=t.match(/"([A-Za-z0-9+/=]+)"/); if(!m)throw 0;
+      var bin=atob(m[1]), bytes=new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      audio=new Audio(URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'})));
+      audio.loop=true; audio.volume=0.55;
+      audio.addEventListener('play',sync);
+      audio.addEventListener('pause',sync);
+      play();
+    }).catch(function(){loading=false;sync();});
+  }
+  btn.addEventListener('click',function(){
+    if(audio&&!audio.paused){wantOn=false;audio.pause();sync();return;}
+    wantOn=true; if(audio)play(); else load();
+  });
+  document.addEventListener('pointerdown',function(e){
+    if(e.target&&e.target.closest&&e.target.closest('#beachBtn'))return;
+    if(wantOn){if(audio){if(audio.paused)play();}else load();}
+  },true);
+  load();
+  sync();
+})();
+</script>
 </body></html>
