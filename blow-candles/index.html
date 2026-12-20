@@ -193,12 +193,80 @@ function extinguish(c){
   }
   if(candles.every(function(k){return !k.lit;})) finish();
 }
+/* ---- Jukebox music: "Happy Birthday" (public-domain melody) as a warm
+   music box, synthesized live with WebAudio — no audio file. It starts
+   when the last candle dies and plays once through (~12s). The audio
+   context is created/resumed on the recipient's first tap or hold
+   (the seal-tap-is-the-play-button principle): nothing autoplays. ---- */
+var musicCtx=null, musicMaster=null, musicPlaying=false, musicPlayed=0, musicNodes=[];
+function ensureMusicCtx(){
+  try{
+    if(!musicCtx){
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC) return null;
+      musicCtx=new AC();
+      musicMaster=musicCtx.createGain(); musicMaster.gain.value=0.9;
+      /* a little room: gentle feedback delay as cheap reverb */
+      var delay=musicCtx.createDelay(1); delay.delayTime.value=0.16;
+      var fb=musicCtx.createGain(); fb.gain.value=0.22;
+      var wet=musicCtx.createGain(); wet.gain.value=0.18;
+      musicMaster.connect(musicCtx.destination);
+      musicMaster.connect(delay); delay.connect(fb); fb.connect(delay);
+      delay.connect(wet); wet.connect(musicCtx.destination);
+    }
+    if(musicCtx.state==='suspended') musicCtx.resume();
+  }catch(e){}
+  return musicCtx;
+}
+function musicBoxNote(freq,when,dur,vel){
+  /* music-box tine: bright fundamental + fast-decaying high partial,
+     over a soft warm body tone an octave down */
+  var parts=[{m:1,g:0.20,d:dur},{m:3.01,g:0.055,d:Math.min(dur,0.7)},{m:0.5,g:0.07,d:dur*0.9}];
+  parts.forEach(function(pt){
+    var o=musicCtx.createOscillator(), g=musicCtx.createGain();
+    o.type=pt.m<1?'triangle':'sine'; o.frequency.value=freq*pt.m;
+    g.gain.setValueAtTime(0,when);
+    g.gain.linearRampToValueAtTime(pt.g*vel,when+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001,when+pt.d);
+    o.connect(g); g.connect(musicMaster);
+    o.start(when); o.stop(when+pt.d+0.05);
+    musicNodes.push(o);
+  });
+}
+function playHappyBirthday(){
+  if(!ensureMusicCtx()) return;
+  stopMusic();
+  musicPlaying=true; musicPlayed++;
+  var G4=392.00,A4=440.00,B4=493.88,C5=523.25,D5=587.33,E5=659.25,F5=698.46,G5=783.99;
+  /* [freq, beats] — the familiar melody in G */
+  var song=[
+    [G4,.75],[G4,.25],[A4,1],[G4,1],[C5,1],[B4,2],
+    [G4,.75],[G4,.25],[A4,1],[G4,1],[D5,1],[C5,2],
+    [G4,.75],[G4,.25],[G5,1],[E5,1],[C5,1],[B4,1],[A4,2],
+    [F5,.75],[F5,.25],[E5,1],[C5,1],[D5,1],[C5,3]
+  ];
+  var beat=0.46, t=musicCtx.currentTime+0.05, total=0;
+  song.forEach(function(n,i){
+    var dur=n[1]*beat;
+    /* held notes ring a little past their beat, like a real music box */
+    musicBoxNote(n[0],t,dur+0.9, i===song.length-1?0.95:0.85);
+    t+=dur; total+=dur;
+  });
+  /* soft final shimmer chord under the last note */
+  [C5,E5,G5].forEach(function(f){ musicBoxNote(f,t-3*beat,3.2,0.28); });
+  setTimeout(function(){ musicPlaying=false; },(total+1.2)*1000);
+}
+function stopMusic(){
+  musicNodes.forEach(function(o){ try{o.stop();}catch(e){} });
+  musicNodes=[]; musicPlaying=false;
+}
 function finish(){
   done=true;
   dark.style.opacity='0.55';
   setTimeout(function(){
     dark.style.opacity='0.18';
     celebrating=true;
+    playHappyBirthday();
     celebrate.classList.add('show');
     title.style.opacity='0'; sub.style.opacity='0';
     micBtn.style.display='none'; hint.style.display='none'; meter.style.display='none';
@@ -213,6 +281,7 @@ function finish(){
   },850);
 }
 relightBtn.addEventListener('click',function(){
+  stopMusic(); ensureMusicCtx();
   done=false; celebrating=false; breath=0; breathTarget=0; blowTime=0;
   resetCandles();
   celebrate.classList.remove('show');
@@ -272,12 +341,12 @@ function startMic(){
     hint.textContent='';
   });
 }
-micBtn.addEventListener('click',function(ev){ ev.stopPropagation(); startMic(); });
+micBtn.addEventListener('click',function(ev){ ev.stopPropagation(); ensureMusicCtx(); startMic(); });
 /* Card opened (seal tapped in the parent) or toy envelope opened:
    go straight to listening — the cake is already in front of them. */
 window.addEventListener('message',function(e){ if(e.data==='lc-open') setTimeout(startMic,500); });
 var __bcSeal=document.getElementById('bcSeal');
-if(__bcSeal) __bcSeal.addEventListener('click',function(){ setTimeout(startMic,900); });
+if(__bcSeal) __bcSeal.addEventListener('click',function(){ ensureMusicCtx(); setTimeout(startMic,900); });
 function micBreath(dt){
   if(!analyser) return 0;
   /* Overall volume: RMS of the raw waveform. ANY sound counts —
@@ -312,7 +381,7 @@ function micBreath(dt){
 }
 
 /* ---- hold-to-blow fallback ---- */
-function down(e){ if(e.target===relightBtn||e.target.id==='sendCard') return; if(e.target.closest&&e.target.closest('#envOverlay')) return; holding=true; }
+function down(e){ ensureMusicCtx(); if(e.target===relightBtn||e.target.id==='sendCard') return; if(e.target.closest&&e.target.closest('#envOverlay')) return; holding=true; }
 function up(){ holding=false; }
 window.addEventListener('pointerdown',down);
 window.addEventListener('pointerup',up);
@@ -443,7 +512,8 @@ if(/[?&]sim=blow/.test(location.search)){
 window.__blowState=function(){
   return {lit:candles.filter(function(c){return c.lit;}).length,breath:breath,done:done,celebrating:celebrating,
           micOn:micOn,calibrating:calibrating,baseline:baseline,threshold:breathThreshold(),
-          micLevel:micLevel,micBreath:micBreathValue,blowTime:blowTime};
+          micLevel:micLevel,micBreath:micBreathValue,blowTime:blowTime,
+          musicPlaying:musicPlaying,musicPlayed:musicPlayed,musicCtxState:musicCtx?musicCtx.state:'none'};
 };
 })();
 </script>
