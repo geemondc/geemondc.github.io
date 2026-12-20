@@ -50,7 +50,7 @@
 </div></div>
 <div id="ui">
   <h1>Wind up the carousel.</h1>
-  <div id="hint">Drag in a circle, clockwise, to wind the key.</div>
+  <div id="hint">Drag in a circle, clockwise, anywhere to wind the key.</div>
   <a id="send" href="https://thelivingphotos.com/envelopes.html?pick=windcarousel#sendcard">Send someone this toy — $1</a>
 </div>
 <script>
@@ -58,7 +58,7 @@
   // Overlay anchors measured on the master (fractions of image W/H).
   var WHEEL={cx:0.615, cy:0.265, rx:0.133, ry:0.205};       // ferris wheel ring
   var CARO={x0:0.105, x1:0.390, y:0.445};                     // carousel scalloped bulb band
-  var KEY={x:0.885, y:0.865, r:0.042};                        // brass key, lower-right sill (r frac of W)
+  var KEY={x:0.885, y:0.850, r:0.052};                        // brass key, lower-right sill (r frac of W)
   var box=document.getElementById('box'), cv=document.getElementById('fx'),
       ctx=cv.getContext('2d'), hint=document.getElementById('hint'),
       send=document.getElementById('send');
@@ -93,9 +93,9 @@
     for(i=0;i<40;i++){ a=i/40*Math.PI*2;
       bulbs.push({x:WHEEL.cx+Math.cos(a)*WHEEL.rx*0.72, y:WHEEL.cy+Math.sin(a)*WHEEL.ry*0.72, ph:i*0.9+2, s:0.75, seq:i/40}); }
     for(i=0;i<34;i++){ var t=i/33;
-      bulbs.push({x:CARO.x0+(CARO.x1-CARO.x0)*t, y:CARO.y+Math.sin(t*Math.PI*7)*0.012, ph:i*0.8, s:1, seq:t}); }
+      bulbs.push({x:CARO.x0+(CARO.x1-CARO.x0)*t, y:CARO.y+Math.sin(t*Math.PI*7)*0.012, ph:i*0.8, s:1, seq:t, dir:-1}); }
     for(i=0;i<30;i++){ t=i/29;
-      bulbs.push({x:CARO.x0+0.01+(CARO.x1-CARO.x0-0.02)*t, y:CARO.y+0.045+Math.sin(t*Math.PI*7+0.4)*0.010, ph:i*0.8+1.5, s:0.8, seq:t}); }
+      bulbs.push({x:CARO.x0+0.01+(CARO.x1-CARO.x0-0.02)*t, y:CARO.y+0.045+Math.sin(t*Math.PI*7+0.4)*0.010, ph:i*0.8+1.5, s:0.8, seq:t, dir:-1}); }
     // string lights sweeping across the fair
     for(i=0;i<44;i++){ t=i/43;
       bulbs.push({x:0.10+0.82*t, y:0.27+Math.sin(t*Math.PI*3.2)*0.035+ t*0.10, ph:i*0.6+4, s:0.65, seq:t}); }
@@ -119,16 +119,18 @@
     var brass=ctx.createLinearGradient(-r,-r,r,r);
     brass.addColorStop(0,'#f3d27a'); brass.addColorStop(0.5,'#c9973f'); brass.addColorStop(1,'#8a5f1d');
     ctx.strokeStyle=brass; ctx.fillStyle=brass;
+    // Hub sits ON the rotation axis (0,0): the key turns in place like a
+    // real wind-up key instead of orbiting around a point beside its hub.
     ctx.lineWidth=r*0.30;
-    ctx.beginPath(); ctx.moveTo(-r*0.95,0); ctx.lineTo(r*0.25,0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-r*1.20,0); ctx.lineTo(0,0); ctx.stroke();
     // bow: two wings (classic wind-up key)
     ctx.lineWidth=r*0.24;
-    ctx.beginPath(); ctx.ellipse(r*0.55,-r*0.52,r*0.42,r*0.52,0.5,0,Math.PI*2); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(r*0.55, r*0.52,r*0.42,r*0.52,-0.5,0,Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(r*0.30,-r*0.52,r*0.42,r*0.52,0.5,0,Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(r*0.30, r*0.52,r*0.42,r*0.52,-0.5,0,Math.PI*2); ctx.stroke();
     // hub
-    ctx.beginPath(); ctx.arc(r*0.25,0,r*0.24,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0,0,r*0.24,0,Math.PI*2); ctx.fill();
     ctx.fillStyle='rgba(60,38,8,0.85)';
-    ctx.beginPath(); ctx.arc(r*0.25,0,r*0.10,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0,0,r*0.10,0,Math.PI*2); ctx.fill();
     ctx.restore();
   }
 
@@ -139,7 +141,7 @@
     if(credit>0){
       // Key consumes finger credit at capped speed; spring resistance grows
       // with energy, so the last turns are visibly harder and slower.
-      var maxSpeed=6.5-3.5*energy;                 // rad/s: 6.5 loose -> 3.0 tight
+      var maxSpeed=14-6*energy;                    // rad/s: key keeps up with a circling finger, tighter = slower
       var step=Math.min(credit, maxSpeed*dt);
       credit-=step; targetAngle+=step; clickAcc+=step;
       while(clickAcc>=Math.PI/2){                  // ratchet click every quarter-turn
@@ -153,7 +155,7 @@
       while(clickAcc>=Math.PI/2){ clickAcc-=Math.PI/2; targetAngle-=Math.PI/2; tick=Math.max(tick,0.6); }
     }
     // Display key lags target (heavier lag as spring tightens) + tick pulse/jiggle.
-    keyAngle += (targetAngle-keyAngle)*Math.min(1, dt*(7-3.5*energy));
+    keyAngle += (targetAngle-keyAngle)*Math.min(1, dt*(12-5*energy));
     chase += dt*(0.25+2.6*energy);                 // chase laps/sec follows energy
     ctx.clearRect(0,0,W,H);
     // warm scene glow, pulsing gently with energy
@@ -168,7 +170,9 @@
     for(var i=0;i<bulbs.length;i++){ var b=bulbs[i];
       // Directional chase: a bright wave travels around the wheel ring and
       // along the carousel band, lap speed proportional to energy.
-      var wave=Math.pow(0.5+0.5*Math.sin((chase-b.seq)*Math.PI*2),3);
+      // Carousel band chases right-to-left: the painted horses face left,
+      // so the front of the ride travels left. Wheel chases clockwise.
+      var wave=Math.pow(0.5+0.5*Math.sin((chase*(b.dir||1)-b.seq)*Math.PI*2),3);
       var tw=0.25+0.75*wave;
       var a=(0.08+0.75*energy)*tw + 0.04;
       var r=(1.1+2.6*energy*tw)*b.s*(W/1000+0.35);
@@ -186,7 +190,7 @@
       ctx.lineCap='round';
       for(var s2=0;s2<16;s2++){
         var row=s2%4, yy=H*(0.52+row*0.045);
-        var xx=((s2*0.173 + chase*(0.35+0.9*energy))%1.15-0.07)*W;
+        var xx=(((s2*0.173 - chase*(0.35+0.9*energy))%1.15+1.15)%1.15-0.07)*W; // stream left, with the horses
         var len=W*(0.03+0.10*energy);
         if(xx<W*0.09||xx>W*0.42) continue;
         ctx.strokeStyle='rgba(255,214,150,'+(0.35*energy*(0.5+0.5*Math.sin(s2*2.7))).toFixed(3)+')';
@@ -201,36 +205,52 @@
   requestAnimationFrame(frame);
 
   // --- Winding input ---
-  var winding=false, lastAng=null, downAt=0, moved=0;
-  function keyCenterPx(){
-    var r=box.getBoundingClientRect();
-    return {x:r.left+KEY.x*r.width, y:r.top+KEY.y*r.height};
-  }
+  // Direction is read from how the finger's path TURNS, not from its angle
+  // around the key. The old code measured angle around the tiny key in the
+  // bottom-right corner, so circling anywhere natural (picture centre, the
+  // carousel) wound for half the circle and pawl-jiggled for the other half.
+  // Path-turn is centre-independent: one clockwise lap anywhere = 2π of
+  // clockwise credit, one counter-clockwise lap = pawl catch, no wind.
+  var winding=false, downAt=0, lastX=0, lastY=0, segX=0, segY=0, haveSeg=false,
+      lastMoveAt=0, pathLen=0;
   window.addEventListener('pointerdown',function(e){
     if(e.target===send) return;
-    winding=true; downAt=Date.now(); moved=0;
-    var c=keyCenterPx(); lastAng=Math.atan2(e.clientY-c.y, e.clientX-c.x);
+    winding=true; downAt=Date.now(); lastMoveAt=downAt; pathLen=0;
+    lastX=e.clientX; lastY=e.clientY; haveSeg=false;
   });
   window.addEventListener('pointermove',function(e){
     if(!winding) return;
-    var c=keyCenterPx();
-    var ang=Math.atan2(e.clientY-c.y, e.clientX-c.x);
-    var d=ang-lastAng;
-    while(d>Math.PI)d-=Math.PI*2; while(d<-Math.PI)d+=Math.PI*2;
-    lastAng=ang; moved+=Math.abs(d);
-    if(d>0.001){
-      credit=Math.min(2.2,credit+d); // clockwise only; small bank so finger must keep circling
-    } else if(d<-0.02){
-      jiggle=Math.min(1,jiggle+0.5);     // counter-clockwise: pawl catches, key jiggles, no wind
-      if(!wound) hint.textContent='Clockwise — like winding a toy.';
-    }
+    var dx=e.clientX-lastX, dy=e.clientY-lastY;
+    var len=Math.hypot(dx,dy);
+    if(len<3) return;                       // ignore jitter; keep last point
+    lastX=e.clientX; lastY=e.clientY; lastMoveAt=Date.now(); pathLen+=len;
+    if(haveSeg){
+      // Smooth the travel direction so hand tremor does not fake turns,
+      // then measure the turn OF the smoothed direction. (Measuring raw
+      // segment against the lagging smoothed one overcounts every step.)
+      var nx=segX*0.55+dx*0.45, ny=segY*0.55+dy*0.45;
+      // Signed turn of travel direction. Screen coords (y down):
+      // positive turn = clockwise, exactly like ctx.rotate(positive).
+      var cross=segX*ny-segY*nx, dot=segX*nx+segY*ny;
+      var turn=Math.atan2(cross,dot);
+      segX=nx; segY=ny;
+      if(turn>0.002){
+        credit=Math.min(2.2,credit+turn);   // clockwise only; small bank, finger keeps circling
+      } else if(turn<-0.02){
+        jiggle=Math.min(1,jiggle+0.5);      // counter-clockwise: pawl catches, key jiggles, no wind
+        if(!wound) hint.textContent='Clockwise — like winding a toy.';
+      }
+    } else { segX=dx; segY=dy; haveSeg=true; }
   });
-  function endWind(){ winding=false; lastAng=null; }
+  function endWind(){ winding=false; haveSeg=false; }
   window.addEventListener('pointerup',endWind);
   window.addEventListener('pointercancel',endWind);
-  // Press-and-hold fallback: holding still feeds slow clockwise credit.
+  // Press-and-hold fallback: only while the finger is genuinely still
+  // (no movement for 400ms), and capped like drag credit — the old version
+  // banked unlimited credit that kept winding long after release.
   setInterval(function(){
-    if(winding && moved<0.6 && Date.now()-downAt>350) credit+=0.11;
+    if(winding && Date.now()-downAt>350 && Date.now()-lastMoveAt>400)
+      credit=Math.min(2.2,credit+0.11);
   },50);
 
   // Test hooks: sim=wind feeds clockwise credit; sim=counter feeds counter drag.
