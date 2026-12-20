@@ -46,6 +46,18 @@
     box-shadow:0 8px 28px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.7)}
   #sendCard:active{transform:scale(.97)}
   #privacy{font-size:11.5px;color:rgba(255,240,214,.75);text-shadow:0 1px 6px rgba(0,0,0,.95);max-width:520px;line-height:1.35}
+
+  /* Dec 20 Gary: card opens straight to the cake — no tap-this-do-that.
+     One small Blow pill only; listening starts by itself on open. */
+  #sub{display:none}
+  #controls{gap:8px}
+  #micBtn{font-size:15px;padding:9px 22px;background:rgba(40,20,8,.55);color:#ffe9c4;
+    border:1px solid rgba(255,214,140,.65);box-shadow:0 4px 16px rgba(0,0,0,.45);backdrop-filter:blur(3px)}
+  #relight{font-size:15px;padding:9px 22px}
+  #sendCard{font-size:13px;font-weight:600;color:#ffe9c4;background:none;border:0;box-shadow:none;
+    padding:4px 8px;text-decoration:underline;text-underline-offset:3px;text-shadow:0 1px 8px rgba(0,0,0,.95)}
+  #hint,#privacy{display:none}
+  #meter{width:min(220px,60vw)}
 </style>
 </head>
 <body>
@@ -70,11 +82,11 @@
     <div id="sub">Blow out the candles.</div>
   </div>
   <div id="controls">
-    <button id="micBtn" type="button">Tap, then blow or sing 🎂</button>
+    <button id="micBtn" type="button">Blow 🎂</button>
     <button id="relight" type="button">Light them again</button>
     <a id="sendCard" href="https://geemondc.github.io/living-card-sample/?scene=blowcandles">Send this as a birthday card — $1</a>
     <div id="meter"><div class="label">Your sound</div><div id="meterTrack"><div id="meterFill"></div><div id="meterMark"></div></div></div>
-    <div id="hint">No microphone? Press and hold anywhere to blow.</div>
+    <div id="hint"></div>
     <div id="privacy">Your microphone is only listened to on this device to hear how loud you are — nothing is recorded, saved, or sent anywhere.</div>
   </div>
 </div>
@@ -256,14 +268,14 @@ function finishCalibration(){
     baseline=Math.max(0.008, calibSamples[Math.floor(calibSamples.length*0.75)]);
   }
   calibSamples=[];
-  hint.textContent='Blow or sing — louder puts them out!';
+  hint.textContent=''; micBtn.style.display='none';
 }
-micBtn.addEventListener('click',function(ev){
-  ev.stopPropagation();
+var micStarting=false, micDenied=false;
+function startMic(){
+  if(micOn||micStarting||micDenied||done) return; micStarting=true;
   ensureMusicCtx();
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-    hint.textContent='No microphone here — press and hold anywhere to blow.';
-    micBtn.style.display='none'; return;
+    hint.textContent=''; micStarting=false; micDenied=true; micBtn.textContent='Hold to blow \uD83C\uDF82'; return;
   }
   micBtn.textContent='Listening…';
   navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
@@ -278,14 +290,21 @@ micBtn.addEventListener('click',function(ev){
     /* 1.5s calibration: learn the ambient level first. No breath is
        registered and no candle can go out during this window. */
     calibrating=true; calibSamples=[]; blowTime=0;
-    hint.textContent='Listening…';
+    hint.textContent='';
     setTimeout(finishCalibration,1200);
   })
   .catch(function(){
-    micBtn.style.display='none';
-    hint.textContent='Microphone is off — press and hold anywhere to blow.';
+    micDenied=true; micBtn.style.display='block'; micBtn.textContent='Hold to blow \uD83C\uDF82';
+    micStarting=false;
+    hint.textContent='';
   });
-});
+}
+micBtn.addEventListener('click',function(ev){ ev.stopPropagation(); startMic(); });
+/* Card opened (seal tapped in the parent) or toy envelope opened:
+   go straight to listening — the cake is already in front of them. */
+window.addEventListener('message',function(e){ if(e.data==='lc-open') setTimeout(startMic,500); });
+var __bcSeal=document.getElementById('bcSeal');
+if(__bcSeal) __bcSeal.addEventListener('click',function(){ setTimeout(startMic,900); });
 function micBreath(dt){
   if(!analyser) return 0;
   /* Overall volume: RMS of the raw waveform. ANY sound counts —
@@ -320,7 +339,7 @@ function micBreath(dt){
 }
 
 /* ---- hold-to-blow fallback ---- */
-function down(e){ ensureMusicCtx(); if(e.target===micBtn||e.target===relightBtn||e.target.id==='sendCard') return; holding=true; }
+function down(e){ ensureMusicCtx(); if(e.target===relightBtn||e.target.id==='sendCard') return; holding=true; }
 function up(){ holding=false; }
 window.addEventListener('pointerdown',down);
 window.addEventListener('pointerup',up);
