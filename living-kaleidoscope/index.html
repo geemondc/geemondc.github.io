@@ -128,15 +128,18 @@ var palettes={
  opal:['#fff3e0','#ff80ab','#ea80fc','#8c9eff','#84ffff','#ccff90','#ffff8d','#ffab91']
 };
 var paletteName='rainbow',twist=0,beads=[],seed=20261221,colorCursor=0;
+var painting=new Image(),paintingReady=false;
+painting.onload=function(){paintingReady=true;draw()};
+painting.src='poster.svg';
 function rng(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
 function makeBeads(newSeed){
  if(newSeed)seed=(Date.now()^Math.floor(Math.random()*1e9))|0;
  beads=[];
- for(var i=0;i<138;i++){
+ for(var i=0;i<26;i++){
   beads.push({
    r:34+Math.sqrt(rng())*408,
    a:rng()*STEP,
-   size:7+rng()*19,
+   size:4+rng()*9,
    shape:Math.floor(rng()*4),
    color:Math.floor(rng()*9),
    phase:rng()*Math.PI*2,
@@ -182,6 +185,15 @@ function draw(){
   ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(R,0);ctx.stroke();
   ctx.restore();
  }
+ /* Gary's kaleidoscope painting is the chamber itself */
+ if(paintingReady){
+  ctx.save();ctx.translate(C,C);ctx.rotate(twist);ctx.drawImage(painting,-R,-R,R*2,R*2);ctx.restore();
+  if(paletteName!=='rainbow'){
+   var tint=ctx.createLinearGradient(0,0,S,S);
+   tint.addColorStop(0,colors[0]);tint.addColorStop(.5,colors[Math.floor(colors.length/2)]);tint.addColorStop(1,colors[colors.length-1]);
+   ctx.save();ctx.globalAlpha=.20;ctx.globalCompositeOperation='overlay';ctx.fillStyle=tint;ctx.beginPath();ctx.arc(C,C,R,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+ }
  /* painted layer turns with the chamber */
  ctx.save();ctx.translate(C,C);ctx.rotate(twist*.38);ctx.drawImage(paint,-C,-C);ctx.restore();
  /* jewel dust fills the mirror wedges */
@@ -189,13 +201,14 @@ function draw(){
   ctx.save();ctx.translate(C,C);ctx.rotate(dseg*STEP+twist);if(dseg%2)ctx.scale(1,-1);ctx.translate(-C,-C);
   for(var di=0;di<150;di++){
    var dr=36+((di*73)%408),da=((di*37)%100)/100*STEP,dp=polar(dr,da);
-   ctx.globalAlpha=.34+((di*17)%40)/100;ctx.fillStyle=colors[di%colors.length];
+   ctx.globalAlpha=.10+((di*17)%18)/100;ctx.fillStyle=colors[di%colors.length];
    ctx.beginPath();ctx.arc(dp.x,dp.y,2+((di*11)%5),0,Math.PI*2);ctx.fill();
   }
   ctx.restore();
  }
  ctx.globalAlpha=1;
  /* tumbling mirrored beads */
+ ctx.globalAlpha=.55;
  for(var seg=0;seg<SEG;seg++){
   ctx.save();ctx.translate(C,C);ctx.rotate(seg*STEP+twist);if(seg%2)ctx.scale(1,-1);ctx.translate(-C,-C);
   for(var i=0;i<beads.length;i++){
@@ -207,15 +220,16 @@ function draw(){
   }
   ctx.restore();
  }
- /* center flower */
- for(var k=0;k<12;k++){
+ ctx.globalAlpha=1;
+ /* center flower only until the painting loads */
+ if(!paintingReady)for(var k=0;k<12;k++){
   var a=k*STEP+twist*.65,p2=polar(48,a);
   drawShape(ctx,p2.x,p2.y,25,0,colors[k%colors.length],a+Math.PI/2);
  }
- var cg=ctx.createRadialGradient(C-12,C-14,2,C,C,48);
+ if(!paintingReady){var cg=ctx.createRadialGradient(C-12,C-14,2,C,C,48);
  cg.addColorStop(0,'#ffffff');cg.addColorStop(.35,'#ffe082');cg.addColorStop(1,'#ff6d00');
  ctx.fillStyle=cg;ctx.beginPath();ctx.arc(C,C,34,0,Math.PI*2);ctx.fill();
- ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=3;ctx.stroke();
+ ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=3;ctx.stroke();}
  ctx.restore();
  /* glass shine */
  var shine=ctx.createRadialGradient(C-170,C-210,10,C-120,C-150,520);
@@ -251,14 +265,7 @@ function burst(p){
   drawShape(pctx,c.x,c.y,15,1,nextColor(),twist);
  }
 }
-function starter(){
- burst({x:C+150,y:C-86});
- burst({x:C+255,y:C+128});
- for(var i=0;i<24;i++){
-  var a=i/24*Math.PI*2,p=polar(352,a);
-  drawShape(pctx,p.x,p.y,10,i%4,nextColor(),a+Math.PI/2);
- }
-}
+function starter(){}
 var pointer=null;
 function eventPoint(e){
  var r=canvas.getBoundingClientRect();
