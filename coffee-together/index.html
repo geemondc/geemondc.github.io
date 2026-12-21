@@ -97,7 +97,7 @@ footer a.fr{color:#c9a24d;font-size:11.5px;font-weight:600;letter-spacing:.04em}
       <input id="chatInput" type="text" placeholder="Say something…" maxlength="500" autocomplete="off" enterkeyhint="send" aria-label="Chat message">
       <button class="primary" type="submit">Send</button>
     </form>
-    <p id="chatNote">Live chat in this room — anyone with this link can join. Messages pass through a public relay and aren't stored by us, so keep it coffee-table talk.</p>
+    <p id="chatNote">Live chat in this room — anyone with this link can join and read it. Recent messages stay on a public relay so the other person can catch up when they come back; they aren't stored by us. Keep it coffee-table talk.</p>
   </div>
 
   <div id="inviteActions" hidden>
@@ -171,8 +171,18 @@ function randHex(n){
 var BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 var brokerOverride=q.get('broker')||'';
 if(/^wss?:\/\//.test(brokerOverride))BROKERS=[brokerOverride];
-var chat={me:'',ws:null,connected:false,brokerIdx:0,seen:{},presence:{},pingTimer:null,beatTimer:null,reTimer:null};
+var chat={me:'',ws:null,connected:false,brokerIdx:0,failStreak:0,lastRx:0,lastResend:0,ownHistory:[],seen:{},presence:{},pingTimer:null,beatTimer:null,reTimer:null};
 function topicMsg(){return 'thelivingphotos/coffee/'+room+'/msg';}
+function topicMsgFrom(name){return topicMsg()+'/'+encodeURIComponent(name);}
+function topicSync(name){return 'thelivingphotos/coffee/'+room+'/sync/'+encodeURIComponent(name);}
+function saveOwnHistory(){try{localStorage.setItem('coffee-history-'+room+'-'+chat.me,JSON.stringify(chat.ownHistory));}catch(e){}}
+function resendOwnHistory(){
+  if(!chat.me||!chat.ownHistory.length)return;
+  var now=Date.now();
+  if(now-chat.lastResend<4000)return;
+  chat.lastResend=now;
+  mqttPublish(topicMsgFrom(chat.me),JSON.stringify({name:chat.me,history:chat.ownHistory}),true);
+}
 function topicPresence(name){return 'thelivingphotos/coffee/'+room+'/presence/'+encodeURIComponent(name);}
 function utf8(s){return new TextEncoder().encode(s);}
 function encStr(s){var b=utf8(s);var out=new Uint8Array(b.length+2);out[0]=b.length>>8;out[1]=b.length&255;out.set(b,2);return out;}
@@ -223,14 +233,22 @@ function renderMsg(m){
   who.textContent=m.name+(when?' · '+when:'');
   div.appendChild(who);
   div.appendChild(document.createTextNode(String(m.text||'').slice(0,500)));
-  box.appendChild(div);
+  div.setAttribute('data-ts',String(m.ts||0));
+  var kids=box.children,placed=false;
+  for(var k=0;k<kids.length;k++){
+    if(Number(kids[k].getAttribute('data-ts')||0)>(m.ts||0)){box.insertBefore(div,kids[k]);placed=true;break;}
+  }
+  if(!placed)box.appendChild(div);
   box.scrollTop=box.scrollHeight;
 }
 function sendChat(text){
   text=String(text||'').trim().slice(0,500);
   if(!text||!chat.me)return false;
   var m={id:randHex(8),name:chat.me,text:text,ts:Date.now()};
-  var ok=mqttPublish(topicMsg(),JSON.stringify(m),false);
+  chat.ownHistory.push(m);
+  if(chat.ownHistory.length>20)chat.ownHistory=chat.ownHistory.slice(-20);
+  saveOwnHistory();
+  var ok=mqttPublish(topicMsgFrom(chat.me),JSON.stringify({name:chat.me,history:chat.ownHistory}),true);
   if(ok){renderMsg(m);track('coffee_chat_send');}
   else status('Not connected yet — one moment…');
   return ok;
@@ -238,10 +256,29 @@ function sendChat(text){
 function handlePublish(topic,payload){
   var data;
   try{data=JSON.parse(payload);}catch(e){return;}
-  if(topic===topicMsg()){renderMsg(data);return;}
+  if(topic===topicMsg()||topic.indexOf(topicMsg()+'/')===0){
+    var hist=(data&&data.history)||[data];
+    for(var h=0;h<hist.length;h++){
+      var m=hist[h];
+      if(m&&m.name===chat.me&&!chat.seen[m.id]){
+        var known=false;
+        for(var o=0;o<chat.ownHistory.length;o++)if(chat.ownHistory[o].id===m.id)known=true;
+        if(!known)chat.ownHistory.push(m);
+      }
+      renderMsg(m);
+    }
+    chat.ownHistory.sort(function(a,b){return (a.ts||0)-(b.ts||0);});
+    if(chat.ownHistory.length>20)chat.ownHistory=chat.ownHistory.slice(-20);
+    saveOwnHistory();
+    return;
+  }
+  if(topic.indexOf('/sync/')>-1&&data&&data.name&&data.name!==chat.me){mqttPublish(topicPresence(chat.me),JSON.stringify({name:chat.me,online:true,ts:Date.now()}),true);resendOwnHistory();return;}
   if(topic.indexOf('/presence/')>-1&&data&&data.name){
+    var prev=chat.presence[data.name];
+    var returned=data.online&&data.name!==chat.me&&(!prev||!prev.online||Date.now()-prev.seen>25000);
     chat.presence[data.name]={online:!!data.online,seen:Date.now()};
     renderPresence();
+    if(returned)resendOwnHistory();
   }
 }
 function connectChat(){
@@ -269,11 +306,13 @@ function connectChat(){
       if(buf.length<i+len)return;
       var type=buf[0]>>4,body=buf.slice(i,i+len);
       buf=buf.slice(i+len);
+      chat.lastRx=Date.now();
       if(type===2){ /* CONNACK */
-        chat.connected=true;
-        var sub=concat([new Uint8Array([0,1]),encStr(topicMsg()),new Uint8Array([0]),encStr('thelivingphotos/coffee/'+room+'/presence/+'),new Uint8Array([0])]);
+        chat.connected=true;chat.failStreak=0;
+        var sub=concat([new Uint8Array([0,1]),encStr(topicMsg()),new Uint8Array([0]),encStr(topicMsg()+'/+'),new Uint8Array([0]),encStr('thelivingphotos/coffee/'+room+'/presence/+'),new Uint8Array([0]),encStr('thelivingphotos/coffee/'+room+'/sync/+'),new Uint8Array([0])]);
         ws.send(packet(0x82,sub));
         beat();
+        mqttPublish(topicSync(chat.me),JSON.stringify({name:chat.me,ts:Date.now()}),false);
         clearInterval(chat.beatTimer);chat.beatTimer=setInterval(beat,20000);
         clearInterval(chat.pingTimer);chat.pingTimer=setInterval(function(){if(ws.readyState===1)ws.send(new Uint8Array([0xC0,0]));},30000);
         renderPresence();
@@ -301,10 +340,32 @@ function connectChat(){
 }
 function scheduleReconnect(){
   clearTimeout(chat.reTimer);
-  chat.reTimer=setTimeout(function(){chat.brokerIdx++;connectChat();},3000);
+  chat.reTimer=setTimeout(function(){
+    chat.failStreak++;
+    if(chat.failStreak>=3){chat.brokerIdx++;chat.failStreak=0;}
+    connectChat();
+  },2500);
 }
+function wakeChat(){
+  if(!room||!chat.me)return;
+  var dead=!chat.ws||chat.ws.readyState>1||(chat.connected&&Date.now()-chat.lastRx>75000);
+  if(dead){
+    clearTimeout(chat.reTimer);
+    if(chat.ws){try{chat.ws.onclose=null;chat.ws.close();}catch(e){}}
+    chat.connected=false;chat.failStreak=0;
+    connectChat();
+  }
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)wakeChat();});
+window.addEventListener('pageshow',wakeChat);
+window.addEventListener('online',wakeChat);
+window.addEventListener('focus',wakeChat);
 function startChat(me){
   chat.me=me;
+  try{
+    var saved=JSON.parse(localStorage.getItem('coffee-history-'+room+'-'+me)||'[]');
+    if(saved&&saved.length){chat.ownHistory=saved.slice(-20);for(var i=0;i<chat.ownHistory.length;i++)renderMsg(chat.ownHistory[i]);}
+  }catch(e){}
   try{localStorage.setItem('coffee-me-'+room,me);}catch(e){}
   $('whoBox').hidden=true;
   $('chatForm').hidden=false;
