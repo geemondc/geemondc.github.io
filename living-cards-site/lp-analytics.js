@@ -2,11 +2,13 @@
    Events: page_view, experience_click, personalize_click, checkout_start,
    payment_code_accepted, card_created, recipient_open, recipient_sendback_click,
    gallery_sample_open, one_minute_complete.
-   No account is wired yet, so events go to: (1) window.dataLayer,
-   (2) gtag() if a GA tag is ever added, (3) localStorage 'lp_events'
-   (last 200, this device only). Adding a GA4/GoatCounter tag later makes
-   the same events aggregate with no page changes. No personal data:
-   never words, names, codes, or emails — only event, page, pick, pack. */
+   Aggregation (Gary approved Dec 21): each event also pings a public
+   counter (Abacus, no account) under namespace 'thelivingphotos-funnel',
+   so counts add up across all visitors. Read them at
+   living-cards-site/lp-stats.html. Events also go to window.dataLayer,
+   gtag() if a GA tag is ever added, and localStorage 'lp_events'.
+   No personal data: never words, names, codes, or emails — only
+   event, page, pick, pack. */
 (function () {
   if (window.__lpAnalytics) return; window.__lpAnalytics = 1;
   function clean(v) { return String(v == null ? '' : v).slice(0, 80); }
@@ -21,6 +23,18 @@
       try { a = JSON.parse(localStorage.getItem('lp_events') || '[]'); } catch (e) {}
       a.push(rec); if (a.length > 200) a = a.slice(-200);
       localStorage.setItem('lp_events', JSON.stringify(a));
+      /* Aggregate across visitors: one counter ping per event (+pack/pick). */
+      if (!/bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent || '')) {
+        var keys = [rec.e];
+        if (rec.pack) keys.push(rec.e + '_pack_' + rec.pack);
+        if (rec.pick) keys.push(rec.e + '_pick_' + String(rec.pick).toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40));
+        keys.forEach(function (k) {
+          try {
+            fetch('https://abacus.jasoncameron.dev/hit/thelivingphotos-funnel/' + k,
+              { mode: 'no-cors', keepalive: true, cache: 'no-store' }).catch(function () {});
+          } catch (e) {}
+        });
+      }
       document.dispatchEvent(new CustomEvent('lp-track', { detail: rec }));
     } catch (e) {}
   };
