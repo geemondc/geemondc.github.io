@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Machu Picchu Café — a living window</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#0b1418;overflow:hidden;}
+  body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
+  #stage{position:fixed;inset:0;overflow:hidden;background:#0b1418;}
+  #bgBlur{position:absolute;inset:-40px;background:linear-gradient(rgba(5,12,16,.45),rgba(5,12,16,.45)),url('/machu-picchu-window/poster.svg') center/cover no-repeat;filter:blur(26px) brightness(.8);}
+  #frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:min(100vw,177.78vh);aspect-ratio:16/9;overflow:hidden;
+    box-shadow:0 30px 90px rgba(0,0,0,.65);background:#12242c;}
+  #film{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;}
+  #caption{position:absolute;left:50%;bottom:2.2%;transform:translateX(-50%);white-space:nowrap;z-index:5;
+    background:rgba(10,22,27,.55);color:#fff3d9;font-family:Georgia,'Times New Roman',serif;font-size:clamp(11px,2.9vw,15px);letter-spacing:2.5px;
+    padding:7px 16px;border-radius:999px;border:1px solid rgba(255,243,217,.35);pointer-events:none;}
+  body.wall #caption{display:none;}
+  #tapPlay{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 28px);transform:translateX(-50%);z-index:30;display:none;padding:12px 20px;border-radius:999px;background:#d9a441;color:#241610;border:0;font-weight:700;font:700 15px/1.15 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bgBlur"></div>
+  <div id="frame" role="img" aria-label="A living window: Machu Picchu at sunrise, two coffees steaming, mist drifting through the terraces, llamas grazing below emerald peaks.">
+    <video id="film" poster="/machu-picchu-window/poster.svg" autoplay muted loop playsinline webkit-playsinline disablepictureinpicture preload="auto"></video>
+    <div id="caption">MACHU PICCHU CAFÉ</div>
+  </div>
+  <button id="tapPlay" type="button">▶ Tap to play</button>
+</div>
+<script>
+  if (/(^|[#&])wall(?:nb)?([&#]|$)/.test(location.hash || '')) document.body.classList.add('wall');
+</script>
+<script>
+(function(){
+'use strict';
+function $(id){return document.getElementById(id);}
+/* Film: one plain native loop. No crossfade, no timers touching it. */
+var film=$('film');film.muted=true;film.defaultMuted=true;film.setAttribute('muted','');film.setAttribute('playsinline','');film.setAttribute('webkit-playsinline','');
+var tapPlay=$('tapPlay');
+function playFilm(){film.muted=true;var p=film.play();if(p&&p.catch)p.catch(function(){});}
+film.addEventListener('playing',function(){tapPlay.style.display='none';});
+film.addEventListener('canplay',playFilm);
+film.addEventListener('ended',function(){film.currentTime=0;playFilm();});
+/* iOS Safari will not autoplay a big base64 data-URI video. Fetch film.js as
+   text, decode to a Blob, play the blob URL - reliable muted inline autoplay. */
+var filmLoading=false;
+function loadFilm(){
+  if(film.src||filmLoading)return;filmLoading=true;
+  fetch('../machu-picchu-window/film.js?v=machu1221').then(function(r){return r.text();}).then(function(t){
+    var b64=t.slice(t.indexOf(',')+1).replace(/[";\s]/g,'');
+    var bin=atob(b64),bytes=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    film.src=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}));
+    film.load();playFilm();
+  }).catch(function(){filmLoading=false;tapPlay.style.display='block';});
+}
+loadFilm();
+tapPlay.addEventListener('click',function(){loadFilm();playFilm();});
+document.addEventListener('pointerdown',function(){loadFilm();if(film.paused)playFilm();},true);
+document.addEventListener('touchend',function(){if(film.paused)playFilm();},true);
+setTimeout(function(){if(film.paused)tapPlay.style.display='block';},3500);
+setInterval(function(){if(!document.hidden&&film.paused&&film.src)playFilm();},4000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)playFilm();});
+})();
+</script>
+</body><!--machu-1221-->
+</html>

@@ -56,8 +56,12 @@ footer a.fr{color:#c9a24d;font-size:11.5px;font-weight:600;letter-spacing:.04em}
 <section id="bar" aria-label="Coffee together">
 <div class="inner">
   <div id="createMode" hidden>
-    <h1>Coffee together, same window ☕</h1>
-    <p>Pick a time, send the link — you both sit in the same view from two places, and chat right here in the window.</p>
+    <h1 id="createTitle">Coffee together, same window ☕</h1>
+    <p>Pick a place and a time, send the link — you both sit in the same view from two places, and chat right here in the window.</p>
+    <div class="row" role="group" aria-label="Choose your coffee place" style="margin-top:10px">
+      <button id="placeBalloon" type="button" aria-pressed="true">🎈 Balloon Café</button>
+      <button id="placeMachu" type="button" aria-pressed="false">⛰ Machu Picchu</button>
+    </div>
   </div>
   <div id="inviteMode" hidden>
     <h1 id="inviteTitle"></h1>
@@ -112,8 +116,8 @@ footer a.fr{color:#c9a24d;font-size:11.5px;font-weight:600;letter-spacing:.04em}
 
   <footer>
     <a href="https://thelivingphotos.com/theater.html" target="_top">← Return to Theater</a>
-    <a href="https://thelivingphotos.com/?ref=coffee-together" target="_blank" rel="noopener">✦ THE LIVING PHOTOS ↗</a>
-    <a class="fr" href="https://geemondc.github.io/future-ready/?ref=coffee-together" target="_blank" rel="noopener">created by Future Ready ↗</a>
+    <a id="refLP" href="https://thelivingphotos.com/?ref=coffee-together" target="_blank" rel="noopener">✦ THE LIVING PHOTOS ↗</a>
+    <a id="refFR" class="fr" href="https://geemondc.github.io/future-ready/?ref=coffee-together" target="_blank" rel="noopener">created by Future Ready ↗</a>
   </footer>
 </div>
 </section>
@@ -122,7 +126,19 @@ footer a.fr{color:#c9a24d;font-size:11.5px;font-weight:600;letter-spacing:.04em}
 (function(){
 'use strict';
 function $(id){return document.getElementById(id);}
-function track(e){try{if(window.lpTrack)window.lpTrack(e,{pick:'coffee-together'});}catch(err){}}
+var q0=new URLSearchParams(location.search);
+var PLACES={
+ balloon:{id:'balloon',name:'Balloon Café',poster:'../balloon-cafe-window/poster.svg',film:'../balloon-cafe-window/film.js',aria:'Balloon Café window — coffee above the clouds',filmAria:'Hot air balloon café at sunrise — cocoa and cake on the table, cat asleep on the sofa, colorful balloons drifting over fields, river and village below',ref:'coffee-together'},
+ machu:{id:'machu',name:'Machu Picchu Café',poster:'../machu-picchu-window/poster.svg',film:'../machu-picchu-window/film.js?v=machu1221',aria:'Machu Picchu Café window — coffee at sunrise above the terraces',filmAria:'Machu Picchu at sunrise — two coffees and pastries on a stone terrace, mist drifting through ancient terraces, llamas grazing, emerald peaks and golden light',ref:'coffee-together-machu'}
+};
+var place=PLACES[q0.get('place')==='machu'?'machu':'balloon'];
+function track(e){try{if(window.lpTrack)window.lpTrack(e,{pick:'coffee-together-'+place.id});}catch(err){}}
+document.getElementById('stage').setAttribute('aria-label',place.aria);
+var posterEl=document.getElementById('poster');posterEl.src=place.poster;
+var filmEl0=document.getElementById('film');filmEl0.setAttribute('poster',place.poster);filmEl0.setAttribute('aria-label',place.filmAria);
+document.getElementById('refLP').href='https://thelivingphotos.com/?ref='+place.ref;
+document.getElementById('refFR').href='https://geemondc.github.io/future-ready/?ref='+place.ref;
+if(place.id==='machu')document.title='Coffee Together at Machu Picchu, Same Window — The Living Photos';
 
 /* Film: reuse the Balloon Café film exactly as that page loads it —
    fetch film.js, decode to a Blob (iOS-safe muted inline autoplay). */
@@ -135,7 +151,7 @@ film.addEventListener('ended',function(){film.currentTime=0;playFilm();});
 var filmLoading=false;
 function loadFilm(){
   if(film.src||filmLoading)return;filmLoading=true;
-  fetch('../balloon-cafe-window/film.js').then(function(r){if(!r.ok)throw new Error(r.status);return r.text();}).then(function(t){
+  fetch(place.film).then(function(r){if(!r.ok)throw new Error(r.status);return r.text();}).then(function(t){
     var b64=t.slice(t.indexOf(',')+1).replace(/[";\s]/g,'');
     var bin=atob(b64),bytes=new Uint8Array(bin.length);
     for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
@@ -379,7 +395,8 @@ if(invited){
   $('inviteMode').hidden=false;
   $('inviteActions').hidden=false;
   $('inviteTitle').textContent=from+' invited you for coffee ☕';
-  $('inviteWhen').textContent='Same window, two places — '+readable(at);
+  $('inviteWhen').textContent='';
+  $('inviteWhen').textContent=place.name+' — same window, two places — '+readable(at);
   document.title='Coffee with '+from+', same window — The Living Photos';
   function tick(){
     var diff=at.getTime()-Date.now(),el=$('countdown');
@@ -438,10 +455,26 @@ if(invited){
       }
     }
   });
-  $('ownBtn').addEventListener('click',function(){location.href=location.pathname;});
+  $('ownBtn').addEventListener('click',function(){location.href=location.pathname+(place.id==='machu'?'?place=machu':'');});
 }else{
   $('createMode').hidden=false;
   $('createForm').hidden=false;
+  function syncPlaceButtons(){
+    $('placeBalloon').classList.toggle('primary',place.id==='balloon');
+    $('placeMachu').classList.toggle('primary',place.id==='machu');
+    $('placeBalloon').setAttribute('aria-pressed',place.id==='balloon'?'true':'false');
+    $('placeMachu').setAttribute('aria-pressed',place.id==='machu'?'true':'false');
+    $('createTitle').textContent='Coffee together at '+place.name+' ☕';
+  }
+  function choosePlace(id){
+    if(place.id===id)return;
+    var url=new URL(location.href);
+    if(id==='machu')url.searchParams.set('place','machu');else url.searchParams.delete('place');
+    location.href=url.toString();
+  }
+  $('placeBalloon').addEventListener('click',function(){choosePlace('balloon');});
+  $('placeMachu').addEventListener('click',function(){choosePlace('machu');});
+  syncPlaceButtons();
   var d=new Date(Date.now()+3600000);
   d.setMinutes(0,0,0);
   if(d.getTime()<=Date.now())d.setHours(d.getHours()+1);
@@ -455,7 +488,7 @@ if(invited){
     var when=new Date($('atInput').value);
     if(isNaN(when.getTime())){status('Pick a date and time first.');return;}
     madeFrom=fromName;
-    madeLink=location.origin+location.pathname+'?to='+encodeURIComponent(toName)+'&from='+encodeURIComponent(fromName)+'&at='+encodeURIComponent(when.toISOString())+'&room='+randHex(8);
+    madeLink=location.origin+location.pathname+'?to='+encodeURIComponent(toName)+'&from='+encodeURIComponent(fromName)+'&at='+encodeURIComponent(when.toISOString())+'&room='+randHex(8)+(place.id==='machu'?'&place=machu':'');
     $('linkOut').value=madeLink;
     $('linkBox').classList.add('show');
     status('Your link is ready — send it to '+toName+', then open your room.');
@@ -472,7 +505,7 @@ if(invited){
     if(!madeLink)return;
     var toName=$('toName').value.trim()||'Taylor';
     var when=new Date($('atInput').value);
-    var text=toName+', coffee together? Same window, two places — '+readable(when)+' ☕ We can chat right in the window: '+madeLink;
+    var text=toName+', coffee together at '+place.name+'? Same window, two places — '+readable(when)+' ☕ We can chat right in the window: '+madeLink;
     if(navigator.share){
       navigator.share({title:'Coffee together, same window',text:text}).catch(function(){});
     }else if(navigator.clipboard&&navigator.clipboard.writeText){
