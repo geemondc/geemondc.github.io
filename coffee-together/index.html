@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Coffee Together, Same Window — The Living Photos</title>
+<meta name="description" content="Coffee together, same window — pick a time, send the link, sit in the same view from two places.">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;height:100dvh;background:#1c1408;font-family:Georgia,'Cormorant Garamond',serif;color:#fdf6e9;overflow:hidden}
+#stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background:#1c1408}
+#poster,#film{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%}
+#poster{z-index:0}
+#film{z-index:1}
+#bar{flex:0 0 auto;background:rgba(13,17,28,.98);border-top:1px solid rgba(255,205,110,.45);padding:12px 14px calc(10px + env(safe-area-inset-bottom));font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+#bar .inner{max-width:640px;margin:0 auto;display:grid;gap:10px}
+#bar h1{font-family:Georgia,serif;font-size:20px;font-weight:600;line-height:1.25}
+#bar p{font-size:14.5px;line-height:1.45;color:#f3e7c8}
+#countdown{font-size:15px;font-weight:700;color:#ffcf6e}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fields label{display:grid;gap:4px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#c9b98a}
+.fields .when{grid-column:1/-1}
+input{width:100%;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,205,110,.55);background:#fffaf0;color:#241610;font:500 16px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+button{font:700 15px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:pointer;min-height:48px;padding:12px 16px;border-radius:999px;border:1px solid rgba(255,205,110,.85);background:transparent;color:#fdf6e9}
+button.primary{background:linear-gradient(180deg,#f6c453,#e8a93c);color:#241a05;border-color:#f6c453;font-size:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button{flex:1 1 auto}
+#linkBox{display:none;gap:8px}
+#linkBox.show{display:grid}
+#status{font-size:13px;color:#ffe9b8;min-height:1em}
+#tapHint{display:none;font-size:13px;color:#ffe9b8}
+footer{display:flex;gap:14px;flex-wrap:wrap;align-items:center;border-top:1px solid rgba(255,205,110,.25);padding-top:8px}
+footer a{color:#f3ead8;text-decoration:none;font-size:11px;font-weight:700;letter-spacing:.14em}
+footer a.fr{color:#c9a24d;font-size:11.5px;font-weight:600;letter-spacing:.04em}
+[hidden]{display:none !important}
+</style>
+<script defer src="https://geemondc.github.io/living-cards-site/lp-analytics.js"></script>
+</head><body>
+<main id="stage" aria-label="Balloon Café window — coffee above the clouds">
+<img id="poster" src="../balloon-cafe-window/poster.svg" alt="">
+<video id="film" autoplay preload="auto" poster="../balloon-cafe-window/poster.svg" muted loop playsinline webkit-playsinline disablepictureinpicture aria-label="Hot air balloon café at sunrise — cocoa and cake on the table, cat asleep on the sofa, colorful balloons drifting over fields, river and village below"></video>
+</main>
+
+<section id="bar" aria-label="Coffee together">
+<div class="inner">
+  <div id="createMode" hidden>
+    <h1>Coffee together, same window ☕</h1>
+    <p>Coffee together, same window — pick a time, send the link, sit in the same view from two places.</p>
+  </div>
+  <div id="inviteMode" hidden>
+    <h1 id="inviteTitle"></h1>
+    <p id="inviteWhen"></p>
+    <p id="countdown" role="timer"></p>
+  </div>
+
+  <form id="createForm" hidden>
+    <div class="fields">
+      <label>Your name<input id="fromName" type="text" placeholder="Casey" autocomplete="name" maxlength="40"></label>
+      <label>Their name<input id="toName" type="text" placeholder="Taylor" maxlength="40"></label>
+      <label class="when">Coffee time<input id="atInput" type="datetime-local"></label>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="primary" id="makeBtn" type="submit">Make our coffee link</button></div>
+  </form>
+
+  <div id="linkBox">
+    <input id="linkOut" type="text" readonly aria-label="Your coffee link">
+    <div class="row">
+      <button id="copyBtn" type="button">Copy link</button>
+      <button class="primary" id="shareBtn" type="button">Share ☕</button>
+    </div>
+  </div>
+
+  <div id="inviteActions" hidden>
+    <div class="row">
+      <button class="primary" id="hereBtn" type="button">☕ I'm here</button>
+      <button id="ownBtn" type="button">Make your own coffee link</button>
+    </div>
+  </div>
+
+  <p id="tapHint">▶ Tap the picture to play</p>
+  <p id="status" role="status"></p>
+
+  <footer>
+    <a href="https://thelivingphotos.com/?ref=coffee-together" target="_blank" rel="noopener">✦ THE LIVING PHOTOS ↗</a>
+    <a class="fr" href="https://geemondc.github.io/future-ready/?ref=coffee-together" target="_blank" rel="noopener">created by Future Ready ↗</a>
+  </footer>
+</div>
+</section>
+
+<script>
+(function(){
+'use strict';
+function $(id){return document.getElementById(id);}
+function track(e){try{if(window.lpTrack)window.lpTrack(e,{pick:'coffee-together'});}catch(err){}}
+
+/* Film: reuse the Balloon Café film exactly as that page loads it —
+   fetch film.js, decode to a Blob (iOS-safe muted inline autoplay). */
+var film=$('film'),tapHint=$('tapHint');
+film.muted=true;film.defaultMuted=true;
+function playFilm(){film.muted=true;var p=film.play();if(p&&p.catch)p.catch(function(){});}
+film.addEventListener('playing',function(){tapHint.style.display='none';});
+film.addEventListener('canplay',playFilm);
+film.addEventListener('ended',function(){film.currentTime=0;playFilm();});
+var filmLoading=false;
+function loadFilm(){
+  if(film.src||filmLoading)return;filmLoading=true;
+  fetch('../balloon-cafe-window/film.js').then(function(r){if(!r.ok)throw new Error(r.status);return r.text();}).then(function(t){
+    var b64=t.slice(t.indexOf(',')+1).replace(/[";\s]/g,'');
+    var bin=atob(b64),bytes=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    film.src=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}));
+    film.load();playFilm();
+  }).catch(function(){filmLoading=false;tapHint.style.display='block';});
+}
+loadFilm();
+$('stage').addEventListener('pointerdown',function(){loadFilm();if(film.paused)playFilm();});
+setTimeout(function(){if(film.paused)tapHint.style.display='block';},3500);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)playFilm();});
+
+var q=new URLSearchParams(location.search);
+var to=(q.get('to')||'').slice(0,40),from=(q.get('from')||'').slice(0,40),atRaw=q.get('at')||'';
+var at=atRaw?new Date(atRaw):null;
+var invited=!!(to&&from&&at&&!isNaN(at.getTime()));
+
+function readable(d){
+  return d.toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+}
+function status(msg){$('status').textContent=msg;}
+
+if(invited){
+  $('inviteMode').hidden=false;
+  $('inviteActions').hidden=false;
+  $('inviteTitle').textContent=from+' invited you for coffee ☕';
+  $('inviteWhen').textContent='Same window, two places — '+readable(at);
+  document.title='Coffee with '+from+', same window — The Living Photos';
+  function tick(){
+    var diff=at.getTime()-Date.now(),el=$('countdown');
+    if(diff>3600000){
+      var mins=Math.round(diff/60000),d=Math.floor(mins/1440),h=Math.floor((mins%1440)/60),m=mins%60;
+      el.textContent='in '+(d?d+'d ':'')+(h||d?h+'h ':'')+m+'m';
+    }else if(diff>=-3600000){
+      el.textContent="It's coffee time ☕";
+    }else{
+      el.textContent='Coffee time was '+readable(at)+" — the window's still here";
+    }
+  }
+  tick();setInterval(tick,20000);
+  track('coffee_open');
+  $('hereBtn').addEventListener('click',function(){
+    track('coffee_imhere');
+    var text="I'm here — coffee's poured ☕ Same window: "+location.href;
+    if(navigator.share){
+      navigator.share({title:'Coffee together, same window',text:text}).catch(function(){});
+    }else{
+      location.href='sms:?&body='+encodeURIComponent(text);
+    }
+  });
+  $('ownBtn').addEventListener('click',function(){location.href=location.pathname;});
+}else{
+  $('createMode').hidden=false;
+  $('createForm').hidden=false;
+  var d=new Date(Date.now()+3600000);
+  d.setMinutes(0,0,0);
+  if(d.getTime()<=Date.now())d.setHours(d.getHours()+1);
+  function pad(n){return String(n).padStart(2,'0');}
+  $('atInput').value=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+  var madeLink='';
+  $('createForm').addEventListener('submit',function(ev){
+    ev.preventDefault();
+    var fromName=$('fromName').value.trim()||'Casey';
+    var toName=$('toName').value.trim()||'Taylor';
+    var when=new Date($('atInput').value);
+    if(isNaN(when.getTime())){status('Pick a date and time first.');return;}
+    madeLink=location.origin+location.pathname+'?to='+encodeURIComponent(toName)+'&from='+encodeURIComponent(fromName)+'&at='+encodeURIComponent(when.toISOString());
+    $('linkOut').value=madeLink;
+    $('linkBox').classList.add('show');
+    status('Your link is ready — send it to '+toName+'.');
+    track('coffee_create');
+  });
+  $('copyBtn').addEventListener('click',function(){
+    if(!madeLink)return;
+    function done(){status('Copied ☕');}
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(madeLink).then(done).catch(function(){$('linkOut').select();document.execCommand('copy');done();});
+    }else{$('linkOut').select();document.execCommand('copy');done();}
+  });
+  $('shareBtn').addEventListener('click',function(){
+    if(!madeLink)return;
+    var toName=$('toName').value.trim()||'Taylor';
+    var when=new Date($('atInput').value);
+    var text=toName+', coffee together? Same window, two places — '+readable(when)+' ☕ '+madeLink;
+    if(navigator.share){
+      navigator.share({title:'Coffee together, same window',text:text}).catch(function(){});
+    }else if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){status('Copied — paste it anywhere ☕');});
+    }
+  });
+}
+})();
+</script>
+</body></html>
