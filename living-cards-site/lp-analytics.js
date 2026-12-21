@@ -1,7 +1,8 @@
 /* Living Photos funnel analytics (Dec 21, 2026).
    Events: page_view, experience_click, personalize_click, checkout_start,
    payment_code_accepted, card_created, recipient_open, recipient_sendback_click,
-   gallery_sample_open, one_minute_complete.
+   gallery_sample_open, one_minute_complete,
+   thankyou_open, thankyou_photo_added, thankyou_shared, thankyou_downloaded.
    Aggregation (Gary approved Dec 21): each event also pings a public
    counter (Abacus, no account) under namespace 'thelivingphotos-funnel',
    so counts add up across all visitors. Read them at

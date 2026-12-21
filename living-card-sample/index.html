@@ -8185,7 +8185,8 @@ body.ptTen:not(.fxcard).opening #sealBoom .bit{animation-delay:1.85s !important}
  padding:10px 44px calc(10px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .6s ease}
 #sendback.show{transform:none}
 #sendback .q{font-style:italic}
-#sendback a.cta{background:linear-gradient(180deg,#eec25e,#d9a441);color:#241610;font-weight:700;text-decoration:none;border-radius:999px;padding:11px 22px}
+#sendback .cta{background:linear-gradient(180deg,#eec25e,#d9a441);color:#241610;font:700 16px Georgia,serif;border:0;cursor:pointer;text-decoration:none;border-radius:999px;padding:11px 22px}
+#sendback .cta.ghost{background:none;color:#eec25e;border:1.5px solid #c9a24d;padding:10px 20px}
 #sendback .ref{font-size:12px;line-height:1.3;text-align:left}
 #sendback .ref a{display:block;color:#fdf6e9;text-decoration:none;letter-spacing:.1em;font-weight:700}
 #sendback .ref a.fr{color:#c9a24d;letter-spacing:0;font-weight:400}
@@ -8195,8 +8196,9 @@ body.sendback-on #ctrlbar{margin-bottom:104px}
 </style>
 <div id="sendback" hidden>
   <span class="ref"><a href="https://thelivingphotos.com/?ref=recipient" target="_blank" rel="noopener">✦ THE LIVING PHOTOS ↗</a><a class="fr" href="https://geemondc.github.io/future-ready/?ref=recipient" target="_blank" rel="noopener">created by Future Ready ↗</a></span>
-  <span class="q">Want to send a little something to someone else?</span>
-  <a class="cta" id="sendbackCta" data-lp-from="recipient" href="https://thelivingphotos.com/envelopes.html#sendcard">🎁 Personalize one — $1</a>
+  <span class="q">Want to say thanks — or send one back?</span>
+  <button class="cta" id="thankyouBtn" type="button">📸 Thank-you photo</button>
+  <a class="cta ghost" id="sendbackCta" data-lp-from="recipient" href="https://thelivingphotos.com/envelopes.html#sendcard">🎁 Personalize one — $1</a>
   <button class="x" type="button" aria-label="Close">&times;</button>
 </div>
 <script>
@@ -8221,6 +8223,164 @@ body.sendback-on #ctrlbar{margin-bottom:104px}
   }
   new MutationObserver(check).observe(document.body, {attributes:true, attributeFilter:['class']});
   check();
+})();
+</script>
+
+<style>
+/* Recipient thank-you photo (Dec 21): bottom sheet, user-opened only. */
+#tySheet{position:fixed;inset:0;z-index:90;display:none;background:rgba(10,5,8,.72)}
+#tySheet.show{display:block}
+#tyCard{position:absolute;left:0;right:0;bottom:0;max-height:94dvh;overflow:auto;
+ background:#2a1420;color:#fdf6e9;border-top:2px solid #c9a24d;border-radius:20px 20px 0 0;
+ font:16px/1.45 Georgia,serif;padding:18px 18px calc(18px + env(safe-area-inset-bottom));
+ text-align:center}
+#tyCard h2{margin:2px 34px 6px;font-size:24px}
+#tyCard p{margin:6px auto;max-width:480px}
+#tyCard .priv{font-size:14px;color:#e8d9b8}
+#tyCanvas{width:min(78vw,340px);height:auto;border-radius:14px;border:2px solid #c9a24d;
+ box-shadow:0 10px 34px rgba(0,0,0,.5);margin:10px auto;display:block;background:#fdf6e3}
+#tyNote{width:min(92vw,460px);box-sizing:border-box;border-radius:12px;border:1.5px solid #c9a24d;
+ background:#fdf6e3;color:#241610;font:16px Georgia,serif;padding:10px 12px;margin:6px auto;display:block}
+#tyCard .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+#tyCard button.act{background:linear-gradient(180deg,#eec25e,#d9a441);color:#241610;font:700 16px Georgia,serif;
+ border:0;border-radius:999px;padding:12px 24px;cursor:pointer}
+#tyCard button.act.ghost{background:none;color:#eec25e;border:1.5px solid #c9a24d;padding:11px 22px}
+#tyCard button.act:disabled{opacity:.45;cursor:default}
+#tyMsg{min-height:22px;font-style:italic;color:#eec25e}
+#tyClose{position:absolute;right:10px;top:8px;background:none;border:0;color:#c9a24d;font-size:26px;cursor:pointer;padding:6px 12px}
+</style>
+<div id="tySheet" role="dialog" aria-modal="true" aria-labelledby="tyTitle">
+  <div id="tyCard">
+    <button id="tyClose" type="button" aria-label="Close">&times;</button>
+    <h2 id="tyTitle">Say thank you with a photo 📸</h2>
+    <p id="tyIntro">Snap yourself enjoying it — or anything that made you smile — and send it back.</p>
+    <canvas id="tyCanvas" width="1080" height="1350"></canvas>
+    <textarea id="tyNote" rows="2" maxlength="140" aria-label="Your thank-you words"></textarea>
+    <div class="row">
+      <button class="act" id="tyAdd" type="button">📸 Add your photo</button>
+      <button class="act" id="tyShare" type="button" disabled>💌 Send it — text or email</button>
+      <button class="act ghost" id="tyDownload" type="button" disabled>⬇ Save photo</button>
+    </div>
+    <p id="tyMsg"></p>
+    <p class="priv">🔒 Private: your photo stays on your phone. Nothing is uploaded to us.
+    We shrink it and strip its location data, and <em>you</em> choose who gets it.</p>
+    <input id="tyFile" type="file" accept="image/*" hidden>
+  </div>
+</div>
+<script>
+/* Recipient thank-you photo (Dec 21). Photo is processed entirely on
+   this device: drawn to canvas (EXIF/GPS stripped by re-encode), then
+   handed to the recipient's own share sheet or saved. No upload. */
+(function(){
+  var q = new URLSearchParams(location.search);
+  var sc = (q.get('scene') || q.get('s') || '').toLowerCase();
+  if (!sc && !q.has('to') && !q.has('from') && !q.has('t') && !q.has('f')) return;
+  if (document.documentElement.classList.contains('envonly')) return;
+  function clean(v){ return String(v || '').replace(/[<>&"']/g,'').trim().slice(0,40); }
+  var giver = clean(q.get('from') || q.get('f'));
+  var me = clean(q.get('to') || q.get('t'));
+  var sheet = document.getElementById('tySheet');
+  var canvas = document.getElementById('tyCanvas');
+  var ctx = canvas.getContext('2d');
+  var note = document.getElementById('tyNote');
+  var msg = document.getElementById('tyMsg');
+  var shareBtn = document.getElementById('tyShare');
+  var dlBtn = document.getElementById('tyDownload');
+  var addBtn = document.getElementById('tyAdd');
+  var fileIn = document.getElementById('tyFile');
+  var photo = null;
+  if (giver) document.getElementById('tyTitle').textContent = 'Thank ' + giver + ' with a photo 📸';
+  note.value = 'Thank you! Look — I’m enjoying it already. 💛';
+  function track(e){ if (window.lpTrack) lpTrack(e, {pick: sc}); }
+  function wrap(text, x, y, maxW, lh, maxLines){
+    var words = String(text || '').split(/\s+/).filter(Boolean), lines = [], cur = '';
+    words.forEach(function(w){
+      var t = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(t).width > maxW && cur){ lines.push(cur); cur = w; } else cur = t;
+    });
+    if (cur) lines.push(cur);
+    lines.slice(0, maxLines).forEach(function(l, i){ ctx.fillText(l, x, y + i * lh); });
+    return Math.min(lines.length, maxLines);
+  }
+  function draw(){
+    var W = canvas.width, H = canvas.height, photoH = 950;
+    ctx.fillStyle = '#fdf6e3'; ctx.fillRect(0, 0, W, H);
+    if (photo){
+      var s = Math.max(W / photo.width, photoH / photo.height);
+      var w = photo.width * s, h = photo.height * s;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, photoH); ctx.clip();
+      ctx.drawImage(photo, (W - w) / 2, (photoH - h) / 2, w, h); ctx.restore();
+    } else {
+      var g = ctx.createLinearGradient(0, 0, 0, photoH);
+      g.addColorStop(0, '#7fb2c9'); g.addColorStop(.6, '#f2c879'); g.addColorStop(1, '#e88f67');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, photoH);
+      ctx.fillStyle = 'rgba(36,22,16,.75)'; ctx.textAlign = 'center';
+      ctx.font = '120px Georgia,serif'; ctx.fillText('📸', W/2, photoH/2 - 10);
+      ctx.font = 'italic 44px Georgia,serif';
+      ctx.fillText('your photo here', W/2, photoH/2 + 80);
+    }
+    ctx.strokeStyle = '#c9a24d'; ctx.lineWidth = 10; ctx.strokeRect(14, 14, W - 28, H - 28);
+    ctx.fillStyle = '#241610'; ctx.textAlign = 'center';
+    ctx.font = '700 72px Georgia,serif';
+    ctx.fillText(giver ? 'Thank you, ' + giver + '!' : 'Thank you!', W/2, photoH + 105);
+    ctx.font = 'italic 46px Georgia,serif';
+    var n = wrap(note.value, W/2, photoH + 185, W - 170, 58, 2);
+    if (me){ ctx.font = '46px Georgia,serif'; ctx.fillText('— ' + me, W/2, photoH + 185 + n * 58 + 14); }
+    ctx.fillStyle = '#8a6d2f'; ctx.font = '30px Georgia,serif';
+    ctx.fillText('✦ THE LIVING PHOTOS · created by Future Ready', W/2, H - 44);
+  }
+  draw();
+  note.addEventListener('input', draw);
+  var openBtn = document.getElementById('thankyouBtn');
+  if (openBtn) openBtn.addEventListener('click', function(){
+    sheet.classList.add('show'); track('thankyou_open'); draw();
+  });
+  document.getElementById('tyClose').addEventListener('click', function(){ sheet.classList.remove('show'); });
+  sheet.addEventListener('click', function(e){ if (e.target === sheet) sheet.classList.remove('show'); });
+  addBtn.addEventListener('click', function(){ fileIn.click(); });
+  fileIn.addEventListener('change', function(){
+    var f = fileIn.files && fileIn.files[0];
+    if (!f) return;
+    function use(bmp){
+      photo = bmp; draw();
+      shareBtn.disabled = false; dlBtn.disabled = false;
+      addBtn.textContent = '📸 Change photo';
+      msg.textContent = 'That’s the one. Send it to ' + (giver || 'them') + ' 💌';
+      track('thankyou_photo_added');
+    }
+    if (window.createImageBitmap){
+      createImageBitmap(f, {imageOrientation: 'from-image'}).then(use).catch(function(){ fallback(); });
+    } else fallback();
+    function fallback(){
+      var url = URL.createObjectURL(f), img = new Image();
+      img.onload = function(){ use(img); URL.revokeObjectURL(url); };
+      img.onerror = function(){ msg.textContent = 'Hmm, that photo wouldn’t open — try another?'; };
+      img.src = url;
+    }
+    fileIn.value = '';
+  });
+  function blob(cb){ canvas.toBlob(cb, 'image/jpeg', 0.88); }
+  shareBtn.addEventListener('click', function(){
+    blob(function(b){
+      if (!b) return;
+      var file = new File([b], 'thank-you.jpg', {type: 'image/jpeg'});
+      var text = note.value + (me ? ' — ' + me : '');
+      if (navigator.canShare && navigator.canShare({files: [file]})){
+        navigator.share({files: [file], title: 'Thank you!', text: text})
+          .then(function(){ msg.textContent = 'Sent with love 💛'; track('thankyou_shared'); })
+          .catch(function(){ /* recipient closed the sheet — nothing sent */ });
+      } else { save(b); msg.textContent = 'Saved — attach it to a text or email to ' + (giver || 'them') + ' 💌'; }
+    });
+  });
+  function save(b){
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = 'thank-you.jpg';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+  }
+  dlBtn.addEventListener('click', function(){
+    blob(function(b){ if (b){ save(b); msg.textContent = 'Saved to your downloads 💛'; track('thankyou_downloaded'); } });
+  });
 })();
 </script>
 </body>
