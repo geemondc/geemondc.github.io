@@ -5242,18 +5242,34 @@ update();
 <!-- pages retrigger layout1222 -->
 
 <!-- maker reorder Dec 22 2026 (Gary): "step 3 and 4 should be together" /
-     words "up near the top not under all the choices" / "it should be
+     "1,2,3 and 4 neeed to be above all the choices" / "it should be
      easier and all the choices shouldnt not get in the way".
-     Picked card display (Step 3) + write your words (Step 4) + pay & send
-     together at the top; envelope color / animation / all 306 cards are
-     browse-and-change choices BELOW. Real nodes moved, handlers untouched.
+     Picked card display + Step 1 color + Step 2 animation + Step 3 pick
+     (search; the 306 card tiles are the choices BELOW) + Step 4 words +
+     pay & send, all together compact at the top, above all the choices.
+     Real nodes moved, handlers untouched.
      Voice pick keeps its own compact flow (guarded both ways). -->
 <style id="nxtop-css">
 #lcTopFlow{display:none;max-width:640px;margin:0 auto 8px}
 body.nxtop-on #lcTopFlow{display:block}
 body.nxtop-on #sendcard .lc-steps{display:none}
-#lcTopFlow .lc-label{margin:20px 0 8px}
+#lcTopFlow .lc-label{margin:16px 0 6px;font-size:16px}
 #lcTopFlow .lc-label:first-of-type{margin-top:4px}
+#lcTopFlow .lc-sub{display:none}
+#lcTopFlow .lc-envs{grid-template-columns:repeat(6,1fr);gap:6px}
+#lcTopFlow .lc-envp{padding:5px 2px 6px;border-radius:10px}
+#lcTopFlow .lc-envp .mini{margin-bottom:4px;border-radius:5px}
+#lcTopFlow .lc-pick-t{font-size:11px}
+#lcTopFlow .lc-anims{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#lcTopFlow .lc-animp{padding:8px 10px;border-radius:10px}
+#lcTopFlow .lc-animp b{font-size:14.5px}
+#lcTopFlow .lc-animp small{font-size:11.5px;line-height:1.35;margin-top:2px}
+#lcTopFlow .nxsearch{margin:6px 0 4px;padding:10px 12px}
+#lcTopFlow .nxsearch-pills{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+#lcTopFlow .nxsearch-pills>*{flex:0 0 auto}
+#lcTopFlow .nxsearch-count{margin-top:6px;font-size:13px}
+#lcTopFlow .lc-field{margin:9px 0}
+#lcTopFlow .lc-field input{padding:11px 12px}
 #lcTopFlow .lc-make{min-height:56px;font-size:18px}
 #lcTopFlow [hidden]{display:none!important}
 .nxtop-note{margin:0 2px 4px;font-size:15px;line-height:1.5;color:var(--ink2);text-align:center;font-style:italic}
@@ -5269,15 +5285,15 @@ body.nxtop-on #lcBrowseHead{display:block}
 var form=document.querySelector('#sendcard .lc-form');
 if(!form||document.getElementById('lcTopFlow'))return;
 var top=document.createElement('div');top.id='lcTopFlow';
-top.innerHTML='<p class="nxtop-note">Your picked card is right above. Write your words, pay &amp; send &mdash; all together here. Browse or change choices below.</p>';
+top.innerHTML='<p class="nxtop-note">Your picked card is right above. Steps 1&ndash;4 are all right here &mdash; color, animation, card, your words &mdash; then pay &amp; send. All the card choices are below.</p>';
 var browseBtn=document.createElement('button');browseBtn.type='button';browseBtn.className='nxtop-browse';
-browseBtn.textContent='Browse / change card, color & animation ↓';
+browseBtn.textContent='Browse all the cards ↓';
 browseBtn.addEventListener('click',function(){
   var h=document.getElementById('lcBrowseHead');
   if(h)h.scrollIntoView({behavior:'smooth',block:'start'});
 });
 var browseHead=document.createElement('div');browseHead.id='lcBrowseHead';
-browseHead.innerHTML='<h3>Browse / change your choices</h3><p>Envelope color, opening animation, and all the cards &mdash; change anything, your words and pay stay up top with your card.</p>';
+browseHead.innerHTML='<h3>All the cards</h3><p>Every card to choose from &mdash; tap one and it comes up top with Steps 1&ndash;4. Your color, animation, words and pay stay up top.</p>';
 form.appendChild(top);form.appendChild(browseHead);
 var moved=[];
 function homeOf(el){
@@ -5288,8 +5304,17 @@ function homeOf(el){
 }
 function fieldOf(id){var el=document.getElementById(id);return el?el.closest('.lc-field'):null;}
 function nodes(){
-  return [document.querySelector('[data-i18n="wrH"]'),
+  return [document.querySelector('[data-i18n="pkEnvH"]'),
+    document.querySelector('[data-i18n="pkEnvP"]'),
+    document.querySelector('.lc-envs'),
+    document.querySelector('[data-i18n="pkAnimH"]'),
+    document.querySelector('[data-i18n="pkAnimP"]'),
+    document.querySelector('.lc-anims'),
+    document.querySelector('[data-i18n="pkCardH"]'),
+    document.querySelector('[data-i18n="pkCardP"]'),
+    document.getElementById('nxSearch'),
     document.getElementById('lcStnBox'),
+    document.querySelector('[data-i18n="wrH"]'),
     fieldOf('lcTo'),document.getElementById('lcLineField'),
     document.getElementById('lcStnTextField'),fieldOf('lcFrom'),
     document.getElementById('lcPlateBox'),
@@ -5301,10 +5326,18 @@ function assemble(){
   var hero=document.getElementById('lcDispHero');
   if(hero&&top.parentNode===form&&top.previousSibling!==hero)
     form.insertBefore(top,hero.nextSibling);
-  nodes().forEach(function(el){if(el){homeOf(el);top.appendChild(el);}});
-  top.appendChild(browseBtn);
-  var envH=document.querySelector('[data-i18n="pkEnvH"]');
-  if(envH&&browseHead.nextSibling!==envH)form.insertBefore(browseHead,envH);
+  var list=nodes().filter(function(el){return !!el;});
+  var kids=Array.prototype.slice.call(top.children);
+  var inPlace=browseBtn.parentNode===top&&list.every(function(el,i){
+    return el.parentNode===top&&(i===0||kids.indexOf(list[i-1])<kids.indexOf(el));});
+  /* Never re-append nodes already in place: moving the search box (or a
+     words field) in the DOM drops focus mid-typing. */
+  if(!inPlace){
+    list.forEach(function(el){homeOf(el);top.appendChild(el);});
+    top.appendChild(browseBtn);
+  }
+  var tiles=form.querySelector('.lc-scenes');
+  if(tiles&&browseHead.nextSibling!==tiles)form.insertBefore(browseHead,tiles);
   document.body.classList.add('nxtop-on');
 }
 function restore(){
