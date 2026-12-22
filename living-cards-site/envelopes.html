@@ -4239,6 +4239,7 @@ body.nx-voice-on #lcVoiceFlow{display:block;max-width:640px;margin:0 auto 8px}
 /* No-code pay trial (voice card only): pay in the flow, balance pill,
    code tucked away. Bottom pay bar hidden here so there is ONE pay door. */
 body.nx-voice-on #auditPayBar{display:none!important}
+body.nx-voice-on #lcNoCodePay{display:none!important} /* manual voice pick: voice pay door only, no duplicate */
 #lcVoicePay{background:#fffdf6;border:1.5px solid var(--gold-b);border-radius:14px;padding:14px;margin:0 0 12px}
 #lcVoiceBal{display:none;background:#eef6f5;border:1.5px solid var(--teal);color:#0d4a44;border-radius:999px;padding:10px 16px;font-weight:700;font-size:16.5px;text-align:center;margin-bottom:10px}
 #lcVoiceBal.on{display:block}
@@ -4300,11 +4301,16 @@ function isVoice(){
   return !!(on&&on.getAttribute('data-pick')==='voicecard');
 }
 function say(t){msg.textContent=t;}
-/* Voice landing hero: only when the visitor arrived on the exact voice
-   pick (?pick=voicecard) — manual picks later keep the recorder in place. */
+/* Voice hero + compact flow (Gary, Dec 22 2026): shows whenever the
+   Hear My Voice card is picked — exact ?pick=voicecard landing OR a manual
+   pick (display inside-options / tile) from another card, so the display,
+   words and Record come up near the top and the choices don't get in the
+   way. `landing` still marks the exact arrival (draft restore + landed
+   scroll); `voiceMode` marks the compact form currently showing. */
 var landing=false;
 try{landing=(new URLSearchParams(location.search).get('pick')||'').toLowerCase()==='voicecard';}catch(e){}
-var hero=null;
+var hero=null,flow=null,voiceMode=false,moved=[],heroNext=null,codeH=null,browseLink=null;
+var origColorH=null,origWordsH=null,origStnH=null;
 var VC_COLORS={red:['#c93338','#7e1420','#d64545','#8f1a24'],gold:['#e0af52','#a8742a','#eebd66','#b57f31'],ivory:['#f8f2e2','#e7d9b8','#fffdf6','#efe2c4'],berry:['#ef7094','#c2335f','#f786a5','#cd4069'],sunny:['#ffd95e','#eda51c','#ffe37a','#f2b52e'],sage:['#c9dab9','#93ad84','#d8e6ca','#a3ba93'],emerald:['#289564','#14563c','#31a873','#186346'],sky:['#97c4ea','#4f8fc9','#a9cff0','#5f9fd6'],navy:['#33597f','#1b3450','#3e6491','#203c5c'],burgundy:['#8e2c40','#5a1624','#9c364c','#671b2b'],purple:['#7f61b3','#4e3579','#8d70bf','#5a4189'],brick:['#b34a2e','#7a2a1a','#bf5636','#86331f']};
 function paintEnv(){
   if(!hero)return;
@@ -4333,12 +4339,12 @@ function syncWords(){
   wEl.style.fontFamily=css;fEl.style.fontFamily=css;
 }
 function buildHero(){
-  if(hero||!landing)return;
+  if(hero)return;
   var form=document.querySelector('#sendcard .lc-form');
   if(!form)return;
   /* tag the preset picked-banner so the hero can replace it on this landing */
   Array.prototype.forEach.call(form.children,function(el){
-    if(el.tagName==='DIV'&&/Your card is picked/.test(el.textContent))el.classList.add('nx-picked-bar');
+    if(el.tagName==='DIV'&&el.id!=='lcDispHero'&&el.id!=='lcVoiceHero'&&/Your card is picked/.test(el.textContent))el.classList.add('nx-picked-bar');
   });
   hero=document.createElement('div');
   hero.id='lcVoiceHero';
@@ -4369,32 +4375,13 @@ function buildHero(){
     if(step)step.scrollIntoView({behavior:'smooth',block:'start'});
   });
   next.appendChild(go);
-  hero.appendChild(box); /* the real recorder moves up into the hero */
-  hero.appendChild(next);
+  hero.appendChild(next);heroNext=next;
   form.insertBefore(hero,form.firstChild);
-  /* Dedicated compact flow: move the REAL color / stationery / words / code /
-     Make nodes directly under the hero so nothing is far away. Same nodes,
-     same handlers, same $1 pack gate — only their place changes. */
-  var flow=document.createElement('div');flow.id='lcVoiceFlow';
+  flow=document.createElement('div');flow.id='lcVoiceFlow';
   form.insertBefore(flow,hero.nextSibling);
-  function grab(sel){var el=typeof sel==='string'?form.querySelector(sel):sel;if(el)flow.appendChild(el);return el;}
-  function fieldOf(id){var el=document.getElementById(id);return el?el.closest('.lc-field'):null;}
-  var colorH=grab('[data-i18n="pkEnvH"]'); if(colorH)colorH.textContent='2 \u00b7 Envelope color';
-  grab('[data-i18n="pkEnvP"]');
-  grab('.lc-envs');
-  grab(document.getElementById('lcStnBox'));
-  var wordsH=grab('[data-i18n="wrH"]'); if(wordsH)wordsH.textContent='4 \u00b7 Write your words';
-  grab(fieldOf('lcTo'));
-  grab(document.getElementById('lcStnTextField'));
-  grab(fieldOf('lcFrom'));
-  var codeH=document.createElement('p');codeH.className='lc-label';codeH.textContent='5 \u00b7 Pay & Make \u2014 no code';flow.appendChild(codeH);
-  grab(document.getElementById('lcPack'));
-  buildPay(flow);
-  grab(document.getElementById('lcPair'));
-  grab(document.getElementById('lcMake'));
-  grab(document.getElementById('lcResult'));
-  var browse=document.createElement('a');browse.className='vc-browse';browse.href='envelopes.html#sendcard';
-  browse.textContent='Browse more cards instead \u2192';flow.appendChild(browse);
+  codeH=document.createElement('p');codeH.className='lc-label';codeH.textContent='5 \u00b7 Pay & Make \u2014 no code';
+  browseLink=document.createElement('a');browseLink.className='vc-browse';browseLink.href='envelopes.html#sendcard';
+  browseLink.textContent='Browse more cards instead \u2192';
   document.querySelectorAll('.lc-colorp').forEach(function(b){
     b.addEventListener('click',function(){setTimeout(paintEnv,0);});
   });
@@ -4418,20 +4405,97 @@ function buildHero(){
   });
   paintEnv();
 }
+/* Move the REAL maker nodes into hero+flow, leaving a comment placeholder
+   at each node's home so switching back to a regular card / Plain
+   Stationery restores the regular form exactly. Same nodes, same
+   handlers, same $1 pack gate — only their place changes. */
+function homeOf(el){
+  for(var i=0;i<moved.length;i++)if(moved[i].el===el)return moved[i];
+  var m={el:el,ph:document.createComment('nxvoice-home')};
+  if(el.parentNode)el.parentNode.insertBefore(m.ph,el);
+  moved.push(m);return m;
+}
+function assembleFlow(){
+  if(!hero||!flow)return;
+  homeOf(box);hero.insertBefore(box,heroNext); /* recorder up in the hero */
+  function fieldOf(id){var el=document.getElementById(id);return el?el.closest('.lc-field'):null;}
+  var colorH=document.querySelector('[data-i18n="pkEnvH"]');
+  var wordsH=document.querySelector('[data-i18n="wrH"]');
+  [colorH,document.querySelector('[data-i18n="pkEnvP"]'),document.querySelector('.lc-envs'),
+   document.getElementById('lcStnBox'),wordsH,fieldOf('lcTo'),
+   document.getElementById('lcStnTextField'),fieldOf('lcFrom'),codeH
+  ].forEach(function(el){if(el){if(el!==codeH)homeOf(el);flow.appendChild(el);}});
+  var pack=document.getElementById('lcPack');
+  if(pack){homeOf(pack);flow.appendChild(pack);}
+  buildPay(flow); /* voice pay door before pack; no-op after first build */
+  [payBox,pack,document.getElementById('lcPair'),document.getElementById('lcMake'),
+   document.getElementById('lcResult'),browseLink
+  ].forEach(function(el){if(el){if(el!==payBox&&el!==browseLink&&el!==pack)homeOf(el);flow.appendChild(el);}});
+  /* The pack-code label lives in whichever pay door is showing. */
+  var inp=document.getElementById('lcPackCode');
+  var label=inp?inp.closest('label.lc-field'):null;
+  var vdet=payBox?payBox.querySelector('details'):null;
+  if(label&&vdet&&label.parentNode!==vdet){
+    var finder=vdet.querySelector('p');
+    if(finder)vdet.insertBefore(label,finder);else vdet.appendChild(label);
+  }
+  if(colorH){if(origColorH===null)origColorH=colorH.textContent;colorH.textContent='2 \u00b7 Envelope color';}
+  if(wordsH){if(origWordsH===null)origWordsH=wordsH.textContent;wordsH.textContent='4 \u00b7 Write your words';}
+}
+function restoreNodes(){
+  moved.forEach(function(m){if(m.ph.parentNode)m.ph.parentNode.insertBefore(m.el,m.ph);});
+  var colorH=document.querySelector('[data-i18n="pkEnvH"]');
+  if(colorH&&origColorH!==null)colorH.textContent=origColorH;
+  var wordsH=document.querySelector('[data-i18n="wrH"]');
+  if(wordsH&&origWordsH!==null)wordsH.textContent=origWordsH;
+  var sb=document.getElementById('lcStnBox');
+  var h=sb?sb.querySelector('.nxstn-h'):null;
+  if(h&&origStnH!==null)h.textContent=origStnH;
+  var inp=document.getElementById('lcPackCode');
+  var label=inp?inp.closest('label.lc-field'):null;
+  var reg=document.getElementById('lcNoCodePay');
+  var rdet=reg?reg.querySelector('details'):null;
+  if(label&&rdet&&label.parentNode!==rdet){
+    var finder=rdet.querySelector('p');
+    if(finder){finder.hidden=false;rdet.insertBefore(label,finder);}else rdet.appendChild(label);
+  }else if(label&&!rdet){
+    var pack=document.getElementById('lcPack');
+    if(pack&&label.parentNode!==pack)pack.insertBefore(label,pack.firstChild);
+  }
+}
 function refresh(){
   var v=isVoice();
-  if(landing){buildHero();document.body.classList.toggle('nx-voice-on',v);if(v){paintEnv();if(hero&&!hero._landed){hero._landed=1;var cancel=function(){hero._userScrolled=1;};['wheel','touchstart','keydown'].forEach(function(ev){window.addEventListener(ev,cancel,{passive:true,once:true});});[450,1300,2400].forEach(function(ms){setTimeout(function(){if(!hero._userScrolled)hero.scrollIntoView({block:'start'});},ms);});}}}
+  if(v){
+    buildHero();assembleFlow();
+    if(hero)hero.classList.remove('nx-picked-bar');
+    var wasMode=voiceMode;voiceMode=true;
+    document.body.classList.add('nx-voice-on');
+    /* Words typed for the previous inside carry into the stationery. */
+    var stnEl=document.getElementById('lcStnText'),lineEl=document.getElementById('lcLine');
+    if(stnEl&&lineEl&&!stnEl.value.trim()&&lineEl.value.trim())
+      stnEl.value=lineEl.value.trim().slice(0,600);
+    paintEnv();syncWords();
+    initNoCode();
+    if(landing&&hero&&!hero._landed){hero._landed=1;var cancel=function(){hero._userScrolled=1;};['wheel','touchstart','keydown'].forEach(function(ev){window.addEventListener(ev,cancel,{passive:true,once:true});});[450,1300,2400].forEach(function(ms){setTimeout(function(){if(!hero._userScrolled)hero.scrollIntoView({block:'start'});},ms);});}
+    else if(!wasMode&&hero)setTimeout(function(){hero.scrollIntoView({behavior:'smooth',block:'start'});},60);
+  }else if(voiceMode){
+    voiceMode=false;restoreNodes();
+    var dh=document.getElementById('lcDispHero');if(dh)dh.classList.remove('nx-picked-bar');
+    document.body.classList.remove('nx-voice-on');
+  }
   box.hidden=!v;
-  if(v&&landing)initNoCode();
   if(v){
     var sb=document.getElementById('lcStnBox'); if(sb){sb.hidden=false;sb.style.display='';}
     var sf=document.getElementById('lcStnTextField'); if(sf)sf.hidden=false;
     var lf=document.getElementById('lcLineField'); if(lf)lf.hidden=true;
     var h=sb?sb.querySelector('.nxstn-h'):null;
-    if(h)h.textContent=landing?'3 \u00b7 Your stationery \u2014 your paper, your font':'Your stationery \u2014 your paper, your font';
+    if(h){if(origStnH===null)origStnH=h.textContent;h.textContent='3 \u00b7 Your stationery \u2014 your paper, your font';}
   }
 }
 document.querySelectorAll('.lc-cardp,.lc-plainp').forEach(function(b){
+  b.addEventListener('click',function(){setTimeout(refresh,0);});
+});
+document.querySelectorAll('[data-plaintile]').forEach(function(b){
   b.addEventListener('click',function(){setTimeout(refresh,0);});
 });
 /* Words ride the existing line param: keep lcLine synced with stationery text. */
@@ -4446,7 +4510,7 @@ function finishRec(){
   code=null;
   recBtn.hidden=true;playBtn.hidden=false;redoBtn.hidden=false;
   timeEl.textContent=fmt(dur);
-  if(landing)saveDraft(false);
+  saveDraft(false);
   say('✓ Your voice is recorded ('+Math.max(1,Math.round(dur))+' seconds). Hear it back, or record again. It uploads when you tap Make my card.');
 }
 recBtn.addEventListener('click',function(){
@@ -4492,7 +4556,7 @@ redoBtn.addEventListener('click',function(){
   recBtn.hidden=false;recBtn.textContent='● Record my voice';
   playBtn.hidden=true;redoBtn.hidden=true;timeEl.textContent='';
   say('No voice yet — tap Record when you are ready.');
-  if(landing)saveDraft(false);
+  saveDraft(false);
 });
 function paperFontQuery(){
   var p=document.querySelector('.nxstn-paper.on'),f=document.querySelector('.nxstn-font.on');
@@ -4589,7 +4653,7 @@ function idbGet(){
 }
 function selVal(sel,attr){var el=document.querySelector(sel);return el?el.getAttribute(attr):'';}
 function saveDraft(payIntent){
-  if(!landing)return Promise.resolve();
+  if(!voiceMode)return Promise.resolve();
   var prev=readDraft()||{};
   var d={
     ts:Date.now(),
@@ -4720,7 +4784,7 @@ function initNoCode(){
     PackGate.addCode(decodeURIComponent(m[1]));
     try{history.replaceState(null,'',location.pathname+location.search+'#sendcard');}catch(e){}
   }
-  restoreDraft().then(function(paid){
+  (landing?restoreDraft():Promise.resolve(false)).then(function(paid){
     return refreshBalance(paid);
   }).then(function(){
     if(lsGet(PAID_KEY)==='1')lsSet(PAID_KEY,null);
@@ -4729,7 +4793,7 @@ function initNoCode(){
      plain words instead of the old type-your-code message. Document
      capture runs ahead of the pack gate's button capture. */
   document.addEventListener('click',function(ev){
-    if(!landing||!isVoice())return;
+    if(!voiceMode||!isVoice())return;
     if(!ev.target.closest||!ev.target.closest('#lcMake'))return;
     var hasCodes=window.PackGate&&PackGate.getCodes&&PackGate.getCodes().length>0;
     if(hasCodes&&knownBalance===null)return; /* gate will verify */
@@ -4910,6 +4974,7 @@ document.addEventListener('click',function(ev){
   if(voiceLanding)return;
   if(!ev.target.closest||!ev.target.closest('#lcMake'))return;
   var on=document.querySelector('.lc-cardp.on,.lc-plainp.on');
+  if(on&&on.getAttribute('data-pick')==='voicecard')return; /* voice guard + pay door handle this pick */
   if(!on||on.getAttribute('data-paid')!=='1')return;
   var hasCodes=window.PackGate&&PackGate.getCodes&&PackGate.getCodes().length>0;
   if(hasCodes&&knownBalance===null)return;
@@ -5033,7 +5098,7 @@ function update(){
   var cur=current();
   if(!cur){hero.classList.remove('on');document.body.classList.remove('nxdisp-on');return;}
   hero.classList.add('on');document.body.classList.add('nxdisp-on');
-  Array.prototype.forEach.call(form.children,function(el){if(el.tagName==='DIV'&&el.id!=='lcDispHero'&&/Your card is picked/.test(el.textContent))el.classList.add('nx-picked-bar');});
+  Array.prototype.forEach.call(form.children,function(el){if(el.tagName==='DIV'&&el.id!=='lcDispHero'&&el.id!=='lcVoiceHero'&&/Your card is picked/.test(el.textContent))el.classList.add('nx-picked-bar');});
   var t=cur.btn.querySelector('.lc-scene-t');
   var name=t?t.textContent.trim():'Your card';
   $('lcDispName').textContent=name;
@@ -5108,8 +5173,8 @@ $('lcDispOptPlain').addEventListener('click',function(){
 $('lcDispOptVoice').addEventListener('click',function(){
   var b=document.querySelector('.lc-cardp[data-pick="voicecard"]');
   if(b){b.click();setTimeout(function(){
-    var box=$('lcVoiceBox');
-    if(box&&!box.hidden)box.scrollIntoView({behavior:'smooth',block:'center'});
+    var hero=$('lcVoiceHero');
+    if(hero)hero.scrollIntoView({behavior:'smooth',block:'start'});
   },80);}
 });
 function browse(){
