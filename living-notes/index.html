@@ -3295,5 +3295,86 @@ document.addEventListener('click',function(ev){
 });
 })();
 </script>
+
+<!-- nxorigami-demo1222: Origami section standard (Gary, Dec 22 2026):
+     demo, edit, see before paying. For origami/paper shapes the REAL
+     fold demo + paper color sit at the top with words + pay; every
+     shape choice browses BELOW. Typing updates the demo fold. -->
+<style id="nxorigami-css">
+body.nxorigami-on #lnDisp .nxdisp-note,body.nxorigami-on #lnDisp .nxdisp-cap,
+body.nxorigami-on #lnDisp .nxdisp-pill,body.nxorigami-on #lnDisp .nxdisp-opts,
+body.nxorigami-on .ln-sticky{display:none!important}
+#lnPreviewBox.nxorigami-demo{margin:14px auto;max-width:640px}
+#lnPreviewBox.nxorigami-demo iframe{height:500px}
+@media(max-width:560px){#lnPreviewBox.nxorigami-demo iframe{height:460px}}
+body.nxorigami-on #mpColors{margin:10px auto 2px;max-width:640px}
+</style>
+<script>
+(function(){
+'use strict';
+var composer=document.getElementById('composer'),disp=document.getElementById('lnDisp'),
+    write=document.getElementById('lnWrite'),preview=document.getElementById('lnPreviewBox'),
+    picker=document.getElementById('lnPicker'),colors=document.getElementById('mpColors'),
+    cNote=document.getElementById('cNote');
+if(!composer||!disp||!write||!preview||!picker||!colors||!cNote)return;
+var ORIGAMI={crane:1,boat:1,flower:1,heart:1,star:1,balloon:1,ring:1,butterfly:1,
+             frog:1,cake:1,fortune:1,pinwheel:1,airplane:1,hat:1,dog:1};
+function key(){
+  var sel=document.querySelector('.ln-tile.sel');
+  return (sel&&sel.dataset.key)||cNote.value||'crane';
+}
+var sub=disp.querySelector('.nxdisp-sub'),origSub=sub?sub.textContent:'';
+function place(){
+  var on=!!ORIGAMI[key()];
+  document.body.classList.toggle('nxorigami-on',on);
+  if(on){
+    preview.classList.add('nxorigami-demo');
+    /* Top together: display header, REAL fold demo, paper color,
+       then words + pay (lnWrite). Choices stay below browse head. */
+    composer.insertBefore(preview,write);
+    composer.insertBefore(colors,write);
+    if(sub)sub.textContent='Tap the origami to unfold it — your words are inside. '
+      +'Edit below and watch it change, then pay & send. See exactly what they will see, before you send it.';
+  }else{
+    preview.classList.remove('nxorigami-demo');
+    composer.insertBefore(preview,picker);
+    composer.insertBefore(colors,picker.nextSibling);
+    if(sub)sub.textContent=origSub;
+  }
+}
+/* Typing updates the real fold demo (debounced; fold resets closed so
+   the sender taps it open and sees their own words inside). */
+var timer=null,lastSrc='';
+function syncDemo(){
+  if(!ORIGAMI[key()])return;
+  var f=document.getElementById('lnPreview');if(!f)return;
+  var v=function(id){var e=document.getElementById(id);return e?e.value.trim():'';};
+  var u=new URL(location.origin+location.pathname);
+  u.searchParams.set('note',key());u.searchParams.set('embed','1');
+  u.searchParams.set('to',v('cTo')||'Taylor');
+  u.searchParams.set('from',v('cFrom')||'Casey');
+  if(v('cBody'))u.searchParams.set('body',v('cBody'));
+  u.searchParams.set('color',window.__mpColor||'white');
+  u.searchParams.set('v','origamidemo1222');
+  var src=u.toString();
+  if(src!==lastSrc){lastSrc=src;f.src=src;}
+}
+['cTo','cFrom','cBody'].forEach(function(id){
+  var e=document.getElementById(id);
+  if(e)e.addEventListener('input',function(){
+    clearTimeout(timer);timer=setTimeout(syncDemo,800);
+  });
+});
+document.addEventListener('click',function(ev){
+  if(ev.target.closest&&ev.target.closest('.ln-tile,.mp-dot'))
+    setTimeout(function(){place();lastSrc='';syncDemo();},120);
+});
+var chosen=document.getElementById('mpChosen');
+if(chosen&&window.MutationObserver)
+  new MutationObserver(function(){place();}).observe(chosen,{childList:true,characterData:true,subtree:true});
+place();
+setTimeout(syncDemo,350);
+})();
+</script>
 </body>
 </html>
