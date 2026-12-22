@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Touchable Lake — The Living Photos</title>
+<meta name="description" content="A golden-hour lake window you can touch. Drag your finger and the water ripples, tap and a fish rises, fireflies gather near your hand — free from The Living Photos.">
+<meta property="og:title" content="Touchable Lake — The Living Photos">
+<meta property="og:description" content="Drag the water · Tap for a fish · Fireflies follow your finger. A window you can touch, free to play and share.">
+<meta property="og:image" content="https://geemondc.github.io/touchable-lake/poster.svg">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff7e6;background:linear-gradient(180deg,#2a1a3e 0%,#17263f 55%,#0b1a2a 100%);display:flex;flex-direction:column;height:100dvh;overflow:hidden;padding:8px 10px calc(10px + env(safe-area-inset-bottom));overscroll-behavior:none}
+header{text-align:center;margin:0 auto 6px}
+h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(24px,6vw,42px);line-height:1.02;margin:0;text-shadow:0 3px 24px rgba(0,0,0,.45)}
+.memory{margin:3px auto 0;font-size:clamp(13px,3.4vw,17px);color:#ffe9b8}
+.directions{margin:4px 0 0;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#bfe3ff}
+#stage{position:relative;flex:1;min-height:0;width:min(100%,1180px);margin:0 auto;border-radius:18px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 0 2px rgba(255,238,190,.35);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:pointer;background:#123}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#overlay{pointer-events:none}
+#fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.below{width:min(100%,1180px);margin:8px auto 0}
+.ref{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:space-between;font-size:13px}
+.ref a{color:#ffe9b8;text-decoration:none;font-weight:800}
+.ref .fr{font-size:11.5px;font-weight:600;color:#cfe6ff}
+.ref .ret{color:#cfe6ff;font-weight:700}
+.doors{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.door{appearance:none;flex:1 1 auto;justify-content:center;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:999px;padding:11px 10px;font:800 13.5px/1 inherit;white-space:nowrap;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
+.door:active{transform:scale(.97)}
+.gift{flex:1 1 100%;justify-content:center;background:linear-gradient(180deg,#ffd97a,#f2b63c);color:#3a2403;border-color:#ffe9b8;font-size:16.5px;padding:14px 16px;text-align:center}
+.gift small{display:block;font-size:12px;font-weight:700;margin-top:3px}
+#status{margin:7px 2px 0;font-size:13px;color:#d9ecff;min-height:17px;text-align:center}
+body.embed{padding:0}
+body.embed header,body.embed .below{display:none}
+body.embed #stage{width:100%;border-radius:0;box-shadow:none}
+</style>
+</head>
+<body>
+<header>
+<h1>Touchable Lake</h1>
+<p class="memory">A window you can touch — the water knows your finger.</p>
+<p class="directions">Drag the water · Tap for a fish · Fireflies follow</p>
+</header>
+<div id="stage" role="application" aria-label="Golden hour mountain lake. Drag on the water to make ripples, tap to make a fish rise.">
+<canvas id="gl"></canvas>
+<img id="fallback" src="poster.svg" alt="Golden hour mountain lake, wooden dock and two rowboats">
+<canvas id="overlay"></canvas>
+</div>
+<div class="below">
+<div class="ref">
+<span><a href="https://thelivingphotos.com/?ref=touchable-lake" target="_blank" rel="noopener">&#10022; THE LIVING PHOTOS &#8599;</a>
+<a class="fr" href="https://geemondc.github.io/future-ready/?ref=touchable-lake" target="_blank" rel="noopener">created by Future Ready &#8599;</a></span>
+<a class="ret" href="https://geemondc.github.io/living-cards-site/theater.html#windows">Return to Theater</a>
+</div>
+<div class="doors">
+<button class="door" id="shareBtn" type="button">&#9993; Share — free</button>
+<button class="door" id="saveBtn" type="button">&#11015; Save picture</button>
+<button class="door" id="fullBtn" type="button">&#9974; Full screen</button>
+<a class="door gift" id="giftBtn" href="https://thelivingphotos.com/envelopes.html?pick=touchlake#sendcard"><span>&#127873; Send this lake as a card — $1<small>Envelope + your words inside. Playing and sharing are free.</small></span></a>
+</div>
+<p id="status" aria-live="polite">Touch the water.</p>
+</div>
+<script>
+(function(){
+"use strict";
+var embed=new URLSearchParams(location.search).has("embed");
+if(embed)document.body.classList.add("embed");
+var stage=document.getElementById("stage"),glc=document.getElementById("gl"),ov=document.getElementById("overlay"),octx=ov.getContext("2d");
+var status=document.getElementById("status");
+var img=new Image();img.src="poster.svg";
+var IA=16/9,sources=[],fishes=[],drops=[],flies=[],touch=null,lastTouchAt=-9,started=performance.now()/1000;
+function now(){return performance.now()/1000-started;}
+function coverUV(px,py){var r=stage.getBoundingClientRect(),ac=r.width/r.height;
+ if(ac>IA)return[px,.5+(py-.5)*(IA/ac)];return[.5+(px-.5)*(ac/IA),py];}
+function imgToStage(u,v){var r=stage.getBoundingClientRect(),ac=r.width/r.height;
+ if(ac>IA)return[u*r.width,(.5+(v-.5)*(ac/IA))*r.height];
+ return[(.5+(u-.5)*(IA/ac))*r.width,v*r.height];}
+function addSource(u,v,amp){sources.push([u,v,now(),amp]);if(sources.length>44)sources.splice(0,sources.length-44);}
+/* ---------- WebGL ripple-displacement ---------- */
+var gl=glc.getContext("webgl",{antialias:false,alpha:false});
+var prog=null,uLoc={},texReady=false;
+var VS="attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}";
+var FS=["precision highp float;varying vec2 v;uniform sampler2D tex;uniform float t;uniform vec2 vis;uniform vec4 src[44];uniform int nsrc;",
+"float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}",
+"void main(){vec2 p=vec2(v.x,1.-v.y);vec2 uv=.5+(p-.5)*vis;",
+"float water=smoothstep(.352,.405,uv.y);",
+"float dockHalf=mix(.128,.30,smoothstep(.605,1.,uv.y));",
+"float dock=step(.60,uv.y)*(1.-smoothstep(dockHalf-.015,dockHalf+.03,abs(uv.x-.5)));",
+"float postL=(1.-smoothstep(.035,.055,abs(uv.x-.395)))*smoothstep(.43,.47,uv.y)*(1.-smoothstep(.64,.68,uv.y));float postR=(1.-smoothstep(.035,.055,abs(uv.x-.605)))*smoothstep(.43,.47,uv.y)*(1.-smoothstep(.64,.68,uv.y));float mask=water*(1.-dock*.94)*(1.-max(postL,postR)*.92);",
+"vec2 grad=vec2(0.);float crest=0.;",
+"for(int i=0;i<44;i++){if(i>=nsrc)break;vec4 s=src[i];float age=t-s.z;if(age<0.||age>3.2)continue;",
+"vec2 d=vec2((uv.x-s.x)*1.7778,uv.y-s.y);float r=length(d)+1e-5;float front=age*.24;",
+"float sig=.012+age*.030;float env=exp(-((r-front)*(r-front))/(2.*sig*sig))*exp(-age*.85)*s.w;",
+"float ph=135.*(r-front);float wave=sin(ph)*env;crest+=wave;",
+"grad+=(d/r)*cos(ph)*env;}",
+"float amb=sin(uv.x*90.+t*1.3)*sin(uv.y*160.-t*1.7);",
+"grad+=vec2(amb*.04,amb*.06)*mask;",
+"vec2 off=vec2(grad.x/1.7778,grad.y)*.0055*mask;",
+"vec3 col=texture2D(tex,clamp(uv+off,0.001,0.999)).rgb;",
+"col+=vec3(1.,.82,.55)*max(crest,0.)*.13*mask;",
+"col-=vec3(.02,.05,.08)*max(-crest,0.)*.35*mask;",
+"float sunCol=exp(-pow(abs(uv.x-.705)*9.,2.))*water;",
+"float tw=step(.965,hash(floor(vec2(uv.x*420.,uv.y*300.))+floor(t*3.)));",
+"col+=vec3(1.,.75,.4)*sunCol*tw*.12;",
+"gl_FragColor=vec4(col,1.);}"].join("\n");
+function sh(type,src){var s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+ if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
+if(gl){try{
+ prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));
+ gl.linkProgram(prog);gl.useProgram(prog);
+ var buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+ var loc=gl.getAttribLocation(prog,"p");gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+ ["tex","t","vis","nsrc"].forEach(function(k){uLoc[k]=gl.getUniformLocation(prog,k);});
+ uLoc.src=gl.getUniformLocation(prog,"src[0]");
+}catch(e){gl=null;}}
+if(!gl)document.getElementById("fallback").style.display="block";
+img.onload=function(){if(!gl)return;var tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+ gl.uniform1i(uLoc.tex,0);texReady=true;};
+function resize(){var r=stage.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
+ [glc,ov].forEach(function(c){c.width=Math.max(2,Math.round(r.width*d));c.height=Math.max(2,Math.round(r.height*d));});
+ if(gl)gl.viewport(0,0,glc.width,glc.height);}
+addEventListener("resize",resize);resize();
+/* ---------- fireflies ---------- */
+for(var i=0;i<26;i++)flies.push({x:Math.random(),y:.45+Math.random()*.5,ph:Math.random()*6.28,sp:.3+Math.random()*.7});
+/* ---------- fish ---------- */
+function spawnFish(u,v){fishes.push({u:u,v:v,t0:now(),dir:Math.random()<.5?-1:1});
+ for(var i=0;i<16;i++)drops.push({u:u,v:v,vx:(Math.random()-.5)*.10,vy:-(.05+Math.random()*.10),t0:now()});
+ status.textContent="A fish rose to your tap.";}
+function drawFish(f,t){var age=t-f.t0;if(age>1.15)return false;var k=age/1.15;
+ var r=stage.getBoundingClientRect(),pt=imgToStage(f.u,f.v);
+ var leap=Math.sin(k*Math.PI),x=pt[0]+f.dir*k*r.width*.09,y=pt[1]-leap*r.height*.065;
+ var ang=f.dir*(.9-k*1.8),s=Math.min(r.width,r.height)*.064;
+ octx.save();octx.translate(x,y);octx.rotate(ang);octx.scale(f.dir,1);
+ octx.fillStyle="rgba(16,52,66,.88)";octx.strokeStyle="rgba(255,196,110,.85)";octx.lineWidth=1.6;
+ octx.beginPath();octx.moveTo(-s,0);octx.quadraticCurveTo(-s*.25,-s*.58,s*.62,-s*.14);
+ octx.quadraticCurveTo(s*.95,0,s*.62,s*.14);octx.quadraticCurveTo(-s*.25,s*.58,-s,0);octx.fill();octx.stroke();
+ octx.beginPath();octx.moveTo(-s*.35,-s*.42);octx.quadraticCurveTo(0,-s*.85,s*.3,-s*.4);octx.quadraticCurveTo(0,-s*.55,-s*.35,-s*.42);octx.fill();octx.beginPath();octx.moveTo(-s,0);octx.lineTo(-s*1.42,-s*.44);octx.lineTo(-s*1.30,0);octx.lineTo(-s*1.42,s*.44);octx.closePath();octx.fill();
+ octx.fillStyle="#ffd97a";octx.beginPath();octx.arc(s*.45,-s*.08,s*.07,0,6.29);octx.fill();
+ octx.restore();return true;}
+/* ---------- render loop ---------- */
+var lastAmbient=0;
+function frame(){requestAnimationFrame(frame);var t=now(),r=stage.getBoundingClientRect();
+ if(t-lastAmbient>2.6){lastAmbient=t;addSource(.12+Math.random()*.76,.44+Math.random()*.42,.16);}
+ sources=sources.filter(function(s){return t-s[2]<3.2;});
+ if(gl&&texReady){var ac=r.width/r.height,vis=ac>IA?[1,IA/ac]:[ac/IA,1];
+  gl.uniform1f(uLoc.t,t);gl.uniform2f(uLoc.vis,vis[0],vis[1]);gl.uniform1i(uLoc.nsrc,sources.length);
+  var flat=new Float32Array(44*4);sources.forEach(function(s,i){flat.set(s,i*4);});
+  gl.uniform4fv(uLoc.src,flat);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);}
+ var d=Math.min(devicePixelRatio||1,2);octx.setTransform(d,0,0,d,0,0);octx.clearRect(0,0,r.width,r.height);
+ drops=drops.filter(function(p){var age=t-p.t0;if(age>.8)return false;
+  var pt=imgToStage(p.u+p.vx*age,p.v+p.vy*age+.22*age*age);
+  octx.fillStyle="rgba(220,245,255,"+(0.85-age)+")";octx.beginPath();octx.arc(pt[0],pt[1],2.1,0,6.29);octx.fill();return true;});
+ fishes=fishes.filter(function(f){return drawFish(f,t);});
+ var gather=(touch||t-lastTouchAt<2.5);
+ flies.forEach(function(f,i){var gx=f.x+Math.sin(t*f.sp+f.ph)*.035,gy=f.y+Math.cos(t*f.sp*.8+f.ph)*.028;
+  if(gather&&touch){var a=.16+((i*37)%10)/90;gx=gx*(1-a)+touch[0]*a+Math.sin(t*1.7+f.ph)*.045;
+   gy=gy*(1-a)+Math.min(touch[1]+.05,.96)*a+Math.cos(t*1.4+f.ph)*.035;}
+  if(gy>.60&&Math.abs(gx-.5)<(.128+.172*Math.min(1,(gy-.605)/.395)))return;var pt=imgToStage(gx,gy);if(pt[0]<-20||pt[0]>r.width+20||pt[1]<-20||pt[1]>r.height+20)return;
+  var glow=.45+.55*Math.abs(Math.sin(t*1.3+f.ph*2));
+  var g=octx.createRadialGradient(pt[0],pt[1],0,pt[0],pt[1],13);
+  g.addColorStop(0,"rgba(255,236,160,"+(.9*glow)+")");g.addColorStop(.35,"rgba(255,205,90,"+(.38*glow)+")");g.addColorStop(1,"rgba(255,205,90,0)");
+  octx.fillStyle=g;octx.beginPath();octx.arc(pt[0],pt[1],13,0,6.29);octx.fill();
+  octx.fillStyle="rgba(255,248,205,"+glow+")";octx.beginPath();octx.arc(pt[0],pt[1],1.9,0,6.29);octx.fill();});}
+requestAnimationFrame(frame);
+/* ---------- touch ---------- */
+var downAt=0,downPt=null,moved=0,lastSrc=null;
+function ptOf(e){var r=stage.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];}
+stage.addEventListener("pointerdown",function(e){e.preventDefault();stage.setPointerCapture(e.pointerId);
+ var p=ptOf(e),uv=coverUV(p[0],p[1]);touch=uv;lastTouchAt=now();downAt=now();downPt=p;moved=0;lastSrc=uv;
+ addSource(uv[0],Math.max(uv[1],.40),.55);});
+stage.addEventListener("pointermove",function(e){if(!downPt)return;e.preventDefault();
+ var p=ptOf(e),uv=coverUV(p[0],p[1]);touch=uv;lastTouchAt=now();
+ moved+=Math.hypot(p[0]-downPt[0],p[1]-downPt[1]);downPt=p;
+ if(!lastSrc||Math.hypot((uv[0]-lastSrc[0])*1.78,uv[1]-lastSrc[1])>.028){
+  addSource(uv[0],Math.max(uv[1],.40),.75);lastSrc=uv;
+  status.textContent="The water follows your finger.";}});
+function endTouch(e){if(!downPt)return;var p=ptOf(e),uv=coverUV(p[0],p[1]);
+ var quick=now()-downAt<.45;
+ if(quick&&moved<.035){addSource(uv[0],Math.max(uv[1],.42),1.1);
+  if(uv[1]>.40)spawnFish(uv[0],Math.max(uv[1],.44));
+  else status.textContent="Tap the water — a fish will rise.";}
+ downPt=null;touch=null;lastTouchAt=now();}
+stage.addEventListener("pointerup",endTouch);stage.addEventListener("pointercancel",endTouch);
+stage.addEventListener("contextmenu",function(e){e.preventDefault();});
+/* ---------- doors ---------- */
+var shareBtn=document.getElementById("shareBtn"),saveBtn=document.getElementById("saveBtn"),fullBtn=document.getElementById("fullBtn");
+if(shareBtn)shareBtn.addEventListener("click",function(){
+ var data={title:"Touchable Lake — The Living Photos",text:"A lake window you can touch — drag the water, tap for a fish. Free:",url:"https://geemondc.github.io/touchable-lake/"};
+ if(navigator.share)navigator.share(data).catch(function(){});
+ else if(navigator.clipboard)navigator.clipboard.writeText(data.url).then(function(){status.textContent="Link copied — send it to someone.";});});
+if(saveBtn)saveBtn.addEventListener("click",function(){
+ var c=document.createElement("canvas");c.width=1200;c.height=675;var x=c.getContext("2d");
+ x.drawImage(img,0,0,1200,675);x.fillStyle="rgba(8,20,34,.55)";x.fillRect(0,612,1200,63);
+ x.fillStyle="#ffe9b8";x.font="700 27px Georgia,serif";x.textAlign="center";
+ x.fillText("Touchable Lake · Made at TheLivingPhotos.com",600,653);
+ var a=document.createElement("a");a.download="touchable-lake.png";a.href=c.toDataURL("image/png");a.click();
+ status.textContent="Picture saved.";});
+if(fullBtn)fullBtn.addEventListener("click",function(){
+ if(document.fullscreenElement)document.exitFullscreen();
+ else if(stage.requestFullscreen)stage.requestFullscreen().catch(function(){});});
+window.__touchlake={sources:function(){return sources.length;},fishes:function(){return fishes.length;},
+ addSource:addSource,spawnFish:spawnFish,texReady:function(){return texReady;}};
+})();
+</script>
+</body>
+</html>
