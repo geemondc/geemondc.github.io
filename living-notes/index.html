@@ -1804,7 +1804,7 @@
       <button class="cbtn ghost" id="cCopy" type="button">Copy link</button>
       <button class="cbtn" id="cMail" type="button">Open in my email</button>
     </div>
-    <p class="cnote">Sending a finished note is <b>$1</b> &mdash; use a pack code above, or get a pack below. Previewing is free.</p>
+    <p class="cnote">Sending a finished note is <b>$1</b> &mdash; pay once and you come right back here. <b>No codes, no accounts.</b> Previewing is free.</p>
   </div>
   <div class="ln-sticky"><span>Chosen: <b id="lnStickyName">Note</b></span><button type="button" id="lnGoWrite">Write &amp; send — $1 ↓</button></div>
 
@@ -1812,12 +1812,12 @@
 </section>
 
 <section class="packbox" id="getapack">
-  <h3>Get a pack</h3>
-  <p class="pk-line">A Living Note is $1 &mdash; and notes and cards run on the same pack. One code covers both.</p>
+  <h3>Pay &amp; send — no code</h3>
+  <p class="pk-line">A Living Note is $1 &mdash; notes and cards share the same paid balance. Pay once, come right back to your note, and send. First Class cards are $1.50 each and aren’t part of the bundles.</p>
   <div class="pk-bundles">
-    <a class="pk-pill" href="https://buy.stripe.com/6oU00j68neLRf9NbpEbsc06" target="_blank" rel="noopener"><b>$1</b> each</a>
-    <a class="pk-pill" href="https://buy.stripe.com/fZucN52WbcDJgdR51gbsc07" target="_blank" rel="noopener"><b>5 for $3</b></a>
-    <a class="pk-pill" href="https://buy.stripe.com/7sYfZh54jdHNf9NdxMbsc0b" target="_blank" rel="noopener"><b>10 for $5</b></a>
+    <a class="pk-pill" href="https://buy.stripe.com/6oU00j68neLRf9NbpEbsc06" rel="noopener"><b>$1</b> each</a>
+    <a class="pk-pill" href="https://buy.stripe.com/fZucN52WbcDJgdR51gbsc07" rel="noopener"><b>5 for $3</b></a>
+    <a class="pk-pill" href="https://buy.stripe.com/7sYfZh54jdHNf9NdxMbsc0b" rel="noopener"><b>10 for $5</b></a>
   </div>
 </section>
 
@@ -2683,19 +2683,20 @@ var LN_TILES={"cake": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA
     if(pass){pass=false;return;}
     ev.stopImmediatePropagation();ev.preventDefault();
     var btn=ev.currentTarget;
-    if(!window.PackGate||!PackGate.live()){say('Pack codes are being switched on — your purchase is safe in Stripe. Get a pack below.');document.getElementById('getapack').scrollIntoView({behavior:'smooth'});return;}
+    if(!window.PackGate||!PackGate.live()){say('Payments are being switched on — your purchase is safe in Stripe. Pay below.');document.getElementById('getapack').scrollIntoView({behavior:'smooth'});return;}
     var code=((input&&input.value)||PackGate.getCode()||'').trim();
-    if(!code){say('Type your pack code first — a finished note is $1, or get a pack below.');document.getElementById('getapack').scrollIntoView({behavior:'smooth'});return;}
-    say('Checking your pack\u2026');
+    if(window.__ncFunded)code=window.__ncFunded;
+    if(!code){say('Tap a pay button below — a finished note is $1. You pay, come right back here, then send. No code to type.');document.getElementById('getapack').scrollIntoView({behavior:'smooth'});return;}
+    say('Checking your paid cards\u2026');
     PackGate.balance(code).then(function(r){
-      if(r.balance<=0){say('That pack is finished — grab another below.');document.getElementById('getapack').scrollIntoView({behavior:'smooth'});return;}
+      if(r.balance<=0){say('Those paid cards are finished — pay below and keep going.');document.getElementById('getapack').scrollIntoView({behavior:'smooth'});return;}
       PackGate.setCode(code.toUpperCase());
       var key=code.toUpperCase()+'|'+(document.getElementById('cTo').value||'')+'|'+(document.getElementById('cBody').value||'');
       if(!pending||pending.key!==key)pending={key:key,code:code.toUpperCase(),cardId:PackGate.newCardId(),done:false};
       if(!pending.done){pending.done=true;PackGate.tick(pending.code,pending.cardId,'living-note').catch(function(){pending.done=false;});}
-      say('\u2713 '+(r.balance-1>=0?r.balance-1:r.balance)+' left in your pack after this note.');
+      say('\u2713 '+(r.balance-1>=0?r.balance-1:r.balance)+' left after this note.');
       pass=true;btn.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));
-    }).catch(function(){say('We do not recognize that code — double-check it, or get a pack below.');});
+    }).catch(function(){say('We do not recognize that old code — double-check it, or pay below.');});
   }
   ['cCopy','cMail'].forEach(function(id){var el=document.getElementById(id);if(el)el.addEventListener('click',guard,true);});
 })();
@@ -3007,6 +3008,128 @@ var LN_TILES={"cake": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA
     e.stopPropagation(); e.preventDefault();
     if (state.mode === "idle" && phase === "open") toggle();
   }, true);
+})();
+</script>
+
+<!-- no-code pay living notes Dec 22 2026 -->
+<style>
+#lnNoCodePay{background:#fffdf6;border:1.5px solid #c9a24d;border-radius:14px;padding:14px;margin:12px 0}
+#lnNoCodeBal{display:none;background:#eef6f5;border:1.5px solid #14655e;color:#0d4a44;border-radius:999px;padding:10px 16px;font-weight:700;font-size:16.5px;text-align:center;margin-bottom:10px}
+#lnNoCodeBal.on{display:block}
+#lnNoCodePay .nc-note{font-size:14.5px;line-height:1.5;margin:0 2px 10px}
+#lnNoCodePay .nc-btns{display:flex;flex-direction:column;gap:9px}
+#lnNoCodePay .nc-btn{display:block;text-align:center;text-decoration:none;border-radius:999px;padding:13px 16px;font-size:17px;font-weight:700;min-height:50px}
+#lnNoCodePay .nc1{background:#14655e;color:#fdf6e3;border:1.5px solid #0d4a44}
+#lnNoCodePay .nc5{background:linear-gradient(180deg,#eec25e,#d9a441);color:#241610;border:1.5px solid #8a6a1f}
+#lnNoCodePay .nc10{background:#fff;color:#3a2c22;border:1.5px solid #c9a24d}
+#lnNoCodePay details{margin-top:12px;font-size:14.5px}
+#lnNoCodePay summary{cursor:pointer;padding:6px 2px}
+#lnNoCodePaid{display:none;background:#14655e;color:#fdf6e3;border-radius:12px;padding:12px 14px;font-size:16px;font-weight:700;text-align:center;margin:0 0 12px}
+#lnNoCodePaid.on{display:block}
+</style>
+<script>
+/* No-code pay, Living Notes (Gary, Dec 22 2026): pay same tab -> silent
+   unlock -> back on the exact note/draft with balance. Legacy code tucked
+   away. Notes and cards share one paid balance. */
+(function(){
+'use strict';
+var write=document.getElementById('lnWrite');
+if(!write)return;
+var DRAFT='lc_nocode_draft_v1',PAID='lc_nocode_paid_v1',knownBalance=null;
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}return null;}
+function val(id){var el=document.getElementById(id);return el?el.value:'';}
+function chosenNote(){
+  var sel=document.querySelector('.ln-tile.sel');
+  if(sel&&sel.dataset.key)return sel.dataset.key;
+  return val('cNote')||'crane';
+}
+function saveDraft(){
+  var note=chosenNote(),color=window.__mpColor||'white';
+  var u=new URL(location.origin+location.pathname);
+  u.searchParams.set('note',note);u.searchParams.set('color',color);
+  ls(DRAFT,JSON.stringify({ts:Date.now(),payIntent:true,pick:'note:'+note,
+    returnUrl:u.toString()+'#lnWrite',note:note,color:color,
+    to:val('cTo'),from:val('cFrom'),body:val('cBody')}));
+}
+function readDraft(){try{return JSON.parse(ls(DRAFT)||'null');}catch(e){return null;}}
+function restoreDraft(){
+  var d=readDraft();if(!d||!d.note)return;
+  if(Date.now()-(d.ts||0)>7*24*3600*1000){ls(DRAFT,null);return;}
+  var tile=document.querySelector('.ln-tile[data-key="'+d.note+'"]');
+  if(tile&&!tile.classList.contains('sel'))tile.click();
+  document.querySelectorAll('.mp-dot').forEach(function(dot){
+    if((dot.title||'').toLowerCase().indexOf(String(d.color||'').toLowerCase())>-1&&!dot.classList.contains('sel'))dot.click();
+  });
+  [['cTo',d.to],['cFrom',d.from],['cBody',d.body]].forEach(function(t){
+    var el=document.getElementById(t[0]);
+    if(el&&t[1]){el.value=t[1];el.dispatchEvent(new Event('input',{bubbles:true}));}
+  });
+}
+var payBox=document.createElement('div');payBox.id='lnNoCodePay';
+payBox.innerHTML='<div id="lnNoCodePaid" role="status"></div><div id="lnNoCodeBal" role="status"></div>'
+ +'<p class="nc-note">Pay once and you come right back to this note — your words stay put. <b>No codes, no accounts.</b> Each note or card you send uses one. First Class cards are $1.50 each and aren’t part of the bundles.</p>'
+ +'<div class="nc-btns" id="lnNoCodeBtns">'
+ +'<a class="nc-btn nc1" href="https://buy.stripe.com/6oU00j68neLRf9NbpEbsc06">🎁 Send this note — $1</a>'
+ +'<a class="nc-btn nc5" href="https://buy.stripe.com/fZucN52WbcDJgdR51gbsc07">★ Most popular — 5 for $3</a>'
+ +'<a class="nc-btn nc10" href="https://buy.stripe.com/7sYfZh54jdHNf9NdxMbsc0b">10 for $5</a></div>';
+var crow=write.querySelector('.crow');
+write.insertBefore(payBox,crow);
+var details=document.createElement('details');
+details.innerHTML='<summary>Already have a code?</summary>';
+var input=document.getElementById('cPackCode');
+var label=input?input.closest('label'):null;
+if(label)details.appendChild(label);
+var finder=document.createElement('p');
+finder.style.cssText='font-size:14px;margin:8px 2px 0';
+finder.innerHTML='<a href="https://geemondc.github.io/living-cards-site/pack.html">Already paid on another phone? Unlock it here →</a>';
+details.appendChild(finder);
+payBox.appendChild(details);
+if(input)input.addEventListener('change',function(){
+  var c=(input.value||'').trim().toUpperCase();
+  if(c&&window.PackGate&&PackGate.addCode)PackGate.addCode(c);
+  setTimeout(function(){refreshBalance(false);},350);
+});
+function refreshBalance(paid){
+  if(!window.PackGate||!PackGate.balanceAll)return Promise.resolve(0);
+  return PackGate.balanceAll().then(function(r){
+    knownBalance=r.balance;
+    var funded=(r.codes||[]).filter(function(x){return x.balance>0;})[0];
+    window.__ncFunded=funded?funded.code:'';
+    if(input&&funded)input.value=funded.code;
+    var pill=document.getElementById('lnNoCodeBal');
+    if(pill){
+      if(r.balance>0){pill.textContent='🎁 '+r.balance+(r.balance===1?' card':' cards')+' left — sending uses 1';pill.classList.add('on');}
+      else pill.classList.remove('on');
+    }
+    var btns=document.getElementById('lnNoCodeBtns');
+    if(btns)btns.style.display=r.balance>0?'none':'';
+    var packBox=document.getElementById('getapack');
+    if(packBox)packBox.style.display=r.balance>0?'none':'';
+    if(paid){
+      var banner=document.getElementById('lnNoCodePaid');
+      if(banner){banner.textContent='✓ Paid — '+r.balance+(r.balance===1?' card':' cards')+' left. Your note is ready.';banner.classList.add('on');}
+    }
+    return r.balance;
+  }).catch(function(){return 0;});
+}
+document.querySelectorAll('a[href^="https://buy.stripe.com/"]').forEach(function(a){
+  a.removeAttribute('target');
+  a.addEventListener('click',function(ev){
+    ev.preventDefault();saveDraft();location.href=a.href;
+  });
+});
+var m=(location.hash||'').match(/unlock=([^&]+)/);
+if(m&&window.PackGate&&PackGate.addCode){
+  PackGate.addCode(decodeURIComponent(m[1]));
+  try{history.replaceState(null,'',location.pathname+location.search+'#lnWrite');}catch(e){}
+}
+var paid=ls(PAID)==='1';
+if(paid||readDraft())restoreDraft();
+refreshBalance(paid).then(function(){if(paid)ls(PAID,null);});
+['cCopy','cMail'].forEach(function(id){
+  var el=document.getElementById(id);
+  if(el)el.addEventListener('click',function(){setTimeout(function(){refreshBalance(false);},1400);},true);
+});
 })();
 </script>
 </body>

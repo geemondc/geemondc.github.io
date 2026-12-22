@@ -236,6 +236,21 @@ body.dark #topBar .tbtn.on{background:#f2d98c;color:#2b1218}
     <h1>Pop-Up Cards</h1>
     <p class="tagline" data-i18n="tagline">Cards that open into little worlds.</p>
     <p class="how" data-i18n="how">Made for you &mdash; tell us who it&rsquo;s to, who it&rsquo;s from, and your words. We build your copy and send you the link.</p>
+    <section id="popNoCodePay" aria-label="Pay and make — no code">
+      <div id="popNoCodePaid" role="status"></div>
+      <div id="popNoCodeBal" role="status"></div>
+      <p class="nc-note">Pay once and you come right back here — then tap <b>Make mine</b> on the card you love and tell us your words. <b>No codes, no accounts.</b> Each Pop-Up Card uses one. First Class cards are $1.50 each and aren’t part of the bundles.</p>
+      <div class="nc-btns" id="popNoCodeBtns">
+        <a class="nc-btn nc1" href="https://buy.stripe.com/6oU00j68neLRf9NbpEbsc06">🎁 Make one Pop-Up Card — $1</a>
+        <a class="nc-btn nc5" href="https://buy.stripe.com/fZucN52WbcDJgdR51gbsc07">★ Most popular — 5 for $3</a>
+        <a class="nc-btn nc10" href="https://buy.stripe.com/7sYfZh54jdHNf9NdxMbsc0b">10 for $5</a>
+      </div>
+      <details><summary>Already have a code?</summary>
+        <label>Pack code <input type="text" id="popPackCode" maxlength="14" autocomplete="off" placeholder="GEE-XXXX-XXXX"></label>
+        <p><a href="https://geemondc.github.io/living-cards-site/pack.html">Already paid on another phone? Unlock it here →</a></p>
+      </details>
+      <p id="popNoCodeMsg" role="status"></p>
+    </section>
 
     <section class="piece">
       <div class="frame">
@@ -606,6 +621,102 @@ body.dark #topBar .tbtn.on{background:#f2d98c;color:#2b1218}
     qrBtn.classList.toggle('on', show);
     if (show && !qrDrawn) drawQR();
   });
+})();
+</script>
+
+<!-- no-code pay pop-up cards Dec 22 2026 -->
+<style>
+#popNoCodePay{max-width:640px;margin:18px auto 8px;background:#fffdf6;color:#3a2c22;border:1.5px solid #c9a24d;border-radius:16px;padding:16px;text-align:left}
+#popNoCodeBal{display:none;background:#eef6f5;border:1.5px solid #14655e;color:#0d4a44;border-radius:999px;padding:10px 16px;font-weight:700;font-size:16.5px;text-align:center;margin-bottom:10px}
+#popNoCodeBal.on{display:block}
+#popNoCodePay .nc-note{font-size:15px;line-height:1.5;margin:0 2px 12px}
+#popNoCodePay .nc-btns{display:flex;flex-direction:column;gap:9px}
+#popNoCodePay .nc-btn{display:block;text-align:center;text-decoration:none;border-radius:999px;padding:13px 16px;font-size:17px;font-weight:700;min-height:50px}
+#popNoCodePay .nc1{background:#14655e;color:#fdf6e3;border:1.5px solid #0d4a44}
+#popNoCodePay .nc5{background:linear-gradient(180deg,#eec25e,#d9a441);color:#241610;border:1.5px solid #8a6a1f}
+#popNoCodePay .nc10{background:#fff;color:#3a2c22;border:1.5px solid #c9a24d}
+#popNoCodePay details{margin-top:12px;font-size:14.5px}
+#popNoCodePay summary{cursor:pointer;padding:6px 2px}
+#popNoCodePay input{width:100%;padding:12px 14px;font-size:16px;border:1.5px solid #c9a24d;border-radius:12px;margin-top:8px}
+#popNoCodePaid{display:none;background:#14655e;color:#fdf6e3;border-radius:12px;padding:12px 14px;font-size:16px;font-weight:700;text-align:center;margin:0 0 12px}
+#popNoCodePaid.on{display:block}
+#popNoCodeMsg{font-size:14.5px;line-height:1.5;margin:10px 2px 0}
+</style>
+<script src="https://geemondc.github.io/living-cards-site/pack-config.js"></script>
+<script src="https://geemondc.github.io/living-cards-site/pack.js"></script>
+<script>
+/* No-code pay, Pop-Up Cards (Gary, Dec 22 2026): pay same tab -> silent
+   unlock -> back here with balance; Make mine (made-for-you email) uses
+   one paid card. The $5 cube door is separate and untouched. */
+(function(){
+'use strict';
+var box=document.getElementById('popNoCodePay');if(!box)return;
+var DRAFT='lc_nocode_draft_v1',PAID='lc_nocode_paid_v1',knownBalance=null,funded='';
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}return null;}
+function say(t){document.getElementById('popNoCodeMsg').textContent=t;}
+function saveDraft(piece){
+  ls(DRAFT,JSON.stringify({ts:Date.now(),payIntent:true,pick:'popup:'+(piece||''),
+    returnUrl:location.origin+location.pathname+'#popNoCodePay',piece:piece||''}));
+}
+function refreshBalance(paid){
+  if(!window.PackGate||!PackGate.balanceAll)return Promise.resolve(0);
+  return PackGate.balanceAll().then(function(r){
+    knownBalance=r.balance;
+    var f=(r.codes||[]).filter(function(x){return x.balance>0;})[0];
+    funded=f?f.code:'';
+    var input=document.getElementById('popPackCode');
+    if(input&&funded)input.value=funded;
+    var pill=document.getElementById('popNoCodeBal');
+    if(r.balance>0){pill.textContent='🎁 '+r.balance+(r.balance===1?' card':' cards')+' left — Make mine uses 1';pill.classList.add('on');}
+    else pill.classList.remove('on');
+    document.getElementById('popNoCodeBtns').style.display=r.balance>0?'none':'';
+    if(paid){
+      var banner=document.getElementById('popNoCodePaid');
+      banner.textContent='✓ Paid — '+r.balance+(r.balance===1?' card':' cards')+' left. Pick your Pop-Up Card and tap Make mine.';
+      banner.classList.add('on');
+    }
+    return r.balance;
+  }).catch(function(){return 0;});
+}
+document.querySelectorAll('#popNoCodeBtns a').forEach(function(a){
+  a.addEventListener('click',function(ev){
+    ev.preventDefault();saveDraft('');location.href=a.href;
+  });
+});
+var input=document.getElementById('popPackCode');
+input.addEventListener('change',function(){
+  var c=(input.value||'').trim().toUpperCase();
+  if(c&&window.PackGate&&PackGate.addCode)PackGate.addCode(c);
+  setTimeout(function(){refreshBalance(false);},350);
+});
+var m=(location.hash||'').match(/unlock=([^&]+)/);
+if(m&&window.PackGate&&PackGate.addCode){
+  PackGate.addCode(decodeURIComponent(m[1]));
+  try{history.replaceState(null,'',location.pathname+location.search+'#popNoCodePay');}catch(e){}
+}
+var paid=ls(PAID)==='1';
+refreshBalance(paid).then(function(){if(paid)ls(PAID,null);});
+var ticked={};
+document.querySelectorAll('a.cta[href^="mailto:"]').forEach(function(a){
+  a.addEventListener('click',function(ev){
+    var piece=(a.closest('.piece')&&a.closest('.piece').querySelector('h2'))
+      ?a.closest('.piece').querySelector('h2').textContent.trim():'Pop-Up Card';
+    if(knownBalance===null&&window.PackGate&&PackGate.getCodes().length)return;
+    if(!knownBalance||knownBalance<=0){
+      ev.preventDefault();
+      saveDraft(piece);
+      say('Tap 🎁 Make one Pop-Up Card — $1 above. You pay, come right back here, then tap Make mine on '+piece+'. No code to type.');
+      box.scrollIntoView({behavior:'smooth',block:'center'});
+      return;
+    }
+    if(!ticked[piece]&&funded&&window.PackGate){
+      ticked[piece]=true;
+      PackGate.tick(funded,PackGate.newCardId(),'popup:'+piece).then(function(){
+        setTimeout(function(){refreshBalance(false);},600);
+      }).catch(function(){ticked[piece]=false;});
+    }
+  });
+});
 })();
 </script>
 </body>

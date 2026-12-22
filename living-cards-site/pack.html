@@ -30,7 +30,7 @@
 <body>
 <div class="box">
   <h1 id="packH">Your pack</h1>
-  <p class="sub" id="lead">Your Living Cards live in one personal code.<br>Every card you make and send uses one. Looking is always free.</p>
+  <p class="sub" id="lead">Pay once and your cards are ready to send.<br><b>No codes, no accounts.</b> Looking is always free.</p>
 
   <div id="working"><p class="spin">Checking your purchase with Stripe…</p></div>
 
@@ -49,7 +49,7 @@
   <div id="problem" hidden>
     <p class="msg warn" id="problemOut"></p>
     <p class="note">If you just paid, give Stripe a few seconds and refresh this page.
-      Still stuck? Email us at geemondc@gmail.com with your receipt and we'll set your pack right by hand — you will never lose a paid card.</p>
+      Still stuck? Email us at geemondc@gmail.com with your receipt and we'll set your cards right by hand — you will never lose a paid card.</p>
   </div>
 
   <div id="dormant" hidden>
@@ -58,10 +58,10 @@
   </div>
 
   <hr>
-  <h2>Lost your code?</h2>
-  <p class="sub" style="font-size:15px">Enter the email you used when you paid, and we'll show your code(s) and what's left.</p>
+  <h2>Already paid on another phone?</h2>
+  <p class="sub" style="font-size:15px">Enter the email you used when you paid, and we will unlock your cards and take you straight back — no code to type.</p>
   <input type="email" id="recEmail" placeholder="you@example.com" autocomplete="email">
-  <button class="btn" id="recBtn" type="button">Find my code</button>
+  <button class="btn" id="recBtn" type="button">Unlock my cards</button>
   <p class="msg" id="recOut"></p>
 </div>
 
@@ -74,13 +74,18 @@
   var $ = function (id) { return document.getElementById(id); };
   function show(id) { ['working', 'ready', 'problem', 'dormant'].forEach(function (x) { $(x).hidden = x !== id; }); }
   function problem(msg) { $('problemOut').textContent = msg; show('problem'); }
-  /* No-code pay trial (Dec 22 2026, voice card only): if a voice-card draft
-     is waiting in this browser, the purchase unlocks silently and returns
-     straight to that exact card — the code is never shown or typed.
-     Purchases with no voice draft keep the classic pack page below. */
-  var voiceDraft = null;
-  try { voiceDraft = JSON.parse(localStorage.getItem('lc_voice_draft_v1') || 'null'); } catch (e) {}
-  if (voiceDraft && Date.now() - (voiceDraft.ts || 0) > 7 * 24 * 3600 * 1000) voiceDraft = null;
+  /* No-code pay (Dec 22 2026): every regular card/note purchase unlocks
+     silently and returns to the exact saved draft. The pack code remains
+     the hidden wallet; it is never shown or typed. First Class is not in
+     this backend yet and is excluded. */
+  function readDraft(key) {
+    try {
+      var d = JSON.parse(localStorage.getItem(key) || 'null');
+      if (d && Date.now() - (d.ts || 0) > 7 * 24 * 3600 * 1000) return null;
+      return d;
+    } catch (e) { return null; }
+  }
+  var draft = readDraft('lc_nocode_draft_v1') || readDraft('lc_voice_draft_v1');
   function storeCodes(codes) {
     try {
       var list = [];
@@ -96,38 +101,37 @@
       if (list.length) localStorage.setItem('lc_pack_code', list[list.length - 1]);
     } catch (e) {}
   }
-  function voiceReturn(codes) {
-    if (!voiceDraft || !voiceDraft.returnUrl) return false;
-    var dest;
-    try { dest = new URL(voiceDraft.returnUrl, location.href); } catch (e) { return false; }
-    if (!/envelopes\.html$/.test(dest.pathname)) return false;
-    if ((dest.searchParams.get('pick') || '').toLowerCase() !== 'voicecard') return false;
+  function validDest(dest) {
+    if (/envelopes\.html$/.test(dest.pathname)) {
+      var pick=(dest.searchParams.get('pick')||'').toLowerCase();
+      return pick.indexOf('firstclass') !== 0 && pick.indexOf('formal') !== 0;
+    }
+    return /\/living-notes\/(index\.html)?$/.test(dest.pathname) || /\/pop-up-cards\/(index\.html)?$/.test(dest.pathname);
+  }
+  function silentReturn(codes) {
+    var dest = null;
+    if (draft && draft.returnUrl) {
+      try { dest = new URL(draft.returnUrl, location.href); } catch (e) {}
+      if (dest && !validDest(dest)) dest = null;
+    }
+    if (!dest) dest = new URL('envelopes.html#sendcard', location.href);
     storeCodes(codes);
-    try { localStorage.setItem('lc_voice_paid_v1', '1'); } catch (e) {}
-    if (dest.origin !== location.origin && codes.length) dest.hash = 'unlock=' + encodeURIComponent(codes[codes.length - 1]);
+    try {
+      localStorage.setItem('lc_nocode_paid_v1', '1');
+      if (draft && /pick=voicecard/.test(dest.search)) localStorage.setItem('lc_voice_paid_v1', '1');
+    } catch (e) {}
+    if (dest.origin !== location.origin && codes.length) {
+      dest.hash = 'unlock=' + encodeURIComponent(codes[codes.length - 1]);
+    }
     $('packH').textContent = '✓ Paid — thank you!';
-    $('lead').innerHTML = 'Taking you back to your voice card…<br>Your words and recording are right where you left them.';
+    $('lead').innerHTML = 'Taking you back to your card…<br>Your picks and words are right where you left them.';
     show('working');
     $('working').innerHTML = '<p class="spin">✓ Paid — taking you back to your card…</p>';
     setTimeout(function () { location.replace(dest.href); }, 650);
     return true;
   }
   function ready(code, balance, already) {
-    if (voiceReturn([code])) return;
-    $('packH').textContent = 'Your pack is ready 🎉';
-    if (!already) $('lead').innerHTML = 'Thank you! Your Living Cards live in one personal code.<br>Every card you make and send uses one. Looking is always free.';
-    $('codeOut').textContent = code;
-    $('balOut').textContent = balance + (balance === 1 ? ' card' : ' cards') + ' left in your pack';
-    if (already) $('lead').innerHTML = 'Welcome back! This purchase was already claimed —<br>here is its code again (claiming twice never makes two packs).';
-    storeCodes([code]);
-    show('ready');
-  }
-  if (voiceDraft) {
-    var h2 = document.querySelector('h2');
-    if (h2) h2.textContent = 'Already paid on another phone?';
-    var recSub = h2 && h2.nextElementSibling;
-    if (recSub) recSub.textContent = 'Enter the email you used when you paid, and we will unlock your voice card and take you straight back to it — no code to type.';
-    $('recBtn').textContent = 'Unlock my card';
+    silentReturn([code]);
   }
   if (!API) { show(session ? 'dormant' : 'working'); if (!session) { $('working').hidden = true; $('dormant').hidden = false; } }
   else if (!session) { $('working').hidden = true; $('dormant').hidden = true; }
@@ -149,18 +153,14 @@
   $('recBtn').addEventListener('click', function () {
     var email = $('recEmail').value.trim();
     var out = $('recOut');
-    if (!API) { out.textContent = 'The finder is not available right now — email geemondc@gmail.com with your receipt and we will find your code by hand.'; return; }
+    if (!API) { out.textContent = 'The finder is not available right now — email geemondc@gmail.com with your receipt and we will unlock your cards by hand.'; return; }
     out.textContent = 'Looking…';
     fetch(API + '/api/recover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
         if (x.ok && x.j.codes && x.j.codes.length) {
-          if (voiceReturn(x.j.codes.map(function (c) { return c.code; }))) return;
-          out.innerHTML = x.j.codes.map(function (c) {
-            return '<b style="font-family:\'Courier New\',monospace">' + c.code + '</b> — ' + c.balance + ' left';
-          }).join('<br>');
-          storeCodes(x.j.codes.map(function (c) { return c.code; }));
-        } else out.textContent = (x.j && x.j.message) || 'No pack found for that email.';
+          silentReturn(x.j.codes.map(function (c) { return c.code; }));
+        } else out.textContent = (x.j && x.j.message) || 'No paid cards found for that email.';
       })
       .catch(function () { out.textContent = 'Could not reach the pack service just now.'; });
   });
