@@ -1736,6 +1736,79 @@ body.open #fsPill{display:none}
   #typeCard{position:fixed}
 }
 </style>
+<script src="../pack-config.js"></script>
+<script>
+/* First Class no-code pay (Dec 22 2026, Gary: "go"): $1.50 singly, never
+   bundled. Pay same-tab, draft saved, silent unlock via pack.html into a
+   scoped First Class credit (lc_fc_codes, apart from regular packs),
+   return restores words, Make ticks exactly one scoped credit. */
+(function(){
+  var API=(window.PACK_API||'').replace(/\/+$/,'');
+  var $=function(id){return document.getElementById(id);};
+  var buy=$('fsBuy'), finish=$('fsFinish'), make=$('fsMake');
+  if(!buy) return;
+  buy.removeAttribute('target');
+  var note=document.querySelector('.fs-paynote');
+  if(note){ note.removeAttribute('data-i18n'); note.textContent='Pay securely with Stripe — you come right back to this card, words saved. No code to type. First Class cards are $1.50 each and aren\u2019t sold in bundles.'; }
+  var pill=document.createElement('p');
+  pill.id='fcBalancePill'; pill.style.cssText='font-weight:700;color:#14655e;margin:10px 0 0';
+  buy.parentNode.insertBefore(pill, buy);
+  function codes(){ try{var a=JSON.parse(localStorage.getItem('lc_fc_codes')||'[]');return Array.isArray(a)?a:[];}catch(e){return[];} }
+  var fcBalance=0, fcCode='';
+  function refresh(){
+    var list=codes(); if(!API||!list.length){ pill.textContent=''; return Promise.resolve(0); }
+    return Promise.all(list.map(function(c){
+      return fetch(API+'/api/balance?code='+encodeURIComponent(c)).then(function(r){return r.json();})
+        .then(function(j){return {code:c,balance:(j&&j.scope==='firstclass')?(j.balance||0):0};})
+        .catch(function(){return {code:c,balance:0};});
+    })).then(function(rows){
+      fcBalance=rows.reduce(function(s,r){return s+r.balance;},0);
+      var funded=rows.filter(function(r){return r.balance>0;})[0];
+      fcCode=funded?funded.code:'';
+      if(fcBalance>0){
+        pill.textContent='\u2713 Paid \u2014 '+fcBalance+' First Class card'+(fcBalance>1?'s':'')+' left. Make yours below.';
+        buy.style.display='none'; if(finish) finish.hidden=false;
+        var q=document.querySelector('.fs-paidq'); if(q) q.textContent='Your First Class card is ready to make:';
+      } else { pill.textContent=''; buy.style.display=''; }
+      return fcBalance;
+    });
+  }
+  /* restore draft after silent unlock */
+  try{
+    var d=JSON.parse(localStorage.getItem('lc_fc_draft_v1')||'null');
+    if(d && Date.now()-(d.ts||0)<7*24*3600*1000 && d.fields){
+      ['fsTo','fsFrom','fsLine'].forEach(function(id){ if($(id)&&d.fields[id]) $(id).value=d.fields[id]; });
+      if(finish) finish.hidden=false;
+    }
+  }catch(e){}
+  buy.addEventListener('click',function(){
+    try{
+      var fields={}; ['fsTo','fsFrom','fsLine'].forEach(function(id){ fields[id]=$(id)?$(id).value:''; });
+      localStorage.setItem('lc_fc_draft_v1',JSON.stringify({ts:Date.now(),returnUrl:location.href,fields:fields}));
+    }catch(e){}
+  },true);
+  if(make){
+    make.addEventListener('click',function(ev){
+      if(fcBalance<=0){
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        pill.textContent='Pay $1.50 first \u2014 you come right back here, no code to type.';
+        buy.style.display=''; buy.scrollIntoView({behavior:'smooth',block:'center'});
+        return;
+      }
+      setTimeout(function(){
+        var link=$('fsLink'); if(!link||!link.href||link.href.indexOf('scene=')===-1) return;
+        var scene=(link.href.match(/scene=([a-z0-9-]+)/i)||[])[1]||'luxemerald';
+        var cardId='fc-'+scene+'-'+link.href.length+'-'+encodeURIComponent(link.href).slice(-40);
+        fetch(API+'/api/tick',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({code:fcCode,card_id:cardId,scene:scene})})
+          .then(function(){ try{localStorage.removeItem('lc_fc_draft_v1');}catch(e){} refresh(); })
+          .catch(function(){});
+      },50);
+    },true);
+  }
+  refresh();
+})();
+</script>
 </body>
 </html>
 

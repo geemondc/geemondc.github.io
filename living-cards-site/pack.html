@@ -76,8 +76,8 @@
   function problem(msg) { $('problemOut').textContent = msg; show('problem'); }
   /* No-code pay (Dec 22 2026): every regular card/note purchase unlocks
      silently and returns to the exact saved draft. The pack code remains
-     the hidden wallet; it is never shown or typed. First Class is not in
-     this backend yet and is excluded. */
+     the hidden wallet; it is never shown or typed. First Class mints one scoped $1.50 credit
+     (never bundled), stored apart from regular packs. */
   function readDraft(key) {
     try {
       var d = JSON.parse(localStorage.getItem(key) || 'null');
@@ -85,7 +85,7 @@
       return d;
     } catch (e) { return null; }
   }
-  var draft = readDraft('lc_nocode_draft_v1') || readDraft('lc_voice_draft_v1');
+  var draft = readDraft('lc_fc_draft_v1') || readDraft('lc_nocode_draft_v1') || readDraft('lc_voice_draft_v1');
   function storeCodes(codes) {
     try {
       var list = [];
@@ -106,16 +106,27 @@
       var pick=(dest.searchParams.get('pick')||'').toLowerCase();
       return pick.indexOf('firstclass') !== 0 && pick.indexOf('formal') !== 0;
     }
-    return /\/living-notes\/(index\.html)?$/.test(dest.pathname) || /\/pop-up-cards\/(index\.html)?$/.test(dest.pathname);
+    return /\/living-notes\/(index\.html)?$/.test(dest.pathname) || /\/pop-up-cards\/(index\.html)?$/.test(dest.pathname)
+      || /\/formal-preview-clean\/(index\.html)?$/.test(dest.pathname);
   }
-  function silentReturn(codes) {
+  function storeFcCodes(codes) {
+    try {
+      var list = [];
+      try { list = JSON.parse(localStorage.getItem('lc_fc_codes') || '[]'); } catch (e) {}
+      if (!Array.isArray(list)) list = [];
+      codes.forEach(function (c) { var up = String(c).toUpperCase(); if (list.indexOf(up) === -1) list.push(up); });
+      localStorage.setItem('lc_fc_codes', JSON.stringify(list));
+      localStorage.setItem('lc_fc_paid_v1', '1');
+    } catch (e) {}
+  }
+  function silentReturn(codes, scope) {
     var dest = null;
     if (draft && draft.returnUrl) {
       try { dest = new URL(draft.returnUrl, location.href); } catch (e) {}
       if (dest && !validDest(dest)) dest = null;
     }
     if (!dest) dest = new URL('envelopes.html#sendcard', location.href);
-    storeCodes(codes);
+    if (scope === 'firstclass') storeFcCodes(codes); else storeCodes(codes);
     try {
       localStorage.setItem('lc_nocode_paid_v1', '1');
       if (draft && /pick=voicecard/.test(dest.search)) localStorage.setItem('lc_voice_paid_v1', '1');
@@ -130,8 +141,8 @@
     setTimeout(function () { location.replace(dest.href); }, 650);
     return true;
   }
-  function ready(code, balance, already) {
-    silentReturn([code]);
+  function ready(code, balance, already, scope) {
+    silentReturn([code], scope);
   }
   if (!API) { show(session ? 'dormant' : 'working'); if (!session) { $('working').hidden = true; $('dormant').hidden = false; } }
   else if (!session) { $('working').hidden = true; $('dormant').hidden = true; }
@@ -139,7 +150,7 @@
     fetch(API + '/api/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: session }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
-        if (x.ok && x.j.code) ready(x.j.code, x.j.balance, x.j.already);
+        if (x.ok && x.j.code) ready(x.j.code, x.j.balance, x.j.already, x.j.scope);
         else problem((x.j && x.j.message) || 'We could not match that purchase to a card pack.');
       })
       .catch(function () { problem('We could not reach the pack service just now.'); });
@@ -159,7 +170,10 @@
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
         if (x.ok && x.j.codes && x.j.codes.length) {
-          silentReturn(x.j.codes.map(function (c) { return c.code; }));
+          var fc = x.j.codes.filter(function (c) { return c.scope === 'firstclass'; });
+          var reg = x.j.codes.filter(function (c) { return c.scope !== 'firstclass'; });
+          if (fc.length) storeFcCodes(fc.map(function (c) { return c.code; }));
+          silentReturn((reg.length ? reg : fc).map(function (c) { return c.code; }), reg.length ? 'regular' : 'firstclass');
         } else out.textContent = (x.j && x.j.message) || 'No paid cards found for that email.';
       })
       .catch(function () { out.textContent = 'Could not reach the pack service just now.'; });
