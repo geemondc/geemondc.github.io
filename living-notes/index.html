@@ -3132,5 +3132,100 @@ refreshBalance(paid).then(function(){if(paid)ls(PAID,null);});
 });
 })();
 </script>
+<!-- lovable-display rollout Dec 22 2026 (notes): picked note displays big
+     with the sender's editable words, open/close before sending — same
+     standard as the Lovable voice page / maker display. The fold preview
+     iframe above stays the real fold; this is the words display. -->
+<style id="nxdisp-notes-css">
+#lnDisp{background:#f7f2e7;border:1.5px solid #e3dcc8;border-radius:18px;padding:14px 14px 12px;margin:16px auto;max-width:640px;box-shadow:0 10px 34px rgba(67,88,76,.18);color:#43584c;text-align:center;font-family:Georgia,'Times New Roman',serif}
+.nxdisp-picked{margin:0;font-size:13.5px;font-weight:700;letter-spacing:.04em;color:#5d8a72;text-transform:uppercase}
+.nxdisp-name{margin:3px 0 2px;font-size:23px;line-height:1.15;color:#43584c}
+.nxdisp-sub{margin:0 auto 10px;font-size:14.5px;line-height:1.45;color:#7d8b80;font-style:italic;max-width:460px}
+.nxdisp-note{position:relative;width:min(88%,410px);aspect-ratio:1/.72;margin:0 auto;border-radius:10px;background:var(--nxdispPaper,#f7f2e2);box-shadow:0 22px 30px rgba(67,88,76,.28);overflow:hidden;cursor:pointer}
+.nxdisp-flap{position:absolute;left:0;right:0;top:0;height:56%;background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(0,0,0,.06));clip-path:polygon(1.2% 0,98.8% 0,50% 100%);transform-origin:50% 0;transition:transform .85s cubic-bezier(.22,1,.36,1);z-index:3}
+.nxdisp-seal{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);z-index:4;width:60px;height:60px;border-radius:50%;border:0;cursor:pointer;padding:0;background:radial-gradient(circle at 36% 30%,#fff3c4 0%,#f2d98c 30%,#d4af37 62%,#9a7b24 100%);box-shadow:0 8px 20px rgba(90,70,10,.4),inset 0 3px 7px rgba(255,255,255,.8),inset 0 -6px 12px rgba(110,80,10,.55);color:#a8842a;font-size:25px;line-height:60px;transition:transform .45s ease,opacity .4s ease}
+.nxdisp-words-card{position:absolute;left:6%;right:6%;top:8%;bottom:8%;background:#fffdf8;border-radius:6px;box-shadow:0 10px 30px rgba(67,88,76,.22);z-index:2;display:flex;flex-direction:column;align-items:center;padding:6% 8%;box-sizing:border-box;opacity:0;transform:translateY(8%);transition:opacity .6s ease .35s,transform .8s cubic-bezier(.22,1,.36,1) .3s;overflow:hidden}
+.nxdisp-to{font-size:12.5px;letter-spacing:.22em;text-transform:uppercase;color:#8a9a8e}
+.nxdisp-words{margin-top:8px;font-size:clamp(19px,5vw,27px);line-height:1.35;color:#3c4a41;overflow-wrap:break-word;max-width:100%}
+.nxdisp-from{margin-top:auto;font-style:italic;font-size:16px;color:#6d7f71}
+#lnDisp.open .nxdisp-flap{transform:rotateX(178deg);z-index:1}
+#lnDisp.open .nxdisp-seal{transform:translate(-50%,-50%) scale(.6);opacity:0;pointer-events:none}
+#lnDisp.open .nxdisp-words-card{opacity:1;transform:translateY(0)}
+.nxdisp-cap{font-style:italic;font-size:16px;color:#7d8b80;margin:14px 12px 10px}
+.nxdisp-pill{font:15px Georgia,serif;border-radius:9px;padding:11px 20px;cursor:pointer;min-height:46px;background:#fffdf8;border:1px solid #d8ddd2;color:#43584c;display:none}
+#lnDisp.open .nxdisp-pill{display:inline-block}
+.nxdisp-opts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed #cfd8c9}
+.nxdisp-opt{font:14.5px Georgia,serif;border-radius:999px;padding:10px 16px;cursor:pointer;min-height:44px;background:#fffdf8;border:1.5px solid #c9d4c6;color:#43584c;text-decoration:none;display:inline-flex;align-items:center}
+.nxdisp-opt.on{background:#5d8a72;border-color:#5d8a72;color:#fff;font-weight:700}
+.nxdisp-optlab{width:100%;text-align:center;font-size:13px;color:#7d8b80;font-style:italic;margin:0}
+@media (prefers-reduced-motion:reduce){.nxdisp-flap,.nxdisp-seal,.nxdisp-words-card{transition-duration:.15s;transition-delay:0s}}
+</style>
+<script>
+(function(){
+'use strict';
+var write=document.getElementById('lnWrite');
+if(!write||document.getElementById('lnDisp'))return;
+var panel=document.createElement('div');
+panel.id='lnDisp';
+panel.innerHTML='<p class="nxdisp-picked">\u2713 Your note is picked</p>'
+ +'<h3 class="nxdisp-name" id="lnDispName">Your note</h3>'
+ +'<p class="nxdisp-sub">Tap the seal to see it open \u2014 your words on the note, exactly what they will see, before you send it.</p>'
+ +'<div class="nxdisp-note" id="lnDispNote" title="Tap to write your words">'
+ +'<div class="nxdisp-words-card"><div class="nxdisp-to" id="lnDispTo"></div>'
+ +'<div class="nxdisp-words" id="lnDispWords">Your words here</div>'
+ +'<div class="nxdisp-from" id="lnDispFrom"></div></div>'
+ +'<div class="nxdisp-flap"></div>'
+ +'<button class="nxdisp-seal" id="lnDispSeal" type="button" aria-label="Tap the seal to open your note preview">&#10084;</button>'
+ +'</div>'
+ +'<p class="nxdisp-cap" id="lnDispCap">See it open and close \u2014 then write your words below.</p>'
+ +'<button class="nxdisp-pill" id="lnDispClose" type="button">Fold it back</button>'
+ +'<div class="nxdisp-opts"><p class="nxdisp-optlab">Other ways to send your words:</p>'
+ +'<span class="nxdisp-opt on" id="lnDispOptNote">Inside: this folded note</span>'
+ +'<a class="nxdisp-opt" href="https://thelivingphotos.com/envelopes.html?pick=plain#sendcard">Plain Stationery \u2014 your paper &amp; font</a>'
+ +'<a class="nxdisp-opt" href="https://thelivingphotos.com/envelopes.html#sendcard">A living scene in an envelope</a>'
+ +'<a class="nxdisp-opt" href="https://thelivingphotos.com/envelopes.html?pick=voicecard#sendcard">Hear My Voice \u2014 your voice inside</a>'
+ +'</div>';
+write.parentNode.insertBefore(panel,write);
+function $(id){return document.getElementById(id);}
+function val(id){var e=$(id);return e?e.value.trim():'';}
+function update(){
+  var chosen=$('mpChosen');
+  var name=chosen?chosen.textContent.trim():'Your note';
+  $('lnDispName').textContent=name;
+  $('lnDispOptNote').textContent='Inside: '+name;
+  var to=val('cTo'),from=val('cFrom'),body=val('cBody');
+  $('lnDispTo').textContent=to?'For '+to:'';
+  $('lnDispWords').textContent=body||'Your words here.';
+  $('lnDispFrom').textContent=from?'\u2014 '+from:'';
+  var dot=document.querySelector('#mpDots .mp-dot.sel');
+  if(dot&&dot.style.background)panel.style.setProperty('--nxdispPaper',dot.style.background);
+}
+$('lnDispSeal').addEventListener('click',function(ev){
+  ev.stopPropagation();
+  panel.classList.add('open');
+  $('lnDispCap').textContent='A little preview of their little moment.';
+  update();
+});
+$('lnDispClose').addEventListener('click',function(){
+  panel.classList.remove('open');
+  $('lnDispCap').textContent='See it open and close \u2014 then write your words below.';
+});
+$('lnDispNote').addEventListener('click',function(){
+  if(!panel.classList.contains('open'))return;
+  var w=$('cBody');
+  if(w){w.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){w.focus();},450);}
+});
+['cTo','cFrom','cBody'].forEach(function(id){
+  var e=$(id);if(e)e.addEventListener('input',update);
+});
+document.addEventListener('click',function(ev){
+  if(ev.target.closest&&ev.target.closest('.ln-tile,.mp-dot'))setTimeout(update,0);
+});
+var chosen=$('mpChosen');
+if(chosen&&window.MutationObserver)new MutationObserver(update).observe(chosen,{childList:true,characterData:true,subtree:true});
+update();
+})();
+</script>
+
 </body>
 </html>

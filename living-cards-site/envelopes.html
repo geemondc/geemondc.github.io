@@ -4935,6 +4935,182 @@ if(make)make.addEventListener('click',function(){
 });
 })();
 </script>
+<!-- lovable-display rollout Dec 22 2026: every picked regular card / Plain
+     Stationery displays like the Lovable voice page (Gary: "after a card is
+     picked, it is displayed like loveable page is so user can see it open
+     and close" / "see what they are sending BEFORE they send it").
+     Reuses the .nxvd-* envelope display from the voice hero. Voice pick
+     keeps its own hero/compact flow; this panel hides for voicecard. -->
+<style id="nxdisp-css">
+#lcDispHero{display:none;scroll-margin-top:126px}
+#lcDispHero.on{display:block;background:#f7f2e7;border:1.5px solid #e3dcc8;border-radius:18px;padding:14px 14px 12px;margin:0 auto 16px;max-width:640px;box-shadow:0 10px 34px rgba(67,88,76,.18);color:#43584c}
+#lcDispHero .nxvd-stage{width:min(88%,410px)}
+#lcDispHero .nxvd-card{cursor:pointer}
+#lcDispHero .nxvd-words{font-size:clamp(17px,4.6vw,24px)}
+body.nxdisp-on .nx-picked-bar{display:none!important}
+.nxdisp-picked{margin:0;text-align:center;font-size:13.5px;font-weight:700;letter-spacing:.04em;color:#5d8a72;text-transform:uppercase}
+.nxdisp-name{margin:3px 0 2px;text-align:center;font-size:23px;line-height:1.15;color:#43584c;font-family:Georgia,serif}
+.nxdisp-sub{margin:0 auto 4px;text-align:center;font-size:14.5px;line-height:1.45;color:#7d8b80;font-style:italic;max-width:460px}
+.nxdisp-inside{width:100%;max-height:64px;object-fit:cover;border-radius:6px;margin:2px 0 4px;display:none}
+.nxdisp-inside.on{display:block}
+.nxdisp-insidelab{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#8a9a8e;margin:0}
+.nxdisp-opts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed #cfd8c9}
+.nxdisp-opt{font:14.5px Georgia,serif;border-radius:999px;padding:10px 16px;cursor:pointer;min-height:44px;background:#fffdf8;border:1.5px solid #c9d4c6;color:#43584c}
+.nxdisp-opt.on{background:#5d8a72;border-color:#5d8a72;color:#fff;font-weight:700}
+.nxdisp-optlab{width:100%;text-align:center;font-size:13px;color:#7d8b80;font-style:italic;margin:0}
+@media (max-width:640px){#lcDispHero{scroll-margin-top:62px}.nxdisp-name{font-size:20px}}
+</style>
+<script>
+(function(){
+'use strict';
+var form=document.querySelector('#sendcard .lc-form');
+if(!form||document.getElementById('lcDispHero'))return;
+var COLORS={red:['#c93338','#7e1420','#d64545'],gold:['#e0af52','#a8742a','#eebd66'],ivory:['#f8f2e2','#e7d9b8','#fffdf6'],berry:['#ef7094','#c2335f','#f786a5'],sunny:['#ffd95e','#eda51c','#ffe37a'],sage:['#c9dab9','#93ad84','#d8e6ca'],emerald:['#289564','#14563c','#31a873'],sky:['#97c4ea','#4f8fc9','#a9cff0'],navy:['#33597f','#1b3450','#3e6491'],burgundy:['#8e2c40','#5a1624','#9c364c'],purple:['#7f61b3','#4e3579','#8d70bf'],brick:['#b34a2e','#7a2a1a','#bf5636']};
+var PAPERS={white:'#ffffff',ivory:'#fdf6e3',blush:'#fbe7ec',sky:'#e3effa',sage:'#e8f1e2',sunny:'#fdf3d3',lavender:'#ece7f7',mint:'#e2f4ec'};
+var FONTS={cormorant:"'Cormorant Garamond',Georgia,serif",vibes:"'Great Vibes',cursive",allura:"'Allura',cursive",pinyon:"'Pinyon Script',cursive",georgia:"Georgia,serif",sans:"Arial,Helvetica,sans-serif",caps:"'Cormorant Garamond',Georgia,serif",typewriter:"'Courier New',monospace"};
+var hero=document.createElement('div');
+hero.id='lcDispHero';
+hero.innerHTML='<p class="nxdisp-picked">\u2713 Your card is picked</p>'
+ +'<h3 class="nxdisp-name" id="lcDispName">Your card</h3>'
+ +'<p class="nxdisp-sub">Tap the seal to see it open \u2014 your words on the card, exactly what they will see, before you send it.</p>'
+ +'<div class="nxvd-wrap" id="lcDispDisplay">'
+ +'<div class="nxvd-stage"><div class="nxvd-clip"><div class="nxvd-env">'
+ +'<div class="nxvd-back"></div><div class="nxvd-flap"></div><div class="nxvd-inner"></div>'
+ +'<div class="nxvd-card" id="lcDispCard" title="Tap to write your words"><span class="nxvd-heart">&#9825;</span>'
+ +'<img class="nxdisp-inside" id="lcDispInside" alt="">'
+ +'<p class="nxdisp-insidelab" id="lcDispInsideLab"></p>'
+ +'<div class="nxvd-to" id="lcDispTo"></div>'
+ +'<div class="nxvd-words" id="lcDispWords">Your words here</div>'
+ +'<span class="nxvd-leaf">&#10087;</span>'
+ +'<div class="nxvd-from" id="lcDispFrom"></div></div>'
+ +'<div class="nxvd-pocket"></div>'
+ +'<button class="nxvd-seal" id="lcDispSeal" type="button" aria-label="Tap the seal to open your card preview">&#10084;</button>'
+ +'</div></div></div>'
+ +'<p class="nxvd-cap" id="lcDispCap">See it open and close \u2014 then make it yours below.</p>'
+ +'<div class="nxvd-btns"><button class="nxvd-pill nxvd-close" id="lcDispClose" type="button">Close envelope</button></div>'
+ +'</div>'
+ +'<div class="nxdisp-opts"><p class="nxdisp-optlab">What goes inside the envelope?</p>'
+ +'<button type="button" class="nxdisp-opt" id="lcDispOptScene"></button>'
+ +'<button type="button" class="nxdisp-opt" id="lcDispOptPlain">Plain Stationery \u2014 just your words, your paper &amp; font</button>'
+ +'<button type="button" class="nxdisp-opt" id="lcDispOptVoice">Hear My Voice \u2014 your voice inside</button>'
+ +'<button type="button" class="nxdisp-opt" id="lcDispOptBrowse">Browse all insides \u2193</button>'
+ +'</div>';
+var steps=form.querySelector('.lc-steps');
+if(steps)form.insertBefore(hero,steps);else form.insertBefore(hero,form.firstChild);
+function $(id){return document.getElementById(id);}
+function val(id){var e=$(id);return e?e.value.trim():'';}
+function current(){
+  var plain=document.querySelector('.lc-plainp.on');
+  if(plain)return{btn:plain,pick:'plain',plain:true};
+  var on=document.querySelector('.lc-cardp.on');
+  if(!on)return null;
+  var pick=on.getAttribute('data-pick');
+  if(pick==='voicecard')return null; /* voice keeps its own display */
+  return{btn:on,pick:pick,plain:false};
+}
+function update(){
+  var cur=current();
+  if(!cur){hero.classList.remove('on');document.body.classList.remove('nxdisp-on');return;}
+  hero.classList.add('on');document.body.classList.add('nxdisp-on');
+  Array.prototype.forEach.call(form.children,function(el){if(el.tagName==='DIV'&&el.id!=='lcDispHero'&&/Your card is picked/.test(el.textContent))el.classList.add('nx-picked-bar');});
+  var t=cur.btn.querySelector('.lc-scene-t');
+  var name=t?t.textContent.trim():'Your card';
+  $('lcDispName').textContent=name;
+  var img=cur.btn.querySelector('img');
+  var inside=$('lcDispInside'),lab=$('lcDispInsideLab');
+  if(!cur.plain&&img&&img.getAttribute('src')){
+    inside.onerror=function(){inside.classList.remove('on');};inside.src=img.getAttribute('src');inside.alt='';
+    inside.classList.add('on');lab.textContent='Inside \u00b7 '+name;
+  }else{
+    inside.removeAttribute('src');inside.classList.remove('on');
+    lab.textContent=cur.plain?'Inside \u00b7 your words only':'';
+  }
+  var to=val('lcTo'),from=val('lcFrom');
+  var words=cur.plain?val('lcStnText'):val('lcLine');
+  $('lcDispTo').textContent=to?'For '+to:'';
+  $('lcDispWords').textContent=words||'Your words here.';
+  $('lcDispFrom').textContent=from?'\u2014 '+from:'';
+  var wrap=$('lcDispDisplay');
+  var cOn=document.querySelector('.lc-colorp.on');
+  var c=COLORS[cOn?cOn.getAttribute('data-color'):'red']||COLORS.red;
+  wrap.style.setProperty('--nxvdA',c[0]);wrap.style.setProperty('--nxvdB',c[1]);wrap.style.setProperty('--nxvdC',c[2]);
+  if(cur.plain){
+    var p=document.querySelector('.nxstn-paper.on'),f=document.querySelector('.nxstn-font.on');
+    wrap.style.setProperty('--nxvdPaper',PAPERS[p?p.getAttribute('data-paper'):'white']||'#ffffff');
+    var css=FONTS[f?f.getAttribute('data-font'):'cormorant']||FONTS.cormorant;
+    $('lcDispWords').style.fontFamily=css;$('lcDispFrom').style.fontFamily=css;
+  }else{
+    wrap.style.setProperty('--nxvdPaper','#ffffff');
+    $('lcDispWords').style.fontFamily=FONTS.cormorant;$('lcDispFrom').style.fontFamily=FONTS.cormorant;
+  }
+  var optScene=$('lcDispOptScene');
+  optScene.textContent=cur.plain?'Add a living scene inside \u2193':('Inside: '+name);
+  optScene.classList.toggle('on',!cur.plain);
+  $('lcDispOptPlain').classList.toggle('on',cur.plain);
+  $('lcDispOptVoice').classList.remove('on');
+}
+function showAndScroll(){
+  update();
+  if(hero.classList.contains('on'))setTimeout(function(){hero.scrollIntoView({behavior:'smooth',block:'start'});},80);
+}
+$('lcDispSeal').addEventListener('click',function(){
+  $('lcDispDisplay').classList.add('nxvd-open');
+  $('lcDispCap').textContent='A little preview of their little moment.';
+  update();
+});
+$('lcDispClose').addEventListener('click',function(){
+  $('lcDispDisplay').classList.remove('nxvd-open');
+  $('lcDispCap').textContent='See it open and close \u2014 then make it yours below.';
+});
+$('lcDispCard').addEventListener('click',function(){
+  var cur=current();if(!cur)return;
+  var w=$(cur.plain?'lcStnText':'lcLine');
+  if(w){w.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){w.focus();},450);}
+});
+$('lcDispOptPlain').addEventListener('click',function(){
+  var b=document.querySelector('.lc-plainp');if(b)b.click();
+});
+$('lcDispOptVoice').addEventListener('click',function(){
+  var b=document.querySelector('.lc-cardp[data-pick="voicecard"]');
+  if(b){b.click();setTimeout(function(){
+    var box=$('lcVoiceBox');
+    if(box&&!box.hidden)box.scrollIntoView({behavior:'smooth',block:'center'});
+  },80);}
+});
+function browse(){
+  var step=document.querySelector('[data-i18n="pkCardH"]');
+  if(step)step.scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('lcDispOptBrowse').addEventListener('click',browse);
+$('lcDispOptScene').addEventListener('click',function(){
+  var cur=current();
+  if(cur&&cur.plain)browse();
+});
+document.querySelectorAll('.lc-cardp,.lc-plainp').forEach(function(b){
+  b.addEventListener('click',function(){
+    var pick=b.getAttribute('data-pick');
+    setTimeout(function(){
+      update();
+      /* A hand pick deep in the tiles: bring the display to the user.
+         The ?pick= preset click lands at the form top already. */
+      if(pick!=='voicecard'&&hero.classList.contains('on')&&window.scrollY>hero.offsetTop+400)
+        hero.scrollIntoView({behavior:'smooth',block:'start'});
+    },0);
+  });
+});
+document.querySelectorAll('[data-plaintile]').forEach(function(tile){
+  tile.addEventListener('click',function(){setTimeout(showAndScroll,0);});
+});
+document.querySelectorAll('.lc-colorp,.nxstn-paper,.nxstn-font').forEach(function(b){
+  b.addEventListener('click',function(){setTimeout(update,0);});
+});
+['lcTo','lcFrom','lcLine','lcStnText'].forEach(function(id){
+  var e=$(id);if(e)e.addEventListener('input',update);
+});
+update();
+})();
+</script>
+
 </body>
 </html>
 
