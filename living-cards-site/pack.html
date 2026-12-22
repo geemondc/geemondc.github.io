@@ -74,14 +74,60 @@
   var $ = function (id) { return document.getElementById(id); };
   function show(id) { ['working', 'ready', 'problem', 'dormant'].forEach(function (x) { $(x).hidden = x !== id; }); }
   function problem(msg) { $('problemOut').textContent = msg; show('problem'); }
+  /* No-code pay trial (Dec 22 2026, voice card only): if a voice-card draft
+     is waiting in this browser, the purchase unlocks silently and returns
+     straight to that exact card — the code is never shown or typed.
+     Purchases with no voice draft keep the classic pack page below. */
+  var voiceDraft = null;
+  try { voiceDraft = JSON.parse(localStorage.getItem('lc_voice_draft_v1') || 'null'); } catch (e) {}
+  if (voiceDraft && Date.now() - (voiceDraft.ts || 0) > 7 * 24 * 3600 * 1000) voiceDraft = null;
+  function storeCodes(codes) {
+    try {
+      var list = [];
+      try { list = JSON.parse(localStorage.getItem('lc_pack_codes') || '[]'); } catch (e) {}
+      if (!Array.isArray(list)) list = [];
+      var legacy = localStorage.getItem('lc_pack_code');
+      if (legacy && list.indexOf(legacy) === -1) list.push(legacy);
+      codes.forEach(function (c) {
+        var up = String(c).toUpperCase();
+        if (list.indexOf(up) === -1) list.push(up);
+      });
+      localStorage.setItem('lc_pack_codes', JSON.stringify(list));
+      if (list.length) localStorage.setItem('lc_pack_code', list[list.length - 1]);
+    } catch (e) {}
+  }
+  function voiceReturn(codes) {
+    if (!voiceDraft || !voiceDraft.returnUrl) return false;
+    var dest;
+    try { dest = new URL(voiceDraft.returnUrl, location.href); } catch (e) { return false; }
+    if (!/envelopes\.html$/.test(dest.pathname)) return false;
+    if ((dest.searchParams.get('pick') || '').toLowerCase() !== 'voicecard') return false;
+    storeCodes(codes);
+    try { localStorage.setItem('lc_voice_paid_v1', '1'); } catch (e) {}
+    if (dest.origin !== location.origin && codes.length) dest.hash = 'unlock=' + encodeURIComponent(codes[codes.length - 1]);
+    $('packH').textContent = '✓ Paid — thank you!';
+    $('lead').innerHTML = 'Taking you back to your voice card…<br>Your words and recording are right where you left them.';
+    show('working');
+    $('working').innerHTML = '<p class="spin">✓ Paid — taking you back to your card…</p>';
+    setTimeout(function () { location.replace(dest.href); }, 650);
+    return true;
+  }
   function ready(code, balance, already) {
+    if (voiceReturn([code])) return;
     $('packH').textContent = 'Your pack is ready 🎉';
     if (!already) $('lead').innerHTML = 'Thank you! Your Living Cards live in one personal code.<br>Every card you make and send uses one. Looking is always free.';
     $('codeOut').textContent = code;
     $('balOut').textContent = balance + (balance === 1 ? ' card' : ' cards') + ' left in your pack';
     if (already) $('lead').innerHTML = 'Welcome back! This purchase was already claimed —<br>here is its code again (claiming twice never makes two packs).';
-    try { localStorage.setItem('lc_pack_code', code); } catch (e) {}
+    storeCodes([code]);
     show('ready');
+  }
+  if (voiceDraft) {
+    var h2 = document.querySelector('h2');
+    if (h2) h2.textContent = 'Already paid on another phone?';
+    var recSub = h2 && h2.nextElementSibling;
+    if (recSub) recSub.textContent = 'Enter the email you used when you paid, and we will unlock your voice card and take you straight back to it — no code to type.';
+    $('recBtn').textContent = 'Unlock my card';
   }
   if (!API) { show(session ? 'dormant' : 'working'); if (!session) { $('working').hidden = true; $('dormant').hidden = false; } }
   else if (!session) { $('working').hidden = true; $('dormant').hidden = true; }
@@ -109,10 +155,11 @@
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
         if (x.ok && x.j.codes && x.j.codes.length) {
+          if (voiceReturn(x.j.codes.map(function (c) { return c.code; }))) return;
           out.innerHTML = x.j.codes.map(function (c) {
             return '<b style="font-family:\'Courier New\',monospace">' + c.code + '</b> — ' + c.balance + ' left';
           }).join('<br>');
-          try { localStorage.setItem('lc_pack_code', x.j.codes[0].code); } catch (e) {}
+          storeCodes(x.j.codes.map(function (c) { return c.code; }));
         } else out.textContent = (x.j && x.j.message) || 'No pack found for that email.';
       })
       .catch(function () { out.textContent = 'Could not reach the pack service just now.'; });

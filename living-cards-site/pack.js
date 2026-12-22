@@ -14,7 +14,37 @@
     return null;
   }
   function getCode() { return store('lc_pack_code') || ''; }
-  function setCode(c) { store('lc_pack_code', c ? String(c).toUpperCase() : null); }
+  /* Multi-pack wallet (Dec 22 2026, no-code pay trial): every purchase adds
+     its code to an array so buying again never strands an old balance.
+     The legacy single-code key stays as the most recent code for older
+     pages. Customers never see or type these on the no-code flow. */
+  function getCodes() {
+    var out = [];
+    try { out = JSON.parse(store('lc_pack_codes') || '[]'); } catch (e) { out = []; }
+    if (!Array.isArray(out)) out = [];
+    var legacy = getCode();
+    if (legacy && out.indexOf(legacy) === -1) out.push(legacy);
+    return out.map(function (c) { return String(c).toUpperCase(); })
+      .filter(function (c, i, a) { return c && a.indexOf(c) === i; });
+  }
+  function setCodes(list) {
+    var clean = (list || []).map(function (c) { return String(c).toUpperCase(); })
+      .filter(function (c, i, a) { return c && a.indexOf(c) === i; });
+    store('lc_pack_codes', JSON.stringify(clean));
+    if (clean.length) store('lc_pack_code', clean[clean.length - 1]);
+    return clean;
+  }
+  function addCode(c) {
+    if (!c) return getCodes();
+    var list = getCodes();
+    var up = String(c).toUpperCase();
+    if (list.indexOf(up) === -1) list.push(up);
+    return setCodes(list);
+  }
+  function setCode(c) {
+    if (!c) { store('lc_pack_code', null); return; }
+    addCode(c);
+  }
   function call(path, opts) {
     if (!live()) return Promise.reject({ error: 'pack_offline' });
     return fetch(API + path, opts).then(function (r) {
@@ -26,6 +56,22 @@
   }
   function balance(code) {
     return call('/api/balance?code=' + encodeURIComponent(code || getCode()));
+  }
+  /* Sum across every stored pack; unknown/dead codes count as zero so one
+     bad entry never hides a good balance. */
+  function balanceAll() {
+    var codes = getCodes();
+    if (!codes.length) return Promise.resolve({ balance: 0, codes: [] });
+    return Promise.all(codes.map(function (c) {
+      return balance(c).then(function (r) {
+        return { code: c, balance: (r && typeof r.balance === 'number') ? r.balance : 0 };
+      }).catch(function () { return { code: c, balance: 0 }; });
+    })).then(function (rows) {
+      return {
+        balance: rows.reduce(function (s, r) { return s + r.balance; }, 0),
+        codes: rows,
+      };
+    });
   }
   /* tick: one card, one credit, once. If the network fails mid-share we queue
      the tick and retry on the next visit — a buyer is never blocked by a
@@ -56,7 +102,7 @@
   function newCardId() {
     return 'card-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
   }
-  window.PackGate = { live: live, getCode: getCode, setCode: setCode, balance: balance, tick: tick, flushPending: flushPending, newCardId: newCardId };
+  window.PackGate = { live: live, getCode: getCode, setCode: setCode, getCodes: getCodes, addCode: addCode, balance: balance, balanceAll: balanceAll, tick: tick, flushPending: flushPending, newCardId: newCardId };
   if (document.readyState !== 'loading') flushPending();
   else document.addEventListener('DOMContentLoaded', flushPending);
 })();

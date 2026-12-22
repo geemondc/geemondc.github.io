@@ -4179,6 +4179,22 @@ body.nx-voice-on #lcVoiceFlow{display:block;max-width:640px;margin:0 auto 8px}
 #lcVoiceFlow .lc-label:first-child{margin-top:4px}
 #lcVoiceFlow .nxstn-box{margin-top:20px}
 #lcVoiceFlow .lc-make{min-height:56px;font-size:18px}
+/* No-code pay trial (voice card only): pay in the flow, balance pill,
+   code tucked away. Bottom pay bar hidden here so there is ONE pay door. */
+body.nx-voice-on #auditPayBar{display:none!important}
+#lcVoicePay{background:#fffdf6;border:1.5px solid var(--gold-b);border-radius:14px;padding:14px;margin:0 0 12px}
+#lcVoiceBal{display:none;background:#eef6f5;border:1.5px solid var(--teal);color:#0d4a44;border-radius:999px;padding:10px 16px;font-weight:700;font-size:16.5px;text-align:center;margin-bottom:10px}
+#lcVoiceBal.on{display:block}
+#lcVoicePay .vc-paynote{font-size:14.5px;line-height:1.5;color:var(--ink2);margin:0 2px 10px}
+#lcVoicePay .vc-paybtns{display:flex;flex-direction:column;gap:9px}
+#lcVoicePay .vc-paybtn{display:block;text-align:center;text-decoration:none;border-radius:999px;padding:13px 16px;font-size:17px;font-weight:700;min-height:50px}
+#lcVoicePay .vc-pay1{background:#14655e;color:#fdf6e3;border:1.5px solid #0d4a44}
+#lcVoicePay .vc-pay5{background:linear-gradient(180deg,#eec25e,#d9a441);color:#241610;border:1.5px solid #8a6a1f}
+#lcVoicePay .vc-pay10{background:#fff;color:var(--ink);border:1.5px solid var(--gold-b)}
+#lcVoicePay details{margin-top:12px;font-size:14.5px;color:var(--ink2)}
+#lcVoicePay summary{cursor:pointer;padding:6px 2px}
+#lcVoicePaid{display:none;background:#14655e;color:#fdf6e3;border-radius:12px;padding:12px 14px;font-size:16px;font-weight:700;text-align:center;margin:0 0 12px}
+#lcVoicePaid.on{display:block}
 .vc-browse{display:block;text-align:center;margin:18px auto 4px;font-size:14.5px;color:var(--ink2)}
 @media (max-width:640px){
   #lcVoiceFlow .lc-envs{grid-template-columns:repeat(4,1fr);gap:8px}
@@ -4260,7 +4276,7 @@ function buildHero(){
     +'<p class="vc-sub">This is your card \u2014 the envelope they open, with your voice inside. Record it right here:</p></div></div>';
   var next=document.createElement('div');
   next.className='vc-next';
-  next.innerHTML='<span>Everything is right here below: color, stationery, your words, code, Make &amp; send \u2014 $1.</span>';
+  next.innerHTML='<span>Everything is right here below: color, stationery, your words, pay &amp; send \u2014 $1.</span>';
   var go=document.createElement('button');
   go.type='button';go.textContent='Start below \u2193';
   go.addEventListener('click',function(){
@@ -4286,8 +4302,9 @@ function buildHero(){
   grab(fieldOf('lcTo'));
   grab(document.getElementById('lcStnTextField'));
   grab(fieldOf('lcFrom'));
-  var codeH=document.createElement('p');codeH.className='lc-label';codeH.textContent='5 \u00b7 Your code & Make';flow.appendChild(codeH);
+  var codeH=document.createElement('p');codeH.className='lc-label';codeH.textContent='5 \u00b7 Pay & Make \u2014 no code';flow.appendChild(codeH);
   grab(document.getElementById('lcPack'));
+  buildPay(flow);
   grab(document.getElementById('lcPair'));
   grab(document.getElementById('lcMake'));
   grab(document.getElementById('lcResult'));
@@ -4302,6 +4319,7 @@ function refresh(){
   var v=isVoice();
   if(landing){buildHero();document.body.classList.toggle('nx-voice-on',v);if(v){paintEnv();if(hero&&!hero._landed){hero._landed=1;var cancel=function(){hero._userScrolled=1;};['wheel','touchstart','keydown'].forEach(function(ev){window.addEventListener(ev,cancel,{passive:true,once:true});});[450,1300,2400].forEach(function(ms){setTimeout(function(){if(!hero._userScrolled)hero.scrollIntoView({block:'start'});},ms);});}}}
   box.hidden=!v;
+  if(v&&landing)initNoCode();
   if(v){
     var sb=document.getElementById('lcStnBox'); if(sb){sb.hidden=false;sb.style.display='';}
     var sf=document.getElementById('lcStnTextField'); if(sf)sf.hidden=false;
@@ -4325,6 +4343,7 @@ function finishRec(){
   code=null;
   recBtn.hidden=true;playBtn.hidden=false;redoBtn.hidden=false;
   timeEl.textContent=fmt(dur);
+  if(landing)saveDraft(false);
   say('✓ Your voice is recorded ('+Math.max(1,Math.round(dur))+' seconds). Hear it back, or record again. It uploads when you tap Make my card.');
 }
 recBtn.addEventListener('click',function(){
@@ -4370,6 +4389,7 @@ redoBtn.addEventListener('click',function(){
   recBtn.hidden=false;recBtn.textContent='● Record my voice';
   playBtn.hidden=true;redoBtn.hidden=true;timeEl.textContent='';
   say('No voice yet — tap Record when you are ready.');
+  if(landing)saveDraft(false);
 });
 function paperFontQuery(){
   var p=document.querySelector('.nxstn-paper.on'),f=document.querySelector('.nxstn-font.on');
@@ -4393,6 +4413,7 @@ make.addEventListener('click',function(ev){
   if(code){appendAfterMake();return;}
   if(uploading){block('Your voice is uploading — one moment…');return;}
   ev.stopImmediatePropagation();ev.preventDefault();
+  if(!window.LPVoice||!window.LPVoice.upload){block('Your voice could not be sent just now — check your connection and tap Make my card again. Your recording is still here.');return;}
   uploading=true;say('Sending your voice into the envelope…');
   window.LPVoice.upload(blob,dur).then(function(r){
     uploading=false;code=r.code;
@@ -4406,6 +4427,7 @@ make.addEventListener('click',function(ev){
   });
 },true);
 function appendAfterMake(){
+  clearDraft();
   /* Core maker builds the link first; then the voice code + stationery
      ride along on the share link, text/WhatsApp/email, and preview. */
   setTimeout(function(){
@@ -4424,7 +4446,207 @@ function appendAfterMake(){
     if(prev&&prev.src&&prev.src.indexOf('&v=')===-1)prev.src+=extra;
   },60);
 }
+
+/* ---- No-code pay trial (Gary, Dec 22 2026): VOICE CARD ONLY ----
+   Pay in the same tab -> Stripe -> silent unlock on pack.html -> back on
+   this exact card with draft + recording restored and balance showing.
+   The pack code still exists as the wallet, but the customer never sees
+   or types it. Other cards keep today's code flow untouched. */
+var DRAFT_KEY='lc_voice_draft_v1',PAID_KEY='lc_voice_paid_v1';
+var payBox=null,balPill=null,paidBanner=null,fundedCode='',knownBalance=null,noCodeInit=false;
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function lsSet(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}}
+function readDraft(){try{return JSON.parse(lsGet(DRAFT_KEY)||'null');}catch(e){return null;}}
+function idb(fn){
+  return new Promise(function(resolve){
+    if(!window.indexedDB){resolve(null);return;}
+    var req=indexedDB.open('lc-voice-draft',1);
+    req.onupgradeneeded=function(){req.result.createObjectStore('voice');};
+    req.onerror=function(){resolve(null);};
+    req.onsuccess=function(){
+      try{fn(req.result,resolve);}catch(e){resolve(null);}
+    };
+  });
+}
+function idbPut(){
+  return idb(function(db,resolve){
+    var tx=db.transaction('voice','readwrite');
+    if(blob)tx.objectStore('voice').put({blob:blob,dur:dur},'draft');
+    else tx.objectStore('voice').delete('draft');
+    tx.oncomplete=function(){resolve(true);};
+    tx.onerror=function(){resolve(null);};
+  });
+}
+function idbGet(){
+  return idb(function(db,resolve){
+    var rq=db.transaction('voice','readonly').objectStore('voice').get('draft');
+    rq.onsuccess=function(){resolve(rq.result||null);};
+    rq.onerror=function(){resolve(null);};
+  });
+}
+function selVal(sel,attr){var el=document.querySelector(sel);return el?el.getAttribute(attr):'';}
+function saveDraft(payIntent){
+  if(!landing)return Promise.resolve();
+  var prev=readDraft()||{};
+  var d={
+    ts:Date.now(),
+    payIntent:!!(payIntent||prev.payIntent),
+    returnUrl:location.origin+location.pathname+'?pick=voicecard#sendcard',
+    color:selVal('.lc-colorp.on','data-color')||'emerald',
+    paper:selVal('.nxstn-paper.on','data-paper')||'white',
+    font:selVal('.nxstn-font.on','data-font')||'cormorant',
+    anim:selVal('.lc-animp.on','data-anim')||'none',
+    to:(document.getElementById('lcTo')||{}).value||'',
+    from:(document.getElementById('lcFrom')||{}).value||'',
+    words:stn?stn.value:''
+  };
+  lsSet(DRAFT_KEY,JSON.stringify(d));
+  return idbPut();
+}
+function clearDraft(){
+  lsSet(DRAFT_KEY,null);lsSet(PAID_KEY,null);
+  idb(function(db,resolve){
+    var tx=db.transaction('voice','readwrite');
+    tx.objectStore('voice').delete('draft');
+    tx.oncomplete=function(){resolve(true);};tx.onerror=function(){resolve(null);};
+  });
+}
+function clickSel(sel){var el=document.querySelector(sel);if(el&&!el.classList.contains('on'))el.click();}
+function restoreDraft(){
+  var d=readDraft();
+  var paid=lsGet(PAID_KEY)==='1';
+  if(!d||(!d.payIntent&&!paid))return Promise.resolve(paid);
+  if(Date.now()-(d.ts||0)>7*24*3600*1000){clearDraft();return Promise.resolve(false);}
+  clickSel('.lc-colorp[data-color="'+d.color+'"]');
+  clickSel('.nxstn-paper[data-paper="'+d.paper+'"]');
+  clickSel('.nxstn-font[data-font="'+d.font+'"]');
+  clickSel('.lc-animp[data-anim="'+d.anim+'"]');
+  var to=document.getElementById('lcTo'),from=document.getElementById('lcFrom');
+  if(to&&d.to)to.value=d.to;
+  if(from&&d.from)from.value=d.from;
+  if(stn&&d.words){stn.value=d.words;if(line)line.value=d.words.trim().slice(0,600);}
+  paintEnv();
+  return idbGet().then(function(rec){
+    if(rec&&rec.blob&&!blob){
+      blob=rec.blob;dur=rec.dur||0;code=null;
+      recBtn.hidden=true;playBtn.hidden=false;redoBtn.hidden=false;
+      timeEl.textContent=fmt(dur);
+      say('✓ Your voice is recorded ('+Math.max(1,Math.round(dur))+' seconds). Hear it back, or record again.');
+    }
+    return paid;
+  });
+}
+function buildPay(flow){
+  if(payBox)return;
+  var pack=document.getElementById('lcPack');
+  if(!pack)return;
+  payBox=document.createElement('div');payBox.id='lcVoicePay';
+  payBox.innerHTML='<div id="lcVoicePaid" role="status"></div>'
+    +'<div id="lcVoiceBal" role="status"></div>'
+    +'<p class="vc-paynote">Pay once and you come right back to this card \u2014 your words and recording stay put. <b>No codes, no accounts.</b> Each card you send uses one. First Class cards are $1.50 each and aren\u2019t part of the bundles.</p>'
+    +'<div class="vc-paybtns" id="lcVoicePayBtns">'
+    +'<a class="vc-paybtn vc-pay1" href="https://buy.stripe.com/6oU00j68neLRf9NbpEbsc06">🎁 Personalize this card \u2014 $1</a>'
+    +'<a class="vc-paybtn vc-pay5" href="https://buy.stripe.com/fZucN52WbcDJgdR51gbsc07">★ Most popular \u2014 5 for $3</a>'
+    +'<a class="vc-paybtn vc-pay10" href="https://buy.stripe.com/7sYfZh54jdHNf9NdxMbsc0b">10 for $5</a>'
+    +'</div>';
+  flow.insertBefore(payBox,pack);
+  balPill=payBox.querySelector('#lcVoiceBal');
+  paidBanner=payBox.querySelector('#lcVoicePaid');
+  /* Tuck the legacy code field + old pay copy into a quiet disclosure.
+     The input itself stays wired to the existing pack gate. */
+  var details=document.createElement('details');
+  details.innerHTML='<summary>Already have a code?</summary>';
+  var label=pack.querySelector('label.lc-field');
+  if(label)details.appendChild(label);
+  Array.prototype.slice.call(pack.querySelectorAll('p')).forEach(function(p){
+    if(p.id!=='lcPackMsg')p.hidden=true;
+  });
+  payBox.appendChild(details);
+  var finder=document.createElement('p');
+  finder.style.cssText='font-size:14px;margin:8px 2px 0';
+  finder.innerHTML='<a href="pack.html" target="_blank" rel="noopener">Already paid on another phone? Unlock it here \u2192</a>';
+  details.appendChild(finder);
+  payBox.querySelectorAll('.vc-paybtn').forEach(function(a){
+    a.addEventListener('click',function(ev){
+      ev.preventDefault();
+      var href=a.href;
+      a.textContent='Saving your card…';
+      var done=false;
+      function go(){if(done)return;done=true;location.href=href;}
+      saveDraft(true).then(go,go);
+      setTimeout(go,900);
+    });
+  });
+  var input=document.getElementById('lcPackCode');
+  if(input)input.addEventListener('change',function(){
+    var c=(input.value||'').trim().toUpperCase();
+    if(c&&window.PackGate&&PackGate.addCode)PackGate.addCode(c);
+    setTimeout(function(){refreshBalance(false);},350);
+  });
+}
+function refreshBalance(paid){
+  if(!window.PackGate||!PackGate.balanceAll)return Promise.resolve(0);
+  return PackGate.balanceAll().then(function(r){
+    knownBalance=r.balance;
+    var funded=(r.codes||[]).filter(function(x){return x.balance>0;})[0];
+    fundedCode=funded?funded.code:'';
+    var input=document.getElementById('lcPackCode');
+    if(input&&fundedCode)input.value=fundedCode;
+    if(balPill){
+      if(r.balance>0){
+        balPill.textContent='🎁 '+r.balance+(r.balance===1?' card':' cards')+' left \u2014 Make & send uses 1';
+        balPill.classList.add('on');
+      }else balPill.classList.remove('on');
+    }
+    var btns=document.getElementById('lcVoicePayBtns');
+    if(btns)btns.style.display=r.balance>0?'none':'';
+    if(paid&&paidBanner){
+      paidBanner.textContent=r.balance>0
+        ?'✓ Paid \u2014 '+r.balance+(r.balance===1?' card':' cards')+' left. Your card is ready below.'
+        :'✓ Paid \u2014 your card is ready below.';
+      paidBanner.classList.add('on');
+    }
+    return r.balance;
+  }).catch(function(){return 0;});
+}
+function initNoCode(){
+  if(noCodeInit)return;noCodeInit=true;
+  /* Cross-domain unlock fragment: store silently, strip immediately. */
+  var m=(location.hash||'').match(/unlock=([^&]+)/);
+  if(m&&window.PackGate&&PackGate.addCode){
+    PackGate.addCode(decodeURIComponent(m[1]));
+    try{history.replaceState(null,'',location.pathname+location.search+'#sendcard');}catch(e){}
+  }
+  restoreDraft().then(function(paid){
+    return refreshBalance(paid);
+  }).then(function(){
+    if(lsGet(PAID_KEY)==='1')lsSet(PAID_KEY,null);
+  });
+  /* Friendly guard: Make with no balance points at the pay buttons in
+     plain words instead of the old type-your-code message. Document
+     capture runs ahead of the pack gate's button capture. */
+  document.addEventListener('click',function(ev){
+    if(!landing||!isVoice())return;
+    if(!ev.target.closest||!ev.target.closest('#lcMake'))return;
+    var hasCodes=window.PackGate&&PackGate.getCodes&&PackGate.getCodes().length>0;
+    if(hasCodes&&knownBalance===null)return; /* gate will verify */
+    if(knownBalance!==null&&knownBalance>0)return;
+    if(!hasCodes||knownBalance===0){
+      ev.stopPropagation();ev.preventDefault();
+      var msgEl=document.getElementById('lcPackMsg');
+      if(msgEl)msgEl.textContent='Tap 🎁 Personalize this card \u2014 $1 above. You pay, come right back here, then Make & send. No code to type.';
+      if(payBox)payBox.scrollIntoView({behavior:'smooth',block:'center'});
+    }
+  },true);
+  ['lcCopy','lcSms','lcWa','lcMail'].forEach(function(id){
+    var el=document.getElementById(id);
+    if(el)el.addEventListener('click',function(){
+      setTimeout(function(){refreshBalance(false);},1400);
+    },true);
+  });
+}
 refresh();
+
 })();
 </script>
 </body>
