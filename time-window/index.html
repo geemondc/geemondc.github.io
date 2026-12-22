@@ -15,14 +15,14 @@
 header{position:fixed;top:calc(env(safe-area-inset-top) + 72px);left:0;right:0;text-align:center;z-index:6;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.75)}
 header h1{font-size:clamp(24px,6vw,38px);font-weight:500;letter-spacing:.02em}
 header p{font-size:15px;opacity:.92;font-style:italic;margin-top:2px}
-#clock{white-space:nowrap;position:fixed;z-index:8;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;text-align:center;padding:.1em .3em;text-shadow:0 2px 16px rgba(0,0,0,.9),0 0 34px rgba(0,0,0,.55);line-height:1.12}
+#clock{white-space:nowrap;position:fixed;z-index:8;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;text-align:center;padding:.1em .3em;text-shadow:0 2px 16px rgba(0,0,0,.9),0 0 34px rgba(0,0,0,.55);line-height:1.12}
 #clock.moving{outline:3px solid #d9a441;outline-offset:3px;background:rgba(60,38,12,.72);cursor:grabbing;touch-action:none}
 #backBtn{display:none;width:100%;min-height:40px;background:#d9a441;color:#241610;font-weight:800;font-size:19px;border-radius:14px}
 #backBtn.show{display:flex}
-#hideClockBtn,#hideMenuBtn{background:transparent;color:#fdf6e9;border:1px solid rgba(253,246,233,.55)}
+#hideMenuBtn{background:transparent;color:#fdf6e9;border:1px solid rgba(253,246,233,.55)}
+#clockToggleBtn{position:fixed;z-index:11;display:none;align-items:center;justify-content:center;min-height:40px;padding:8px 16px;border-radius:999px;background:rgba(36,22,16,.85);color:#fdf6e9;border:1px solid rgba(217,164,65,.9);font:600 13.5px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.4);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:manipulation}
+#clockToggleBtn.show{display:flex}
 #showMenuBtn{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:10;display:none;min-height:36px;padding:6px 14px;border-radius:999px;background:rgba(36,22,16,.78);color:#fdf6e9;border:1px solid rgba(217,164,65,.85);font-size:13px;backdrop-filter:blur(6px)}
-#moveBtn{background:transparent;color:#fdf6e9;border:1px solid rgba(253,246,233,.55)}
-#moveBtn.on{background:#d9a441;color:#241610;font-weight:800;border-color:#d9a441}
 #clock .w{font-size:.30em;letter-spacing:.42em;text-indent:.42em;text-transform:uppercase;color:#fdf6e9;font-weight:600}
 #clock .t{font-weight:500;letter-spacing:.04em;line-height:1.05}
 #clock .d{font-size:.30em;letter-spacing:.14em;color:#fdf6e9;margin-top:.18em}
@@ -79,15 +79,16 @@ a.btn{background:#d9a441;color:#241610;font-weight:700}
 <div id="frame"></div>
 <header><h1>Lighthouse, at your hour</h1><p id="phase">morning light</p></header>
 <button id="beachBtn" type="button" aria-pressed="false" aria-label="Beach sound on or off">🌊 Beach sound</button>
-<div id="clock" role="timer" aria-label="Clock. Drag to move."><div class="w" id="clockDay"></div><div class="t" id="clockTime">--:--</div><div class="d" id="clockDate"></div></div>
+<div id="clock" role="timer" tabindex="0" aria-label="Clock. Drag to move it. Tap it for the hide button."><div class="w" id="clockDay"></div><div class="t" id="clockTime">--:--</div><div class="d" id="clockDate"></div></div>
+<button id="clockToggleBtn" type="button">Hide clock</button>
 <div id="controls">
   <div id="menuHandle">⠿ Drag menu anywhere, then Lock menu</div>
   <div class="row"><label for="size">Clock size</label><input id="size" type="range" min="34" max="72" value="44"><span id="hourLabel"></span></div>
   <div class="row"><label for="hour">Try an hour</label><input id="hour" type="range" min="0" max="23.99" step="0.05" value="9"></div>
   <button id="backBtn">↩ Back to real time</button>
-  <button id="freeBtn">🎁 Send today's free Advent window</button><div class="buttons"><button id="moveBtn">Move clock</button><button id="hideClockBtn">Hide clock</button><button id="hideMenuBtn">Hide menu</button><button id="moveMenuBtn">Move menu</button><button id="realBtn" class="on">● Real time</button>
+  <button id="freeBtn">🎁 Send today's free Advent window</button><div class="buttons"><button id="hideMenuBtn">Hide menu</button><button id="moveMenuBtn">Move menu</button><button id="realBtn" class="on">● Real time</button>
   <a class="btn" href="https://thelivingphotos.com/envelopes.html?pick=lighthouse#sendcard">🎁 Love this view? Personalize it — $1</a></div>
-  <div class="hint" id="hint">Clock is locked · tap Move clock to place it</div>
+  <div class="hint" id="hint">Drag the clock to move it · tap the clock to hide or show it</div>
 </div>
 <button id="showMenuBtn">Show menu</button>
 <div id="freeSheet" role="dialog" aria-modal="true" aria-labelledby="freeTitle">
@@ -166,32 +167,66 @@ function applyClock(){clock.style.fontSize=size+'px';$('size').value=size;
           clock.style.top=Math.min(pos.y,innerHeight-clock.offsetHeight-8)+'px';}
   else{clock.style.left='50%';clock.style.top='17%';clock.style.transform='translateX(-50%)';}}
 function save(){localStorage.setItem('tw-size',size);if(pos)localStorage.setItem('tw-pos',JSON.stringify(pos));}
-$('size').addEventListener('input',e=>{size=+e.target.value;applyClock();save();});
-// drag + pinch
+// pill follows the clock on resize/slider (positionPill defined below; hoisted function)
+$('size').addEventListener('input',e=>{size=+e.target.value;applyClock();save();if(typeof positionPill==='function')positionPill();});
+// click-and-move clock (Gary Dec 22): no lock/unlock. Drag the clock
+// itself to move it, pinch to resize. A tap (no drag) reveals a small
+// Hide clock pill under it; when hidden that pill stays as Show clock
+// in the same spot, so Move clock / Hide clock leave the menu entirely.
+let clockHidden=localStorage.getItem('tw-hide-clock')==='1';
+const clockToggle=$('clockToggleBtn');
+let pillTimer=0;
+function positionPill(){
+  if(clockHidden)return; // Show pill stays where the clock was
+  const r=clock.getBoundingClientRect();if(!r.width)return;
+  const w=clockToggle.offsetWidth||110,h=clockToggle.offsetHeight||40;
+  let x=r.left+r.width/2-w/2, y=r.bottom+8;
+  if(y+h>innerHeight-70)y=Math.max(8,r.top-h-8); // keep clear of bottom bar
+  x=Math.max(8,Math.min(innerWidth-w-8,x));
+  clockToggle.style.left=x+'px';clockToggle.style.top=y+'px';
+}
+function showPill(){
+  clockToggle.textContent=clockHidden?'Show clock':'Hide clock';
+  clockToggle.classList.add('show');positionPill();
+  clearTimeout(pillTimer);
+  if(!clockHidden)pillTimer=setTimeout(()=>clockToggle.classList.remove('show'),4000);
+}
+function hidePill(){if(!clockHidden){clearTimeout(pillTimer);clockToggle.classList.remove('show');}}
+clockToggle.addEventListener('pointerdown',e=>e.stopPropagation());
+clockToggle.addEventListener('click',()=>{
+  if(!clockHidden)positionPill(); // capture spot before clock vanishes
+  clockHidden=!clockHidden;applyHide();showPill();
+});
+clock.addEventListener('keydown',e=>{
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();clockToggle.classList.contains('show')?hidePill():showPill();}
+});
 const ptrs=new Map();let dragOff=null,pinchD=0,pinchSize=0;
-let moveMode=false;
-clock.addEventListener('pointerdown',e=>{if(!moveMode)return;e.preventDefault();clock.setPointerCapture(e.pointerId);
+let dragStart=null,dragMoved=false,maxPtrs=0;
+clock.addEventListener('pointerdown',e=>{if(clockHidden)return;e.preventDefault();
+  try{clock.setPointerCapture(e.pointerId);}catch(err){}
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  maxPtrs=Math.max(maxPtrs,ptrs.size);
   const r=clock.getBoundingClientRect();clock.style.transform='none';
   clock.style.left=r.left+'px';clock.style.top=r.top+'px';pos={x:r.left,y:r.top};
   dragOff={x:e.clientX-r.left,y:e.clientY-r.top};
-  if(ptrs.size===2){const p=[...ptrs.values()];pinchD=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);pinchSize=size;}});
-document.addEventListener('touchmove',e=>{if(moveMode)e.preventDefault();},{passive:false});
-clock.addEventListener('pointermove',e=>{if(!moveMode||!ptrs.has(e.pointerId))return;e.preventDefault();
+  if(ptrs.size===1){dragStart={x:e.clientX,y:e.clientY,t:Date.now()};dragMoved=false;}
+  if(ptrs.size===2){const p=[...ptrs.values()];pinchD=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);pinchSize=size;hidePill();}});
+document.addEventListener('touchmove',e=>{if(ptrs.size)e.preventDefault();},{passive:false});
+clock.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;e.preventDefault();
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===2){const p=[...ptrs.values()];const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
     if(pinchD) {size=Math.max(34,Math.min(72,pinchSize*d/pinchD));applyClock();} return;}
+  if(dragStart&&Math.hypot(e.clientX-dragStart.x,e.clientY-dragStart.y)>6){
+    if(!dragMoved){dragMoved=true;clock.classList.add('moving');hidePill();}}
+  if(!dragMoved)return;
   pos={x:Math.max(4,Math.min(innerWidth-clock.offsetWidth-4,e.clientX-dragOff.x)),
        y:Math.max(4,Math.min(innerHeight-clock.offsetHeight-4,e.clientY-dragOff.y))};
   clock.style.left=pos.x+'px';clock.style.top=pos.y+'px';});
-const endPtr=e=>{ptrs.delete(e.pointerId);save();};
+const endPtr=e=>{const wasTap=e.type==='pointerup'&&!dragMoved&&maxPtrs===1&&dragStart&&(Date.now()-dragStart.t)<600;
+  ptrs.delete(e.pointerId);
+  if(ptrs.size===0){clock.classList.remove('moving');save();maxPtrs=0;dragStart=null;
+    if(wasTap)clockToggle.classList.contains('show')?hidePill():showPill();}};
 clock.addEventListener('pointerup',endPtr);clock.addEventListener('pointercancel',endPtr);
-$('moveBtn').addEventListener('click',()=>{moveMode=!moveMode;
-  clock.classList.toggle('moving',moveMode);
-  $('moveBtn').textContent=moveMode?'🔒 Lock clock':'Move clock';
-  $('moveBtn').classList.toggle('on',moveMode);
-  $('hint').textContent=moveMode?'Drag the clock where you want it · pinch to resize · then Lock clock':'Clock is locked · tap Move clock to place it';
-  if(!moveMode){ptrs.clear();save();}});
 // time: real or demo scrub
 let demo=null;
 function fmt(h){let hh=Math.floor(h),mm=Math.floor((h-hh)*60);const ap=hh>=12?'PM':'AM';let h12=hh%12||12;
@@ -231,22 +266,23 @@ $('moveMenuBtn').addEventListener('click',()=>{menuMove=!menuMove;
   h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);})();
 applyMenuPos();addEventListener('resize',applyMenuPos);
 // hide clock / hide menu
-let clockHidden=localStorage.getItem('tw-hide-clock')==='1';
 let menuHidden=localStorage.getItem('tw-hide-menu')==='1';
 function applyHide(){
   clock.style.display=clockHidden?'none':'';
-  $('hideClockBtn').textContent=clockHidden?'Show clock':'Hide clock';
+  if(clockHidden)showPill(); // Show clock pill stays in the clock's spot
+  else if(clockToggle.classList.contains('show'))showPill();
   $('controls').style.display=menuHidden?'none':'grid';
   $('showMenuBtn').style.display=menuHidden?'flex':'none';
   localStorage.setItem('tw-hide-clock',clockHidden?'1':'0');
   localStorage.setItem('tw-hide-menu',menuHidden?'1':'0');
 }
-$('hideClockBtn').addEventListener('click',()=>{clockHidden=!clockHidden;applyHide();});
 $('hideMenuBtn').addEventListener('click',()=>{menuHidden=true;applyHide();});
 $('showMenuBtn').addEventListener('click',()=>{menuHidden=false;applyHide();});
+applyClock();
+if(clockHidden){showPill();positionPill();clockToggle.style.left=Math.max(8,Math.min(innerWidth-(clockToggle.offsetWidth||110)-8,(pos?pos.x+clock.offsetWidth/2:innerWidth/2)-(clockToggle.offsetWidth||110)/2))+'px';clockToggle.style.top=((pos?pos.y:innerHeight*0.17)+8)+'px';}
 applyHide();
-addEventListener('resize',applyClock);
-applyClock();tick();setInterval(tick,1000);
+addEventListener('resize',()=>{applyClock();positionPill();});
+tick();setInterval(tick,1000);
 // FORWARD-ONLY loop: film-hd.mp4 is a new 10s HD film (1248x704), not ping-pong.
 // Play the full 0->10s forward, crossfade-dissolve back to frame 0 with a
 // second copy. No backward motion ever.
@@ -434,7 +470,7 @@ function run(){
  if(size&&!size.closest('#belowBar')){var lab=document.querySelector('label[for="size"]');if(lab){lab.appendChild(size);bar.appendChild(lab);}else bar.appendChild(size);}
  /* any other fixed/absolute chrome button still floating on the picture */
  document.querySelectorAll('a,button').forEach(function(el){
-   if(el.closest('#belowBar,#kSounds,[id$="Panel"],[id$="panel"],.panel,#lpQrPanel,.grid,.shelf,.tabs,nav.lp-pagenav,header.topbar,form,.studio,#after .wish'))return;
+   if(el.closest('#belowBar,#clockToggleBtn,#kSounds,[id$="Panel"],[id$="panel"],.panel,#lpQrPanel,.grid,.shelf,.tabs,nav.lp-pagenav,header.topbar,form,.studio,#after .wish'))return;
    if(/seal/i.test(el.id+' '+el.className))return;
    var cs=getComputedStyle(el),r=el.getBoundingClientRect();
    if((cs.position==='fixed'||cs.position==='absolute')&&r.width>0&&r.height>0&&r.width<vw*0.92&&r.top<vh-62&&cs.display!=='none'&&cs.visibility!=='hidden'){
