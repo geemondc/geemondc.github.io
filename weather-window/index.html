@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>The Living Weather Window — Future Ready</title>
-<link rel="preload" as="image" href="night.webp"><link rel="preload" as="image" href="dawn.webp">
+<link rel="preload" as="image" href="night.webp?v=wwrain1223"><link rel="preload" as="image" href="dawn.webp?v=wwrain1223">
 <meta name="description" content="Sit in a living pixel window. Your city, your actual weather, your actual temperature — drag the day and watch the light change.">
 <style>
 *{box-sizing:border-box}html,body{margin:0;padding:0}
@@ -54,13 +54,13 @@ button:active{background:#f3e3bb}
 @media(prefers-reduced-motion:reduce){.stage img,.dim{transition:none}}
 </style></head><body>
 <div class="card"><div class="stage" id="stage" aria-label="Living pixel window over Positano. Drag sideways to travel through the day.">
-<img data-k="night" class="on" src="night.webp" alt="" fetchpriority="high">
-<img data-k="dawn" src="dawn.webp" alt="">
-<img data-k="morning" src="morning.webp" alt="">
-<img data-k="noon" src="noon.webp" alt="">
-<img data-k="golden" src="golden.webp" alt="">
-<img data-k="dusk" src="dusk.webp" alt="">
-<img data-k="rain" src="rain.webp" alt="Pixel Positano window in the rain">
+<img data-k="night" class="on" src="night.webp?v=wwrain1223" alt="" fetchpriority="high">
+<img data-k="dawn" src="dawn.webp?v=wwrain1223" alt="">
+<img data-k="morning" src="morning.webp?v=wwrain1223" alt="">
+<img data-k="noon" src="noon.webp?v=wwrain1223" alt="">
+<img data-k="golden" src="golden.webp?v=wwrain1223" alt="">
+<img data-k="dusk" src="dusk.webp?v=wwrain1223" alt="">
+<img data-k="rain" src="rain.webp?v=wwrain1223" alt="Pixel Positano window in the rain">
 <canvas class="fx" id="fx"></canvas><div class="dim" id="dim"></div>
 <div class="overlay"><div class="ov-left"><div class="ov-city" id="city">IN YOUR CITY</div><div class="ov-cond" id="cond">looking out your window…</div></div><div class="ov-temp loading" id="temp">—°</div></div>
 <div class="timeline"><div class="hourlab" id="hourlab"></div><div class="bars" id="bars" aria-hidden="true"><div class="marker" id="marker"></div></div>
@@ -84,7 +84,7 @@ button:active{background:#f3e3bb}
 </div>
 <div class="foot">
 <div class="brand">THE LIVING PHOTOS</div>
-<div>created by <a href="../future-ready/" target="_blank" rel="noopener">Future Ready</a> · weather by Open-Meteo</div>
+<div>created by <a href="../future-ready/" target="_blank" rel="noopener">Future Ready</a> · weather by Open-Meteo · v2</div>
 <div><a href="../all-windows/">Return to All the Windows</a></div>
 </div>
 <script>
@@ -92,11 +92,11 @@ button:active{background:#f3e3bb}
 "use strict";
 var $=function(id){return document.getElementById(id)};
 var imgs={};document.querySelectorAll('.stage img').forEach(function(i){imgs[i.dataset.k]=i});
-var state={name:null,lat:null,lon:null,tz:null,hourly:null,sunrise:6.2,sunset:19.8,hour:12,target:12,following:true};
+var state={name:null,lat:null,lon:null,tz:null,hourly:null,weatherError:false,sunrise:6.2,sunset:19.8,hour:12,target:12,following:true};
 var reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function codeInfo(c,h){
  if(c===0)return{label:(h<5||h>=21)?'Clear night':(h<8?'Morning sun':'Sunny'),kind:'clear'};
- if(c===1)return{label:'Mostly sunny',kind:'clear'};
+ if(c===1)return{label:(h<5||h>=21)?'Mostly clear':'Mostly sunny',kind:'clear'};
  if(c===2)return{label:'Partly cloudy',kind:'cloud'};
  if(c===3)return{label:'Cloudy',kind:'cloud'};
  if(c===45||c===48)return{label:(h<10?'Morning mist':'Fog'),kind:'fog'};
@@ -117,7 +117,12 @@ function effectiveInfo(c,h,idx){
   var prob=state.hourly.prob?state.hourly.prob[idx]:null;
   var precip=state.hourly.precip?state.hourly.precip[idx]:null;
   var cloud=state.hourly.cloud?state.hourly.cloud[idx]:null;
-  if(prob!==null&&prob!==undefined&&prob<30&&(precip===null||precip===undefined||precip<0.1)){
+  /* Gary's rule: it only rains/snows when the weather report says so.
+     A rain code alone is not enough — precipitation probability must be
+     at least 50%. Only if probability is missing may a forecast amount
+     of 0.5mm or more confirm it. Otherwise: clouds or clear, never rain art. */
+  var confirmed=(prob!==null&&prob!==undefined)?(prob>=50):(precip!==null&&precip!==undefined&&precip>=0.5);
+  if(!confirmed){
    if(cloud!==null&&cloud!==undefined&&cloud>=70)return{label:'Cloudy',kind:'cloud'};
    if(cloud!==null&&cloud!==undefined&&cloud>=30)return{label:'Partly cloudy',kind:'cloud'};
    return{label:(h<5||h>=21)?'Clear night':'Mostly clear',kind:'clear'};
@@ -171,7 +176,7 @@ function render(){
  if(state.hourly){t=state.hourly.temp[idx];c=state.hourly.code[idx]}
  var info=state.hourly?effectiveInfo(c,h,idx):{label:'',kind:'clear'};
  var tp=$('temp');tp.textContent=(t===null||t===undefined)?'—°':Math.round(t)+'°';tp.classList.toggle('loading',t===null||t===undefined);
- $('cond').textContent=state.hourly?info.label:'looking out your window…';
+ $('cond').textContent=state.hourly?info.label:(state.weatherError?'Weather unavailable — try again':'looking out your window…');
  $('clock').textContent=fmtHour(h)+(state.following?' · now':'');
  var bars=$('bars').querySelectorAll('i');
  for(var i=0;i<bars.length;i++)bars[i].classList.toggle('sel',i===idx);
@@ -208,17 +213,17 @@ function loadWeather(){
  '&hourly=temperature_2m,weather_code,precipitation_probability,precipitation,cloud_cover&daily=sunrise,sunset&timezone=auto&forecast_days=1&temperature_unit=fahrenheit';
  fetch(url).then(function(r){if(!r.ok)throw new Error('weather '+r.status);return r.json()}).then(function(d){if(!d.hourly||!d.hourly.temperature_2m||!d.hourly.weather_code)throw new Error('weather shape');
   state.tz=d.timezone;
-  state.hourly={temp:d.hourly.temperature_2m,code:d.hourly.weather_code,prob:d.hourly.precipitation_probability,precip:d.hourly.precipitation,cloud:d.hourly.cloud_cover};$('retryBtn').style.display='none';
+  state.weatherError=false;state.hourly={temp:d.hourly.temperature_2m,code:d.hourly.weather_code,prob:d.hourly.precipitation_probability,precip:d.hourly.precipitation,cloud:d.hourly.cloud_cover};$('retryBtn').style.display='none';
   var sr=parseHM(d.daily&&d.daily.sunrise&&d.daily.sunrise[0]),ss=parseHM(d.daily&&d.daily.sunset&&d.daily.sunset[0]);
   if(sr!==null)state.sunrise=sr;if(ss!==null)state.sunset=ss;
   $('city').textContent='IN '+(state.name||'YOUR CITY').toUpperCase();
   buildBars();
   if(state.following){state.hour=cityNowHour();state.target=state.hour}
   render();
- }).catch(function(){state.hourly=null;$('cond').textContent='Weather unavailable — try again';$('retryBtn').style.display='';buildBars();render();$('cond').textContent='Weather unavailable — try again'});
+ }).catch(function(){state.hourly=null;state.weatherError=true;$('cond').textContent='Weather unavailable — try again';$('retryBtn').style.display='';buildBars();render();$('cond').textContent='Weather unavailable — try again'});
 }
 function setCity(name,lat,lon,save){
- state.name=name;state.lat=lat;state.lon=lon;state.following=true;state.hourly=null;$('city').textContent='IN '+name.toUpperCase();$('cond').textContent='looking out your window…';$('retryBtn').style.display='none';buildBars();render();$('cond').textContent='looking out your window…';
+ state.name=name;state.lat=lat;state.lon=lon;state.following=true;state.hourly=null;state.weatherError=false;$('city').textContent='IN '+name.toUpperCase();$('cond').textContent='looking out your window…';$('retryBtn').style.display='none';buildBars();render();$('cond').textContent='looking out your window…';
  if(save){try{localStorage.setItem('weatherWindowCity',JSON.stringify({name:name,lat:lat,lon:lon}))}catch(e){}}
  $('search').classList.remove('show');loadWeather();
 }
