@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Living Weather Window — Future Ready</title>
+<meta name="description" content="Sit in a living pixel window. Your city, your actual weather, your actual temperature — drag the day and watch the light change.">
+<style>
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:#f7efe0;color:#3b2f23;font-family:Georgia,'Times New Roman',serif;min-height:100svh;display:flex;flex-direction:column;align-items:center}
+.card{width:min(1100px,96vw);margin-top:14px;border-radius:26px;overflow:hidden;box-shadow:0 18px 50px rgba(80,55,15,.35),0 0 0 3px #d9b96a;background:#1b2a4a}
+.stage{position:relative;width:100%;aspect-ratio:16/10;max-height:66svh;overflow:hidden;background:#1b2a4a;touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .55s ease;pointer-events:none}
+.stage img.on{opacity:1}
+canvas.fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.dim{position:absolute;inset:0;background:#5b6b82;opacity:0;transition:opacity .55s;pointer-events:none}
+.bar{width:min(1100px,96vw);padding:6px 10px 4px;text-align:center}
+.overlay{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:16px 20px;pointer-events:none;z-index:5;text-shadow:0 2px 10px rgba(10,20,40,.55),0 1px 2px rgba(10,20,40,.8)}
+.ov-left{text-align:left;color:#fff}
+.ov-city{letter-spacing:.14em;font-size:clamp(17px,4.2vw,30px);font-weight:700;text-transform:uppercase}
+.ov-cond{font-size:clamp(15px,3.6vw,24px);font-style:italic;margin-top:2px}
+.ov-temp{font-family:'Courier New',monospace;font-weight:900;font-size:clamp(56px,13vw,118px);line-height:.95;color:#fff;letter-spacing:-.04em}
+.timeline{position:absolute;left:0;right:0;bottom:0;padding:26px 18px 10px;z-index:5;background:linear-gradient(transparent,rgba(10,18,36,.55));pointer-events:none}
+.timeline .bars{margin:0}
+.timeline .marks{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.7);margin-top:3px}
+.hourlab{position:absolute;bottom:74px;transform:translateX(-50%);color:#fff;font-size:14px;font-weight:700;text-shadow:0 1px 5px rgba(0,0,0,.8);white-space:nowrap}
+.city{letter-spacing:.22em;font-size:clamp(15px,3.4vw,24px);font-weight:700;color:#6b5320;text-transform:uppercase}
+.row{display:flex;align-items:baseline;justify-content:center;gap:16px;flex-wrap:wrap;margin-top:2px}
+.temp{font-size:clamp(58px,14vw,104px);line-height:1;font-weight:700;color:#2e2418}
+.cond{font-size:clamp(17px,4vw,26px);font-style:italic;color:#7a5c2e}
+.clock{font-size:clamp(14px,3.4vw,19px);color:#8a7350}
+.bars{position:relative;display:flex;align-items:flex-end;gap:2px;height:44px;margin:12px 2px 0}
+.marker{position:absolute;bottom:30px;width:20px;height:20px;margin-left:-10px;background:#f4d98c;border:3px solid #fff;border-radius:50%;transition:left .12s linear;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.marker.rain{background:#6db3e8;border-radius:50% 50% 50% 6px;transform:rotate(-45deg)}
+.marker.moon{background:#2c3e63;color:#ffe9a8;display:flex;align-items:center;justify-content:center;font-size:12px}
+.bars i{flex:1;background:rgba(255,255,255,.85);border-radius:3px 3px 0 0;min-height:4px;opacity:.5}
+.bars i.sel{opacity:1;background:#f4d98c;outline:1px solid #fff}
+input[type=range]{width:100%;accent-color:#b98a2e;height:34px;margin:2px 0 0;cursor:pointer}
+.marks{display:flex;justify-content:space-between;font-size:12px;color:#8a7350;letter-spacing:.08em}
+.controls{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px 0 2px}
+button{font-family:inherit;font-size:16px;padding:8px 20px;border-radius:999px;border:1px solid #c49a3f;background:#fff8ea;color:#6b5320;cursor:pointer}
+button:active{background:#f3e3bb}
+.search{display:none;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+.search.show{display:flex}
+.search input{font-family:inherit;font-size:16px;padding:8px 14px;border-radius:999px;border:1px solid #c9b083;background:#fffdf6;width:min(280px,70vw)}
+.results{width:100%;text-align:center}
+.results button{margin:3px;font-size:14px;padding:6px 14px}
+.title{font-size:clamp(20px,4.6vw,30px);margin:10px 0 0;color:#4a3a22}
+.sub{font-style:italic;color:#8a7350;margin:2px 0 0;font-size:15px}
+.foot{padding:10px 16px 22px;text-align:center;font-size:13px;color:#8a7350;line-height:1.7}
+.foot a{color:#6b5320}
+.brand{letter-spacing:.28em;font-weight:700;color:#6b5320;font-size:14px}
+@media(max-width:640px){.stage{max-height:52svh}.bar{padding-top:8px}}
+@media(prefers-reduced-motion:reduce){.stage img,.dim{transition:none}}
+</style></head><body>
+<div class="card"><div class="stage" id="stage" aria-label="Living pixel window over Positano. Drag sideways to travel through the day.">
+<img data-k="night" src="night.webp" alt="">
+<img data-k="dawn" src="dawn.webp" alt="">
+<img data-k="morning" src="morning.webp" alt="">
+<img data-k="noon" src="noon.webp" alt="">
+<img data-k="golden" src="golden.webp" alt="">
+<img data-k="dusk" src="dusk.webp" alt="">
+<img data-k="rain" src="rain.webp" alt="Pixel Positano window in the rain">
+<canvas class="fx" id="fx"></canvas><div class="dim" id="dim"></div>
+<div class="overlay"><div class="ov-left"><div class="ov-city" id="city">IN YOUR CITY</div><div class="ov-cond" id="cond">looking out your window…</div></div><div class="ov-temp" id="temp">--°</div></div>
+<div class="timeline"><div class="hourlab" id="hourlab"></div><div class="bars" id="bars" aria-hidden="true"><div class="marker" id="marker"></div></div>
+<div class="marks"><span>12 am</span><span>6 am</span><span>Noon</span><span>6 pm</span><span>12 am</span></div></div>
+</div></div>
+<div class="bar">
+<div class="clock" id="clock"></div>
+<input type="range" id="slider" min="0" max="23.99" step="0.05" value="12" aria-label="Time of day">
+<div class="controls">
+<button id="nowBtn" type="button">Now</button>
+<button id="cityBtn" type="button">Choose your city</button>
+</div>
+<div class="search" id="search">
+<input id="q" type="text" placeholder="Type your city…" autocomplete="off" aria-label="City name">
+<button id="go" type="button">Find</button>
+<div class="results" id="results"></div>
+</div>
+<div class="title">The Living Weather Window</div>
+<div class="sub">Your city. Your actual weather. Drag the day and sit a while.</div>
+</div>
+<div class="foot">
+<div class="brand">THE LIVING PHOTOS</div>
+<div>created by <a href="../future-ready/" target="_blank" rel="noopener">Future Ready</a> · weather by Open-Meteo</div>
+<div><a href="../all-windows/">Return to All the Windows</a></div>
+</div>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var imgs={};document.querySelectorAll('.stage img').forEach(function(i){imgs[i.dataset.k]=i});
+var state={name:null,lat:null,lon:null,tz:null,hourly:null,sunrise:6.2,sunset:19.8,hour:12,target:12,following:true};
+var reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function codeInfo(c,h){
+ if(c===0)return{label:(h<5||h>=21)?'Clear night':(h<8?'Morning sun':'Sunny'),kind:'clear'};
+ if(c===1)return{label:'Mostly sunny',kind:'clear'};
+ if(c===2)return{label:'Partly cloudy',kind:'cloud'};
+ if(c===3)return{label:'Cloudy',kind:'cloud'};
+ if(c===45||c===48)return{label:(h<10?'Morning mist':'Fog'),kind:'fog'};
+ if(c>=51&&c<=57)return{label:'Drizzle',kind:'rain',i:.35};
+ if(c===61||c===80)return{label:'Light rain',kind:'rain',i:.5};
+ if(c===63||c===81)return{label:'Rain',kind:'rain',i:.75};
+ if(c===65||c===82)return{label:'Heavy rain',kind:'rain',i:1};
+ if(c===66||c===67)return{label:'Freezing rain',kind:'rain',i:.7};
+ if(c>=71&&c<=77)return{label:'Snow',kind:'snow',i:.7};
+ if(c===85)return{label:'Snow showers',kind:'snow',i:.6};
+ if(c===86)return{label:'Heavy snow',kind:'snow',i:1};
+ if(c>=95)return{label:'Thunderstorm',kind:'rain',i:1};
+ return{label:'Fair',kind:'clear'};
+}
+function lightKey(h){
+ var sr=state.sunrise,ss=state.sunset,mid=(sr+ss)/2;
+ if(h<sr-0.7||h>=ss+1.1)return'night';
+ if(h<sr+0.9)return'dawn';
+ if(h<mid-1.6)return'morning';
+ if(h<ss-2.2)return'noon';
+ if(h<ss-0.35)return'golden';
+ return'dusk';
+}
+function fmtHour(h){
+ var hh=Math.floor(h)%24,m=Math.round((h-Math.floor(h))*60);if(m===60){m=0;hh=(hh+1)%24}
+ var ap=hh<12?'am':'pm',d=hh%12;if(d===0)d=12;
+ return d+(m?':'+(m<10?'0':'')+m:'')+' '+ap;
+}
+function show(k,filter){
+ Object.keys(imgs).forEach(function(key){imgs[key].classList.toggle('on',key===k)});
+ imgs[k].style.filter=filter||'';
+}
+var fx=$('fx'),ctx=fx.getContext('2d'),particles=[],fxKind=null,fxI=0,raf=null;
+function sizeFx(){var r=$('stage').getBoundingClientRect();fx.width=r.width;fx.height=r.height}
+addEventListener('resize',sizeFx);
+function setFx(kind,inten){
+ fxKind=kind;fxI=inten||0;particles=[];sizeFx();
+ if(reduced||!kind||kind==='clear'||kind==='cloud'){ctx.clearRect(0,0,fx.width,fx.height);if(raf)cancelAnimationFrame(raf);raf=null;return}
+ var n=kind==='rain'?Math.round(90*fxI+30):kind==='snow'?Math.round(70*fxI+25):26;
+ for(var i=0;i<n;i++)particles.push({x:Math.random()*fx.width,y:Math.random()*fx.height,s:.6+Math.random(),o:.25+Math.random()*.55});
+ if(!raf)tick();
+}
+function tick(){
+ raf=requestAnimationFrame(tick);
+ ctx.clearRect(0,0,fx.width,fx.height);
+ if(fxKind==='rain'){ctx.strokeStyle='rgba(200,220,240,.75)';ctx.lineWidth=1.4;ctx.beginPath();
+  particles.forEach(function(p){ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-3,p.y+13*p.s);p.y+=9*p.s;p.x-=1.6;if(p.y>fx.height){p.y=-14;p.x=Math.random()*fx.width}});
+  ctx.stroke();}
+ else if(fxKind==='snow'){ctx.fillStyle='rgba(255,255,255,.9)';
+  particles.forEach(function(p){ctx.globalAlpha=p.o;ctx.fillRect(p.x,p.y,3,3);p.y+=1.1*p.s;p.x+=Math.sin(p.y/28)*.5;if(p.y>fx.height){p.y=-4;p.x=Math.random()*fx.width}});
+  ctx.globalAlpha=1;}
+ else if(fxKind==='fog'){particles.forEach(function(p){var g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,120*p.s);g.addColorStop(0,'rgba(235,238,240,'+(.16*p.o)+')');g.addColorStop(1,'rgba(235,238,240,0)');ctx.fillStyle=g;ctx.fillRect(p.x-140,p.y-60,280,120);p.x+=.35*p.s;if(p.x>fx.width+140)p.x=-140});}
+}
+function render(){
+ var h=state.hour,idx=Math.min(23,Math.max(0,Math.floor(h)));
+ var t=null,c=0;
+ if(state.hourly){t=state.hourly.temp[idx];c=state.hourly.code[idx]}
+ var info=codeInfo(c,h);
+ $('temp').textContent=(t===null||t===undefined)?'--°':Math.round(t)+'°';
+ $('cond').textContent=state.hourly?info.label:'looking out your window…';
+ $('clock').textContent=fmtHour(h)+(state.following?' · now':'');
+ var bars=$('bars').children;
+ for(var i=0;i<bars.length;i++)bars[i].classList.toggle('sel',i===idx);
+ var lk=lightKey(h);
+ if(info.kind==='rain'&&state.hourly){
+   var dark=(lk==='night')?'brightness(.52) saturate(.85)':(lk==='dusk'||lk==='dawn')?'brightness(.78)':'';
+   show('rain',dark);setFx('rain',info.i||.7);$('dim').style.opacity=0;
+ }else{
+   show(lk);$('dim').style.opacity=(info.kind==='cloud'&&state.hourly)?.16:0;
+   setFx(state.hourly?info.kind:null,info.i||.7);
+ }
+ $('slider').value=h;
+ var mk=$('marker');if(mk){mk.style.left=(h/24*100)+'%';var night=(lk==='night');mk.className='marker'+(info.kind==='rain'?' rain':night?' moon':'');mk.textContent=night&&info.kind!=='rain'?'☾':'';var hl=$('hourlab');if(hl){hl.style.left=(h/24*100)+'%';hl.textContent=fmtHour(h)}}
+}
+function buildBars(){
+ var b=$('bars');b.querySelectorAll('i').forEach(function(e){e.remove()});
+ var temps=state.hourly?state.hourly.temp:[];
+ var mn=Math.min.apply(null,temps.concat([0])),mx=Math.max.apply(null,temps.concat([1]));
+ for(var i=0;i<24;i++){var el=document.createElement('i');
+  var v=temps[i];el.style.height=(v===undefined?10:8+26*((v-mn)/Math.max(1,mx-mn)))+'px';
+  b.appendChild(el)}
+}
+function cityNowHour(){
+ try{
+  var parts=new Intl.DateTimeFormat('en-US',{timeZone:state.tz||undefined,hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date());
+  var hh=0,mm=0;parts.forEach(function(p){if(p.type==='hour')hh=+p.value%24;if(p.type==='minute')mm=+p.value});
+  return hh+mm/60;
+ }catch(e){var d=new Date();return d.getHours()+d.getMinutes()/60}
+}
+function parseHM(s){if(!s)return null;var t=s.split('T')[1]||s;var p=t.split(':');return(+p[0])+(+p[1])/60}
+function loadWeather(){
+ if(state.lat===null)return;
+ var url='https://api.open-meteo.com/v1/forecast?latitude='+state.lat+'&longitude='+state.lon+
+ '&hourly=temperature_2m,weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=1&temperature_unit=fahrenheit';
+ fetch(url).then(function(r){return r.json()}).then(function(d){
+  state.tz=d.timezone;
+  state.hourly={temp:d.hourly.temperature_2m,code:d.hourly.weather_code};
+  var sr=parseHM(d.daily&&d.daily.sunrise&&d.daily.sunrise[0]),ss=parseHM(d.daily&&d.daily.sunset&&d.daily.sunset[0]);
+  if(sr!==null)state.sunrise=sr;if(ss!==null)state.sunset=ss;
+  $('city').textContent='IN '+(state.name||'YOUR CITY').toUpperCase();
+  buildBars();
+  if(state.following){state.hour=cityNowHour();state.target=state.hour}
+  render();
+ }).catch(function(){$('cond').textContent='weather is shy right now — drag the day anyway';buildBars();render()});
+}
+function setCity(name,lat,lon,save){
+ state.name=name;state.lat=lat;state.lon=lon;state.following=true;
+ if(save){try{localStorage.setItem('weatherWindowCity',JSON.stringify({name:name,lat:lat,lon:lon}))}catch(e){}}
+ $('search').classList.remove('show');loadWeather();
+}
+function openSearch(){$('search').classList.add('show');$('q').focus()}
+$('cityBtn').addEventListener('click',openSearch);
+function findCity(){
+ var q=$('q').value.trim();if(!q)return;
+ fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=6&language=en&format=json')
+ .then(function(r){return r.json()}).then(function(d){
+  var res=$('results');res.innerHTML='';
+  (d.results||[]).forEach(function(r){
+   var b=document.createElement('button');b.type='button';
+   b.textContent=r.name+(r.admin1?', '+r.admin1:'')+(r.country?', '+r.country:'');
+   b.addEventListener('click',function(){setCity(r.name,r.latitude,r.longitude,true)});
+   res.appendChild(b);
+  });
+  if(!d.results||!d.results.length)res.textContent='No city found — try another spelling.';
+ }).catch(function(){$('results').textContent='City search is shy right now.'});
+}
+$('go').addEventListener('click',findCity);
+$('q').addEventListener('keydown',function(e){if(e.key==='Enter')findCity()});
+$('nowBtn').addEventListener('click',function(){state.following=true;springTo(cityNowHour())});
+$('slider').addEventListener('input',function(e){state.following=false;springTo(+e.target.value)});
+var drag=null;
+var stage=$('stage');
+stage.addEventListener('pointerdown',function(e){drag={x:e.clientX,h:state.hour}});
+stage.addEventListener('pointermove',function(e){
+ if(!drag)return;var dx=e.clientX-drag.x;
+ if(Math.abs(dx)>6){state.following=false;springTo(Math.min(23.99,Math.max(0,drag.h+dx/28)))}
+});
+['pointerup','pointercancel','pointerleave'].forEach(function(ev){stage.addEventListener(ev,function(){drag=null})});
+setInterval(function(){if(state.following){state.hour=cityNowHour();state.target=state.hour;render()}},60000);
+var springRaf=null;
+function springTo(t){state.target=t;
+ if(reduced){state.hour=t;render();return}
+ if(springRaf)return;
+ var vel=0,last=performance.now();
+ function step(now){var dt=Math.min(50,now-last);last=now;
+  var k=0.012,c=0.22; /* critically-damped-ish spring, printed-animation feel */
+  vel+=(state.target-state.hour)*k*dt-vel*c*(dt/16);
+  state.hour+=vel*(dt/16);
+  if(Math.abs(state.target-state.hour)<0.01&&Math.abs(vel)<0.01){state.hour=state.target;render();springRaf=null;return}
+  render();springRaf=requestAnimationFrame(step)}
+ springRaf=requestAnimationFrame(step)}
+/* boot */
+buildBars();state.hour=cityNowHour();state.target=state.hour;render();
+var saved=null;try{saved=JSON.parse(localStorage.getItem('weatherWindowCity')||'null')}catch(e){}
+if(saved&&saved.name){setCity(saved.name,saved.lat,saved.lon,false)}
+else if(navigator.geolocation){
+ navigator.geolocation.getCurrentPosition(function(pos){
+  var lat=pos.coords.latitude,lon=pos.coords.longitude;
+  fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude='+lat+'&longitude='+lon+'&localityLanguage=en')
+  .then(function(r){return r.json()})
+  .then(function(d){setCity(d.city||d.locality||'Your City',lat,lon,false)})
+  .catch(function(){setCity('Your City',lat,lon,false)});
+ },function(){openSearch();$('cond').textContent='choose your city and sit a while';},
+ {timeout:8000,maximumAge:600000});
+}else{openSearch()}
+window.__weatherWindow={state:state,setCity:setCity,render:render};
+})();
+</script></body></html>
