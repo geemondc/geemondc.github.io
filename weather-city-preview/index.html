@@ -14,8 +14,8 @@ body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-syste
 main{max-width:520px;margin:0 auto;padding:env(safe-area-inset-top) 0 24px}
 h1{font:600 20px/1.2 Georgia,"Times New Roman",serif;padding:12px 16px 10px}
 #stage{display:flex;flex-direction:column;background:var(--bg)}
-#pic{position:relative;height:56vh;height:56svh;min-height:300px;overflow:hidden}
-canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:ew-resize}
+#pic{position:relative;height:56vh;height:56svh;min-height:300px;overflow:hidden;touch-action:none}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 canvas:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
 #read{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px 4px}
 #temp{font:700 52px/1 Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -23,8 +23,12 @@ canvas:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
 #city{font-weight:700;overflow-wrap:anywhere}
 #cond,#when{color:var(--soft);font-size:14px}
 #when{color:var(--gold)}
-#scrub{padding:2px 16px 8px}
-input[type=range]{width:100%;height:36px;accent-color:var(--gold)}
+#scrub{padding:2px 16px 10px;touch-action:none}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:52px;margin:0;background:transparent;accent-color:var(--gold);cursor:pointer;touch-action:none}
+input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:999px;background:linear-gradient(90deg,#31465e,#f2c46d)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:38px;height:38px;margin-top:-13px;border-radius:50%;background:var(--gold);border:3px solid #14202e;box-shadow:0 2px 10px rgba(0,0,0,.55)}
+input[type=range]::-moz-range-track{height:12px;border-radius:999px;background:linear-gradient(90deg,#31465e,#f2c46d)}
+input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;background:var(--gold);border:3px solid #14202e;box-shadow:0 2px 10px rgba(0,0,0,.55)}
 #ends{display:flex;justify-content:space-between;font-size:12px;color:var(--soft)}
 section{padding:8px 16px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
@@ -719,21 +723,24 @@ range.addEventListener("input",()=>setPos(+range.value));
 let drag=null;
 canvas.addEventListener("pointerdown",e=>{
   if(e.button>0) return;
-  drag={x:e.clientX,y:e.clientY,pos,moved:false,id:e.pointerId};
+  drag={x:e.clientX,y:e.clientY,pos,moved:false,id:e.pointerId,t:Date.now()};
   try{canvas.setPointerCapture(e.pointerId)}catch(err){}
 });
 canvas.addEventListener("pointermove",e=>{
   if(!drag||e.pointerId!==drag.id) return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-  if(!drag.moved&&Math.hypot(dx,dy)<10) return;
-  drag.moved=true;
+  if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*0.7) drag.moved=true;
+  if(!drag.moved) return;
+  e.preventDefault();
   setPos(drag.pos+dx/(W*.95)*30);
 });
 canvas.addEventListener("pointerup",e=>{
-  if(drag&&!drag.moved) toggleFull();
-  drag=null;
+  if(!drag||e.pointerId!==drag.id) return;
+  const wasDrag=drag.moved,dt=Date.now()-drag.t;drag=null;
+  try{canvas.releasePointerCapture(e.pointerId)}catch(err){}
+  if(!wasDrag&&dt<=600) toggleFull();
 });
-canvas.addEventListener("pointercancel",()=>drag=null);
+canvas.addEventListener("pointercancel",e=>{if(drag&&e.pointerId===drag.id)drag=null});
 canvas.addEventListener("keydown",e=>{
   if(e.key==="ArrowLeft"){setPos(pos-1);e.preventDefault()}
   else if(e.key==="ArrowRight"){setPos(pos+1);e.preventDefault()}
