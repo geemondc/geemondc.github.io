@@ -509,7 +509,7 @@ $("introKid").onclick=()=>setKid(!kidOn,false);
   $("kidSpeed").addEventListener("input",e=>{kidSpeedVal=+e.target.value;store.set("sdSky3dKidSpeed",kidSpeedVal)});
   $("kidSpeed").addEventListener("pointerdown",e=>e.stopPropagation())})();
 cv.addEventListener("pointerdown",e=>{e.preventDefault();if($("app").classList.contains("clean"))eyeTap={x:e.clientX,y:e.clientY};
-  if(e.pointerType==="mouse"){mouseGas=true;return}try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  if(e.pointerType==="mouse"){if(e.button===0)mouseGas=true;return}try{cv.setPointerCapture(e.pointerId)}catch(_){}
   touches.add(e.pointerId);if(!steer)steer={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY}});
 cv.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"){const r=cv.getBoundingClientRect();mouse={x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2};return}
   if(steer&&e.pointerId===steer.id){steer.x=e.clientX;steer.y=e.clientY;if(Math.hypot(steer.x-steer.x0,steer.y-steer.y0)>20)dragged=true}});
@@ -533,7 +533,7 @@ function update(dt){
   else if(mouse&&!hands){const dz=v=>Math.abs(v)<.14?0:v;sx=dz(mouse.x);sy=dz(mouse.y);hands=!!(sx||sy||mouseGas)}
   if(!kidOn&&(touches.size>1||mouseGas)){push=1.6;hands=true}
   S.idle=hands?0:S.idle+dt;
-  let wt=sx*.55,wc=sy*(sy<0?22:16),ws=kidOn?12+kidSpeedVal/100*20:16+push*10;
+  let wt=sx*.55,wc=sy*(sy<0?22:16),ws=kidOn?12+kidSpeedVal/100*20:mouseGas?36:16+push*10; /* desktop: hold LEFT mouse = accelerator */
   if(S.idle>2.5){const dir=Math.cos(S.yaw)>=0?1:-1,tz=S.z+110*dir,want=Math.atan2(P.path(tz)-S.x,tz-S.z),d=Math.atan2(Math.sin(want-S.yaw),Math.cos(want-S.yaw));
     wt=clamp(-d*.7,-.3,.3);wc=clamp((P.start[1]-S.y)*.2,-5,5)}
   const k=1-Math.exp(-dt*2.2);S.turn=lerp(S.turn,wt,k);S.climb=lerp(S.climb,wc,k);S.speed=lerp(S.speed,ws*(P.uw?.65:1),k*.5);
@@ -766,7 +766,7 @@ function frame(now){
   if(dt>.03&&sharp>1){if(++slow>90){sharp=Math.max(1,sharp-.25);slow=0}}else if(slow>0)slow--;
   if(S.edge)$("hint").textContent=S.edge;
   else if(now<noteUntil)$("hint").textContent=note;
-  else{const t=kidOn?(kidSteer.active?"Let go and it flies itself":S.idle>2.5?"Flying itself · push the orange ball":"Slide SPEED to go faster"):(steer?"Lift to glide":S.idle>2.5?"Flying itself · drag to steer":"Drag farther or add a finger for speed");if($("hint").textContent!==t)$("hint").textContent=t}
+  else{const t=kidOn?(kidSteer.active?"Let go and it flies itself":S.idle>2.5?"Flying itself · push the orange ball":"Slide SPEED to go faster"):(mouseGas?"Accelerator on — release to glide":mouse?"Move mouse to steer · hold left button = accelerator":steer?"Lift to glide":S.idle>2.5?"Flying itself · drag to steer":"Drag farther or add a finger for speed");if($("hint").textContent!==t)$("hint").textContent=t}
 }
 function start(){
   if(!gl){say("This phone cannot show 3D.");return}
@@ -782,7 +782,7 @@ function openSheet(mode){
   s.className=mode==="places"?"placesSide":mode==="help"?"helpCard":"";
   const h=el("h2",mode==="places"?"Where do you want to go?":mode==="help"?"❓ How to fly":"Music"),x=el("button","✕");x.setAttribute("aria-label","Close");x.onclick=closeSheet;h.appendChild(x);s.appendChild(h);
   if(mode==="help"){const ul=el("ul",null,"helpSteps");
-    for(const t of["<b>Push the orange STEER ball</b> to turn, go up or go down. (Kid controls)","<b>Slide SPEED</b> up to go faster, down to slow down.","<b>Tap PLACES</b> on the side, then tap a place to go there.","<b>Let go</b> and it flies itself. No score, just flying.","No kid controls? <b>Drag the picture</b> to steer. Drag farther, or add a finger, for speed.","<b>Music:</b> paste a YouTube link, tap Add &amp; Play. Drag the player anywhere."]){
+    for(const t of["<b>Push the orange STEER ball</b> to turn, go up or go down. (Kid controls)","<b>Slide SPEED</b> up to go faster, down to slow down.","<b>Tap PLACES</b> on the side, then tap a place to go there.","<b>Let go</b> and it flies itself. No score, just flying.","<b>Desktop:</b> move the mouse to steer. <b>Hold the left mouse button</b> = accelerator. Release to glide. On a phone, drag the picture; add a finger for speed.","<b>Music:</b> paste a YouTube link, tap Add &amp; Play. Drag the player anywhere."]){
       const li=el("li");li.innerHTML=t;ul.appendChild(li)}
     s.appendChild(ul);
     const row=el("div",null,"item"),kb=el("button",kidOn?"🧒 Kid controls: on":"🧒 Turn kid controls on",kidOn?"on":"");
