@@ -17,7 +17,6 @@ body.full .card{position:fixed;inset:0 0 68px 0;width:100vw;margin:0;border-radi
 body.full .stage{height:100%;aspect-ratio:auto;max-height:none}
 body.full .bar{position:fixed;left:0;right:0;bottom:0;height:68px;width:100vw;z-index:20;background:rgba(247,239,224,.97);border-top:2px solid #d9b96a;display:flex;align-items:center;gap:12px;padding:8px 14px}
 body.full .scenes{margin:0;order:1}
-body.full .clock{display:none}
 body.full input[type=range]{flex:1;order:2;width:auto}
 body.full .controls{margin:0;order:3;flex-wrap:nowrap}
 body.full .title,body.full .sub,body.full .foot{display:none}
@@ -58,7 +57,12 @@ canvas.fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .row{display:flex;align-items:baseline;justify-content:center;gap:16px;flex-wrap:wrap;margin-top:2px}
 .temp{font-size:clamp(58px,14vw,104px);line-height:1;font-weight:700;color:#2e2418}
 .cond{font-size:clamp(17px,4vw,26px);font-style:italic;color:#7a5c2e}
-.clock{font-size:clamp(14px,3.4vw,19px);color:#8a7350}
+/* On-screen clock (Gary Dec 23): date, day, time ON the picture like
+   our windows — elegant no-box text, soft shadow, bottom-left above
+   the hourly bars inside the timeline gradient so it reads over a
+   bright noon and a dark night alike. Replaces the under-screen clock
+   and the redundant hour label above the marker. */
+.screenclock{color:#fff;font-size:clamp(15px,3.4vw,21px);letter-spacing:.03em;text-align:left;margin:0 0 12px 2px;text-shadow:0 2px 10px rgba(10,20,40,.65),0 1px 3px rgba(10,20,40,.9);white-space:nowrap}
 .bars{position:relative;display:flex;align-items:flex-end;gap:2px;height:44px;margin:12px 2px 0}
 .marker{position:absolute;bottom:30px;width:20px;height:20px;margin-left:-10px;background:#f4d98c;border:3px solid #fff;border-radius:50%;transition:left .12s linear;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .marker.rain{background:#6db3e8;border-radius:50% 50% 50% 6px;transform:rotate(-45deg)}
@@ -105,12 +109,11 @@ button:active{background:#f3e3bb}
 <img data-scene="mountain" data-k="rain" src="mountain-rain.webp?v=wwscene1223" alt="Pixel mountain lake in the rain">
 <canvas class="fx" id="fx"></canvas><div class="dim" id="dim"></div>
 <div class="overlay"><div class="ov-left"><div class="ov-city" id="city">IN YOUR CITY</div><div class="ov-cond" id="cond">looking out your window…</div></div><div class="ov-temp loading" id="temp">—°</div></div>
-<div class="timeline"><div class="hourlab" id="hourlab"></div><div class="bars" id="bars" aria-hidden="true"><div class="marker" id="marker"></div></div>
+<div class="timeline"><div class="screenclock" id="clock" aria-label="Date, day and time in your city"></div><div class="bars" id="bars" aria-hidden="true"><div class="marker" id="marker"></div></div>
 <div class="marks"><span>12 am</span><span>6 am</span><span>Noon</span><span>6 pm</span><span>12 am</span></div></div>
 </div></div>
 <div class="bar">
 <div class="scenes" role="group" aria-label="Choose your scene"><span class="lab">Sit in:</span><button class="sceneBtn on" id="scenePositano" type="button" aria-pressed="true">Positano</button><button class="sceneBtn" id="sceneMountain" type="button" aria-pressed="false">Mountain Lake</button></div>
-<div class="clock" id="clock"></div>
 <input type="range" id="slider" min="0" max="23.99" step="0.05" value="12" aria-label="Time of day">
 <div class="controls">
 <button id="shrinkBtn" type="button">Back to normal size</button>
@@ -128,7 +131,7 @@ button:active{background:#f3e3bb}
 </div>
 <div class="foot">
 <div class="brand">THE LIVING PHOTOS</div>
-<div>created by <a href="../future-ready/" target="_blank" rel="noopener">Future Ready</a> · weather by Open-Meteo · v4</div>
+<div>created by <a href="../future-ready/" target="_blank" rel="noopener">Future Ready</a> · weather by Open-Meteo · v5</div>
 <div><a href="../all-windows/">Return to All the Windows</a></div>
 </div>
 <script>
@@ -190,6 +193,16 @@ function fmtHour(h){h=clampHour(h);
  var ap=hh<12?'am':'pm',d=hh%12;if(d===0)d=12;
  return d+(m?':'+(m<10?'0':'')+m:'')+' '+ap;
 }
+function fmtClock(h){h=clampHour(h);
+ /* Date + day are today's in the visitor's city; the time follows the
+    slider when scrubbed and auto-updates every minute at Now. */
+ var d;
+ try{d=new Intl.DateTimeFormat('en-US',{timeZone:state.tz||undefined,weekday:'long',month:'long',day:'numeric'}).format(new Date())}
+ catch(e){d=new Intl.DateTimeFormat('en-US',{weekday:'long',month:'long',day:'numeric'}).format(new Date())}
+ var hh=Math.floor(h)%24,m=Math.round((h-Math.floor(h))*60);if(m===60){m=0;hh=(hh+1)%24}
+ var ap=hh<12?'AM':'PM',dh=hh%12;if(dh===0)dh=12;
+ return d+' · '+dh+':'+(m<10?'0':'')+m+' '+ap;
+}
 function show(k,filter){
  var want=state.scene+':'+k;
  Object.keys(imgs).forEach(function(key){imgs[key].classList.toggle('on',key===want);if(key!==want)imgs[key].style.filter=''});
@@ -232,7 +245,7 @@ function render(){
  var info=state.hourly?effectiveInfo(c,h,idx):{label:'',kind:'clear'};
  var tp=$('temp');tp.textContent=(t===null||t===undefined)?'—°':Math.round(t)+'°';tp.classList.toggle('loading',t===null||t===undefined);
  $('cond').textContent=state.hourly?info.label:(state.weatherError?'Weather unavailable — try again':'looking out your window…');
- $('clock').textContent=fmtHour(h)+(state.following?' · now':'');
+ $('clock').textContent=fmtClock(h);
  var nb=$('nowBtn');if(nb){nb.classList.toggle('on',state.following);nb.setAttribute('aria-pressed',state.following?'true':'false');nb.textContent=state.following?'Now ●':'Now'}
  var bars=$('bars').querySelectorAll('i');
  for(var i=0;i<bars.length;i++)bars[i].classList.toggle('sel',i===idx);
@@ -245,7 +258,7 @@ function render(){
    setFx(state.hourly?info.kind:null,info.i||.7);
  }
  $('slider').value=h;
- var mk=$('marker');if(mk){mk.style.left=Math.min(97,Math.max(3,h/24*100))+'%';var night=(lk==='night');mk.className='marker'+(info.kind==='rain'&&state.hourly?' rain':night?' moon':'');mk.textContent=night&&!(info.kind==='rain'&&state.hourly)?'☾':'';var hl=$('hourlab');if(hl){hl.style.left=Math.min(92,Math.max(8,h/24*100))+'%';hl.textContent=fmtHour(h)}}
+ var mk=$('marker');if(mk){mk.style.left=Math.min(97,Math.max(3,h/24*100))+'%';var night=(lk==='night');mk.className='marker'+(info.kind==='rain'&&state.hourly?' rain':night?' moon':'');mk.textContent=night&&!(info.kind==='rain'&&state.hourly)?'☾':''}
 }
 function buildBars(){
  var b=$('bars');b.querySelectorAll('i').forEach(function(e){e.remove()});
@@ -390,4 +403,4 @@ else if(navigator.geolocation){
 }else{openSearch()}
 window.__weatherWindow={state:state,setCity:setCity,setScene:setScene,render:render};
 })();
-</script><!-- v4: tap picture full size / tap again back; scenes Positano + Mountain Lake; rain only when report says so (prob>=50) --></body></html>
+</script><!-- v5: on-screen clock date/day/time on the picture; tap picture full size / Back to normal size button; scenes Positano + Mountain Lake; rain only when report says so (prob>=50) --></body></html>
