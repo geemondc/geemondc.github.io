@@ -74,6 +74,7 @@ button.sceneBtn{font-size:15px;padding:6px 18px;opacity:.75}
 button.sceneBtn.on{background:#6b5320;color:#fff8ea;border-color:#6b5320;opacity:1;font-weight:700}
 button{font-family:inherit;font-size:16px;padding:8px 20px;border-radius:999px;border:1px solid #c49a3f;background:#fff8ea;color:#6b5320;cursor:pointer}
 button:active{background:#f3e3bb}
+#nowBtn.on{background:#6b5320;color:#fff8ea;border-color:#6b5320;font-weight:700}
 .search{display:none;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px}
 .search.show{display:flex}
 .search input{font-family:inherit;font-size:16px;padding:8px 14px;border-radius:999px;border:1px solid #c9b083;background:#fffdf6;width:min(280px,70vw)}
@@ -232,6 +233,7 @@ function render(){
  var tp=$('temp');tp.textContent=(t===null||t===undefined)?'—°':Math.round(t)+'°';tp.classList.toggle('loading',t===null||t===undefined);
  $('cond').textContent=state.hourly?info.label:(state.weatherError?'Weather unavailable — try again':'looking out your window…');
  $('clock').textContent=fmtHour(h)+(state.following?' · now':'');
+ var nb=$('nowBtn');if(nb){nb.classList.toggle('on',state.following);nb.setAttribute('aria-pressed',state.following?'true':'false');nb.textContent=state.following?'Now ●':'Now'}
  var bars=$('bars').querySelectorAll('i');
  for(var i=0;i<bars.length;i++)bars[i].classList.toggle('sel',i===idx);
  var lk=lightKey(h);
@@ -347,7 +349,17 @@ stage.addEventListener('click',function(e){
 stage.addEventListener('pointercancel',function(){drag=null});
 /* No pointerleave handler: on touch it fires after pointerup, before
    click, and would mark a clean tap as a drag. */
-setInterval(function(){if(state.following){state.hour=cityNowHour();state.target=state.hour;render()}},60000);
+/* Auto-update (Gary Dec 23): at Now (default on load) the clock,
+   temperature, condition and painting advance every minute to the
+   city's local time, crossing the hour included. A manual scrub
+   stops following and stays where the visitor put it; tapping Now
+   resumes. Check every 5s, re-render only when the minute changes. */
+var lastNowMinute=null;
+setInterval(function(){
+ if(!state.following){lastNowMinute=null;return}
+ var h=cityNowHour(),m=Math.floor(h*60);
+ if(m!==lastNowMinute){lastNowMinute=m;state.hour=h;state.target=h;render()}
+},5000);
 var springRaf=null;
 function springTo(t){t=clampHour(t);state.target=t;
  if(reduced){state.hour=t;render();return}
