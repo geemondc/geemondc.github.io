@@ -1,0 +1,169 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Firefly Jar — a little light, just for you</title>
+<meta property="og:title" content="Someone sent you a Firefly Jar ✨">
+<meta property="og:description" content="Tap the jar. A little light, just for you.">
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#07131f;color:#f4ead2;font-family:Georgia,'Times New Roman',serif}
+#stage{position:relative;width:100%;height:min(78dvh,760px);overflow:hidden;background:#07131f}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#words{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%) scale(.96);width:min(62vw,300px);text-align:center;
+ font-size:clamp(19px,5.4vw,27px);line-height:1.35;color:#fff3c4;text-shadow:0 0 14px #ffd76a,0 0 34px #ffb52e;
+ opacity:0;pointer-events:none;transition:opacity .9s ease,transform .9s ease}
+#words.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#words small{display:block;margin-top:10px;font-size:.62em;color:#ffe9a8}
+#bar{padding:14px 16px 22px;text-align:center;background:#0a1a2a}
+#bar h1{font-size:22px;margin:0 0 4px;font-weight:normal;letter-spacing:.04em}
+#bar p{margin:0 0 14px;color:#cdbf9d;font-size:15px}
+.btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+button{font:inherit;font-size:16px;border-radius:999px;padding:12px 20px;cursor:pointer;border:1px solid #d9b45c}
+#share{background:transparent;color:#ffe9a8}
+#pers{background:linear-gradient(180deg,#f6d47c,#d9a83c);color:#2a1d05;border-color:#f6d47c;font-weight:bold}
+#editor{display:none;max-width:420px;margin:16px auto 0;text-align:left}
+#editor.open{display:block}
+#editor label{display:block;font-size:14px;color:#cdbf9d;margin:10px 0 4px}
+#editor input,#editor textarea{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid #456;background:#0d2236;color:#fff}
+#make{margin-top:14px;width:100%}
+#note{font-size:13px;color:#9fb2c4;margin-top:10px}
+.brand{margin-top:16px;font-size:12px;letter-spacing:.18em;color:#8fa6ba}
+@media (prefers-reduced-motion:reduce){#words{transition:none}}
+</style></head><body>
+<div id="stage"><canvas id="c" aria-label="A moonlit garden with a glass jar of fireflies. Tap the jar."></canvas>
+<div id="words"></div></div>
+<div id="bar">
+<h1>Firefly Jar</h1>
+<p>Tap the jar to find a little something. Shake or tap the garden and they swirl.</p>
+<div class="btns">
+<button id="share">✉ Share — free</button>
+<button id="pers">🎁 Personalize it — $1</button>
+</div>
+<div id="editor">
+<label for="to">For</label><input id="to" maxlength="30" placeholder="Maria">
+<label for="msg">Your words, glowing in the jar</label>
+<textarea id="msg" rows="3" maxlength="140" placeholder="Some things glow better together."></textarea>
+<label for="from">From</label><input id="from" maxlength="30" placeholder="Casey">
+<button id="make" class="pers" style="background:linear-gradient(180deg,#f6d47c,#d9a83c);color:#2a1d05;font-weight:bold">Put my words in the jar</button>
+<div id="note">Preview: your words ride in the share link. The $1 send door opens when Gary shelves it.</div>
+</div>
+<div class="brand">THE LIVING PHOTOS · created by Future Ready</div>
+</div>
+<script>
+(function(){
+"use strict";
+var q=new URLSearchParams(location.search);
+var TO=q.get('to')||'',FROM=q.get('from')||'',MSG=q.get('msg')||'Some things glow better together.';
+var stage=document.getElementById('stage'),cv=document.getElementById('c'),ctx=cv.getContext('2d');
+var words=document.getElementById('words');
+function setWords(){words.innerHTML='';var d=document.createElement('div');d.textContent=MSG;words.appendChild(d);
+ if(TO||FROM){var s=document.createElement('small');s.textContent=(TO?'For '+TO:'')+(TO&&FROM?' · ':'')+(FROM?'From '+FROM:'');words.appendChild(s);}}
+setWords();
+var W=0,H=0,DPR=1,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function size(){DPR=Math.min(2,devicePixelRatio||1);W=stage.clientWidth;H=stage.clientHeight;
+ cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);layout();}
+var jar={x:0,y:0,w:0,h:0};
+function layout(){jar.w=Math.min(W*0.52,300);jar.h=jar.w*1.28;jar.x=W/2;jar.y=H*0.54;}
+var flies=[],N=60,swirl=0,open=false,t0=performance.now();
+for(var i=0;i<N;i++){var inside=i<38;flies.push({inside:inside,a:Math.random()*6.283,r:Math.random(),
+ sp:0.25+Math.random()*0.7,ph:Math.random()*6.283,sz:1.4+Math.random()*2.2,
+ x:Math.random(),y:Math.random()});}
+function fern(x,y,s,flip,col){ctx.strokeStyle=col;ctx.lineWidth=2.4;ctx.lineCap='round';
+ for(var f=0;f<7;f++){var ang=(-90+(f-3)*17)*Math.PI/180;ctx.beginPath();ctx.moveTo(x,y);
+  ctx.quadraticCurveTo(x+Math.cos(ang)*s*0.6*flip,y+Math.sin(ang)*s*0.75,x+Math.cos(ang)*s*flip,y+Math.sin(ang)*s*0.92);ctx.stroke();
+  for(var l=0.25;l<1;l+=0.16){var px=x+Math.cos(ang)*s*l*flip,py=y+Math.sin(ang)*s*l*0.9;
+   ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+flip*s*0.14,py-s*0.05);ctx.stroke();}}}
+function draw(now){var t=(now-t0)/1000;swirl*=0.985;
+ var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0b2340');g.addColorStop(.55,'#0a2a33');g.addColorStop(1,'#06170f');
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // stars
+ ctx.fillStyle='rgba(255,255,255,.75)';
+ for(var s=0;s<70;s++){var sx=((s*137.5)%W),sy=((s*89.3)%(H*0.5));ctx.globalAlpha=.25+.55*Math.abs(Math.sin(t*.6+s));ctx.fillRect(sx,sy,1.6,1.6);}
+ ctx.globalAlpha=1;
+ // moon + glow
+ var mx=W*0.8,my=H*0.14,mr=Math.min(W,H)*0.055;
+ var mg=ctx.createRadialGradient(mx,my,mr*0.4,mx,my,mr*4);mg.addColorStop(0,'rgba(255,244,200,.5)');mg.addColorStop(1,'rgba(255,244,200,0)');
+ ctx.fillStyle=mg;ctx.beginPath();ctx.arc(mx,my,mr*4,0,7);ctx.fill();
+ ctx.fillStyle='#fdf3cf';ctx.beginPath();ctx.arc(mx,my,mr,0,7);ctx.fill();
+ ctx.fillStyle='#0b2340';ctx.beginPath();ctx.arc(mx+mr*0.45,my-mr*0.2,mr*0.85,0,7);ctx.fill();
+ // distant hills + trees
+ ctx.fillStyle='#0d2f2a';ctx.beginPath();ctx.moveTo(0,H*0.62);
+ for(var x=0;x<=W;x+=24)ctx.lineTo(x,H*0.62-Math.sin(x*0.008+2)*H*0.05-Math.sin(x*0.02)*8);
+ ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
+ ctx.fillStyle='#081f1c';
+ for(var tr=0;tr<9;tr++){var tx=(tr/8)*W+((tr*53)%30-15),th=H*(0.16+((tr*37)%10)/90);
+  ctx.beginPath();ctx.moveTo(tx,H*0.68);ctx.lineTo(tx-16,H*0.68);ctx.lineTo(tx,H*0.68-th);ctx.lineTo(tx+16,H*0.68);ctx.fill();}
+ // ground
+ var gg=ctx.createLinearGradient(0,H*0.68,0,H);gg.addColorStop(0,'#0c2b1c');gg.addColorStop(1,'#04120a');
+ ctx.fillStyle=gg;ctx.fillRect(0,H*0.68,W,H*0.32);
+ // jar glow
+ var jg=ctx.createRadialGradient(jar.x,jar.y,10,jar.x,jar.y,jar.w*1.15);
+ jg.addColorStop(0,'rgba(255,205,90,'+(open?0.5:0.34)+')');jg.addColorStop(1,'rgba(255,205,90,0)');
+ ctx.fillStyle=jg;ctx.beginPath();ctx.arc(jar.x,jar.y,jar.w*1.15,0,7);ctx.fill();
+ // table shadow
+ ctx.fillStyle='rgba(0,0,0,.45)';ctx.beginPath();ctx.ellipse(jar.x,jar.y+jar.h/2+12,jar.w*0.62,14,0,0,7);ctx.fill();
+ // jar glass
+ var jx=jar.x-jar.w/2,jy=jar.y-jar.h/2;
+ ctx.beginPath();
+ ctx.moveTo(jx+jar.w*0.18,jy);ctx.lineTo(jx+jar.w*0.82,jy);
+ ctx.quadraticCurveTo(jx+jar.w*0.98,jy+jar.h*0.1,jx+jar.w*0.98,jy+jar.h*0.3);
+ ctx.lineTo(jx+jar.w*0.98,jy+jar.h*0.9);ctx.quadraticCurveTo(jx+jar.w*0.98,jy+jar.h,jx+jar.w*0.82,jy+jar.h);
+ ctx.lineTo(jx+jar.w*0.18,jy+jar.h);ctx.quadraticCurveTo(jx+jar.w*0.02,jy+jar.h,jx+jar.w*0.02,jy+jar.h*0.9);
+ ctx.lineTo(jx+jar.w*0.02,jy+jar.h*0.3);ctx.quadraticCurveTo(jx+jar.w*0.02,jy+jar.h*0.1,jx+jar.w*0.18,jy);
+ ctx.closePath();
+ var glass=ctx.createLinearGradient(jx,jy,jx+jar.w,jy);
+ glass.addColorStop(0,'rgba(190,230,255,.20)');glass.addColorStop(.5,'rgba(255,240,190,.10)');glass.addColorStop(1,'rgba(190,230,255,.22)');
+ ctx.fillStyle=glass;ctx.fill();ctx.strokeStyle='rgba(220,240,255,.65)';ctx.lineWidth=2.5;ctx.stroke();
+ // lid
+ ctx.fillStyle='#8a6a35';ctx.fillRect(jar.x-jar.w*0.34,jy-16,jar.w*0.68,18);
+ ctx.fillStyle='#c49a4e';ctx.fillRect(jar.x-jar.w*0.34,jy-16,jar.w*0.68,5);
+ // glass highlight
+ ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=5;ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(jx+jar.w*0.16,jy+jar.h*0.22);ctx.quadraticCurveTo(jx+jar.w*0.1,jy+jar.h*0.55,jx+jar.w*0.17,jy+jar.h*0.82);ctx.stroke();
+ // fireflies
+ flies.forEach(function(f){
+  var fx,fy;
+  if(f.inside){var ang=f.a+t*f.sp*(reduced?0.15:1)+swirl*2.2;
+   var rr=f.r*jar.w*0.36*(1+swirl*0.25);
+   fx=jar.x+Math.cos(ang)*rr;fy=jar.y+Math.sin(ang*1.3+f.ph)*jar.h*0.36;}
+  else{fx=((f.x+t*0.008*f.sp*(reduced?0.2:1))%1)*W+Math.sin(t*f.sp+f.ph)*18+swirl*Math.sin(f.ph)*40;
+   fy=H*0.18+f.y*H*0.62+Math.cos(t*f.sp*0.8+f.ph)*14-swirl*22;}
+  var tw=0.35+0.65*Math.abs(Math.sin(t*1.7+f.ph*3));
+  var fg=ctx.createRadialGradient(fx,fy,0,fx,fy,f.sz*7);
+  fg.addColorStop(0,'rgba(255,236,160,'+(0.95*tw)+')');fg.addColorStop(.35,'rgba(255,200,70,'+(0.45*tw)+')');fg.addColorStop(1,'rgba(255,190,50,0)');
+  ctx.fillStyle=fg;ctx.beginPath();ctx.arc(fx,fy,f.sz*7,0,7);ctx.fill();
+  ctx.fillStyle='rgba(255,250,215,'+tw+')';ctx.beginPath();ctx.arc(fx,fy,f.sz*0.8,0,7);ctx.fill();});
+ // ferns foreground
+ fern(6,H+6,Math.min(W*0.34,190),1,'#0e3a26');fern(W-6,H+6,Math.min(W*0.34,190),-1,'#0e3a26');
+ fern(W*0.16,H+10,Math.min(W*0.24,130),1,'#123f2a');fern(W*0.84,H+10,Math.min(W*0.24,130),-1,'#123f2a');
+ if(!reduced)requestAnimationFrame(draw);
+}
+size();addEventListener('resize',function(){size();if(reduced)draw(performance.now());});
+requestAnimationFrame(draw);
+function inJar(x,y){return Math.abs(x-jar.x)<jar.w*0.55&&y>jar.y-jar.h/2-24&&y<jar.y+jar.h/2+10;}
+cv.addEventListener('pointerdown',function(e){var r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ if(inJar(x,y)){open=!open;words.classList.toggle('on',open);swirl=Math.min(1.4,swirl+0.7);}
+ else swirl=Math.min(1.6,swirl+0.9);
+ if(reduced)draw(performance.now());});
+addEventListener('devicemotion',function(e){var a=e.accelerationIncludingGravity;if(!a)return;
+ var m=Math.abs(a.x||0)+Math.abs(a.y||0);if(m>34)swirl=Math.min(1.6,swirl+0.5);});
+function shareURL(){var u=new URL(location.href);u.search='';
+ if(TO)u.searchParams.set('to',TO);if(FROM)u.searchParams.set('from',FROM);
+ if(MSG&&MSG!=='Some things glow better together.')u.searchParams.set('msg',MSG);
+ return u.toString();}
+document.getElementById('share').addEventListener('click',function(){
+ var data={title:'Firefly Jar',text:'A little light, just for you ✨ Tap the jar.',url:shareURL()};
+ if(navigator.share)navigator.share(data).catch(function(){});
+ else if(navigator.clipboard)navigator.clipboard.writeText(data.text+' '+data.url).then(function(){
+  var b=document.getElementById('share');b.textContent='Link copied ✓';setTimeout(function(){b.textContent='✉ Share — free';},2200);});});
+var ed=document.getElementById('editor');
+document.getElementById('pers').addEventListener('click',function(){ed.classList.toggle('open');
+ document.getElementById('to').value=TO;document.getElementById('from').value=FROM;
+ document.getElementById('msg').value=MSG;});
+document.getElementById('make').addEventListener('click',function(){
+ TO=document.getElementById('to').value.trim();FROM=document.getElementById('from').value.trim();
+ MSG=document.getElementById('msg').value.trim()||MSG;setWords();
+ open=true;words.classList.add('on');swirl=1.2;scrollTo({top:0,behavior:'smooth'});
+ history.replaceState(null,'',shareURL());});
+if(TO||q.get('msg')){open=true;words.classList.add('on');}
+})();
+</script></body></html>
