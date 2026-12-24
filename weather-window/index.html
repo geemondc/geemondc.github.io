@@ -72,6 +72,40 @@ body.widget .sizes{margin-top:6px;gap:6px}
 body.widget .sizes .lab{display:none}
 body.widget button.sizeBtn{font-size:13px;padding:5px 12px}
 body.full .sizes{display:none}
+.poprow{display:flex;gap:8px;justify-content:center;align-items:center;margin:8px 0 0;flex-wrap:wrap}
+#popBtn{font-weight:700;background:#6b5320;color:#fff8ea;border-color:#6b5320}
+.popnote{font-style:italic;color:#8a7350;font-size:13px}
+body.full .poprow{display:none}
+body.widget .poprow{margin-top:6px}
+body.widget #popBtn{font-size:13px;padding:5px 14px}
+body.widget .popnote{display:none}
+/* Pop-out widget (Gary Dec 24): the small window pops OUT of the page
+   like the portable watchlist — separate always-on-top window (Document
+   PiP) or small popup / ?popout=1 pin page. ONLY the weather window:
+   scene, IN CITY, temp, condition, clock, mini bars, slider, Now,
+   scene pills. No title, footer, sizes, or pop button inside it. */
+body.popout{background:#f7efe0}
+body.popout .card{width:100vw;margin:0;border-radius:0;box-shadow:none}
+body.popout .stage{aspect-ratio:auto;height:calc(100svh - 118px);max-height:none;cursor:default}
+body.popout .bar{width:100vw;padding:2px 10px 6px}
+body.popout .sizes,body.popout .poprow,body.popout .title,body.popout .sub,body.popout .foot,body.popout #cityBtn,body.popout #shrinkBtn{display:none}
+body.popout .overlay{padding:10px 14px}
+body.popout .ov-city{font-size:16px}
+body.popout .ov-cond{font-size:14px}
+body.popout .ov-temp{font-size:54px}
+body.popout .ov-temp.loading{font-size:26px;padding-top:8px}
+body.popout .timeline{padding:18px 12px 7px}
+body.popout .screenclock{font-size:12px;margin:0 0 7px 1px}
+body.popout .bars{height:28px}
+body.popout .marker{bottom:19px;width:14px;height:14px;margin-left:-7px;border-width:2px;font-size:9px}
+body.popout .marks{font-size:9px}
+body.popout .scenes{margin-top:5px;gap:6px}
+body.popout .scenes .lab{display:none}
+body.popout button{font-size:13px;padding:5px 13px}
+body.popout button.sceneBtn{font-size:13px;padding:5px 13px}
+body.popout input[type=range]{height:26px}
+body.popout .controls{gap:6px;margin-top:4px}
+body.popout .search input{width:min(190px,58vw);font-size:14px;padding:6px 10px}
 body.full.widget .card{width:100vw;margin-top:0;border-radius:0}
 body.full.widget .bar{width:100vw}
 body.full.widget .overlay{padding:16px 20px}
@@ -158,6 +192,7 @@ button:active{background:#f3e3bb}
 </div></div>
 <div class="bar">
 <div class="sizes" role="group" aria-label="Window size"><span class="lab">Size:</span><button class="sizeBtn" id="sizeWidget" type="button" aria-pressed="false">Widget</button><button class="sizeBtn on" id="sizeNormal" type="button" aria-pressed="true">Normal</button><button class="sizeBtn" id="sizeFull" type="button" aria-pressed="false">Full screen</button></div>
+<div class="poprow"><button id="popBtn" type="button">⧉ Pop out widget</button><span class="popnote">small window, stays on top</span></div>
 <div class="scenes" role="group" aria-label="Choose your scene"><span class="lab">Sit in:</span><button class="sceneBtn on" id="scenePositano" type="button" aria-pressed="true">Positano</button><button class="sceneBtn" id="sceneMountain" type="button" aria-pressed="false">Mountain Lake</button></div>
 <input type="range" id="slider" min="0" max="23.99" step="0.05" value="12" aria-label="Time of day">
 <div class="controls">
@@ -172,11 +207,11 @@ button:active{background:#f3e3bb}
 <div class="results" id="results"></div>
 </div>
 <div class="title">The Living Weather Window</div>
-<div class="sub">Your city. Your actual weather. Drag the day. Tap the picture for full screen, or shrink it to a little widget — buttons bring it back.</div>
+<div class="sub">Your city. Your actual weather. Drag the day. Tap the picture for full screen, shrink it to a widget, or pop the widget out to stay on top while you work.</div>
 </div>
 <div class="foot">
 <div class="brand">THE LIVING PHOTOS</div>
-<div>created by <a href="../future-ready/" target="_blank" rel="noopener">Future Ready</a> · weather by Open-Meteo · v6</div>
+<div>created by <a href="../future-ready/" target="_blank" rel="noopener">Future Ready</a> · weather by Open-Meteo · v7</div>
 <div><a href="../all-windows/">Return to All the Windows</a></div>
 </div>
 <script>
@@ -185,6 +220,10 @@ button:active{background:#f3e3bb}
 var $=function(id){return document.getElementById(id)};
 var imgs={};document.querySelectorAll('.stage img').forEach(function(i){imgs[i.dataset.scene+':'+i.dataset.k]=i});
 var savedScene=null;try{savedScene=localStorage.getItem('weatherWindowScene')}catch(e){}
+var QS=new URLSearchParams(location.search);
+var POPOUT=QS.get('popout')==='1';
+if(POPOUT)document.body.classList.add('popout');
+if(QS.get('scene')==='mountain'||QS.get('scene')==='positano')savedScene=QS.get('scene');
 var state={name:null,lat:null,lon:null,tz:null,hourly:null,weatherError:false,sunrise:6.2,sunset:19.8,hour:12,target:12,following:true,scene:(savedScene==='mountain'?'mountain':'positano')};
 var reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function codeInfo(c,h){
@@ -427,6 +466,7 @@ stage.addEventListener('click',function(e){
  if(drag&&drag.moved){drag=null;return}
  drag=null;
  var r=stage.getBoundingClientRect();
+ if(POPOUT)return; /* pop-out: drag scrubs, tap does nothing */
  if(e.clientY>r.bottom-96)return; /* hourly bars strip: no toggle */
  toggleFull();
 });
@@ -456,12 +496,48 @@ function springTo(t){t=clampHour(t);state.target=t;
   if(Math.abs(state.target-state.hour)<0.01&&Math.abs(vel)<0.01){state.hour=state.target;render();springRaf=null;return}
   render();springRaf=requestAnimationFrame(step)}
  springRaf=requestAnimationFrame(step)}
+/* Pop out widget (Gary Dec 24, like the portable watchlist): the small
+   window pops OUT of the page. Chrome desktop: Document Picture-in-
+   Picture, always on top. Elsewhere: small popup window. Phone: new
+   tab. All open this same page ?popout=1 carrying city, scene, hour
+   and Now-following, so the little window tells the same truth. */
+function popoutURL(){
+ var q=new URLSearchParams();
+ q.set('popout','1');q.set('scene',state.scene);
+ q.set('hour',state.hour.toFixed(2));q.set('following',state.following?'1':'0');
+ if(state.name&&state.lat!==null){q.set('city',state.name);q.set('lat',state.lat);q.set('lon',state.lon)}
+ return location.pathname+'?'+q.toString();
+}
+function popOut(){
+ var url=popoutURL();
+ if(window.documentPictureInPicture&&documentPictureInPicture.requestWindow){
+  documentPictureInPicture.requestWindow({width:380,height:360}).then(function(pip){
+   pip.document.title='Living Weather Window';
+   pip.document.body.style.cssText='margin:0;padding:0;overflow:hidden;background:#f7efe0';
+   var f=pip.document.createElement('iframe');
+   f.src=new URL(url,location.href).href;
+   f.style.cssText='border:0;width:100vw;height:100vh;display:block';
+   f.title='Living Weather Window widget';
+   pip.document.body.appendChild(f);
+  }).catch(function(){window.open(url,'wwpop','width=380,height=360,popup=yes')});
+ }else{
+  window.open(url,'wwpop','width=380,height=360,popup=yes');
+ }
+}
+$('popBtn').addEventListener('click',popOut);
 /* boot */
 (function(){var pre=['morning','noon','golden','dusk','rain'];var load=function(){['positano','mountain'].forEach(function(sc){pre.forEach(function(k){var i=new Image();i.src=(sc==='mountain'?'mountain-':'')+k+'.webp?v=wwscene1223'})})};if('requestIdleCallback' in window)requestIdleCallback(load,{timeout:2500});else setTimeout(load,1200)})();
 setScene(state.scene);
 buildBars();state.hour=cityNowHour();state.target=state.hour;render();
 var saved=null;try{saved=JSON.parse(localStorage.getItem('weatherWindowCity')||'null')}catch(e){}
-if(saved&&saved.name){setCity(saved.name,saved.lat,saved.lon,false)}
+var qCity=QS.get('city'),qLat=parseFloat(QS.get('lat')),qLon=parseFloat(QS.get('lon'));
+if(qCity&&isFinite(qLat)&&isFinite(qLon)){
+ setCity(qCity,qLat,qLon,false);
+ if(QS.get('following')==='0'){state.following=false;var qh=parseFloat(QS.get('hour'));if(isFinite(qh)){state.hour=clampHour(qh);state.target=state.hour}render()}
+}
+else if(saved&&saved.name){setCity(saved.name,saved.lat,saved.lon,false);
+ if(QS.get('following')==='0'){state.following=false;var qh2=parseFloat(QS.get('hour'));if(isFinite(qh2)){state.hour=clampHour(qh2);state.target=state.hour}render()}
+}
 else if(navigator.geolocation){
  navigator.geolocation.getCurrentPosition(function(pos){
   var lat=pos.coords.latitude,lon=pos.coords.longitude;
@@ -473,6 +549,6 @@ else if(navigator.geolocation){
  {timeout:8000,maximumAge:600000});
 }else{openSearch()}
 markSizes();sizeFx();render();
-window.__weatherWindow={state:state,setCity:setCity,setScene:setScene,setSize:setSize,render:render};
+window.__weatherWindow={state:state,setCity:setCity,setScene:setScene,setSize:setSize,render:render,popOut:popOut,popoutURL:popoutURL,POPOUT:POPOUT};
 })();
-</script><!-- v6: Widget | Normal | Full screen sizes, remembered; on-screen clock date/day/time on the picture; tap picture full size / Back to normal size button; scenes Positano + Mountain Lake; rain only when report says so (prob>=50) --></body></html>
+</script><!-- v7: Pop out widget (Document PiP always-on-top / popup / ?popout=1 pin) carrying city+scene+hour; Widget | Normal | Full screen sizes, remembered; on-screen clock date/day/time on the picture; tap picture full size / Back to normal size button; scenes Positano + Mountain Lake; rain only when report says so (prob>=50) --></body></html>
