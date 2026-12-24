@@ -4225,7 +4225,7 @@ body.nx-voice-on #sendcard .sec-head h2{font-size:22px}
 .vc-sub{margin:0 auto 4px;font-size:14.5px;line-height:1.45;color:#7d8b80;font-style:italic;max-width:440px}
 #lcVoiceHero #lcVoiceBox{margin-top:12px}
 #lcVoiceHero #lcVoiceBox .lc-label{display:none}
-#lcVoiceHero #lcVoiceBox>p:nth-of-type(2){display:none}
+#lcVoiceHero #lcVoiceBox>p:nth-of-type(2){display:block!important}
 #lcVoiceHero #lcVoiceRec{width:100%;min-height:54px;font-size:18.5px;background:#b4232a;border-color:#7e1420;color:#fff}
 #lcVoiceHero #lcVoicePlay,#lcVoiceHero #lcVoiceRedo{background:#fffdf8;color:#43584c;border-color:#c9d4c6;min-height:48px}
 #lcVoiceHero #lcVoiceTime{color:#43584c}
@@ -4404,7 +4404,7 @@ function buildHero(){
   });
   ['lcTo','lcFrom','lcStnText'].forEach(function(id){
     var el=document.getElementById(id);
-    if(el)el.addEventListener('input',syncWords);
+    if(el)el.addEventListener('input',function(){syncWords();if(voiceMode)saveDraft(false);});
   });
   document.querySelectorAll('.nxstn-paper,.nxstn-font').forEach(function(b){
     b.addEventListener('click',function(){setTimeout(syncWords,0);});
@@ -4582,7 +4582,7 @@ make.addEventListener('click',function(ev){
     say(t);box.scrollIntoView({behavior:'smooth',block:'nearest'});
   }
   if(recorder&&recorder.state==='recording'){block('Tap Stop recording first, hear it back, then Make my card.');return;}
-  if(!blob){block('First, add a little of your voice — tap Record my voice above, then Make my card.');return;}
+  if(!blob){block('First, record your voice. Then pay $1.');recBtn.focus();return;}
   if(code){appendAfterMake();return;}
   if(uploading){block('Your voice is uploading — one moment…');return;}
   ev.stopImmediatePropagation();ev.preventDefault();
@@ -4688,7 +4688,7 @@ function clickSel(sel){var el=document.querySelector(sel);if(el&&!el.classList.c
 function restoreDraft(){
   var d=readDraft();
   var paid=lsGet(PAID_KEY)==='1';
-  if(!d||(!d.payIntent&&!paid))return Promise.resolve(paid);
+  if(!d)return Promise.resolve(paid);
   if(Date.now()-(d.ts||0)>7*24*3600*1000){clearDraft();return Promise.resolve(false);}
   clickSel('.lc-colorp[data-color="'+d.color+'"]');
   clickSel('.nxstn-paper[data-paper="'+d.paper+'"]');
@@ -4790,7 +4790,7 @@ function initNoCode(){
     PackGate.addCode(decodeURIComponent(m[1]));
     try{history.replaceState(null,'',location.pathname+location.search+'#sendcard');}catch(e){}
   }
-  (landing?restoreDraft():Promise.resolve(false)).then(function(paid){
+  restoreDraft().then(function(paid){
     return refreshBalance(paid);
   }).then(function(){
     if(lsGet(PAID_KEY)==='1')lsSet(PAID_KEY,null);
@@ -4800,6 +4800,13 @@ function initNoCode(){
      capture runs ahead of the pack gate's button capture. */
   document.addEventListener('click',function(ev){
     if(!voiceMode||!isVoice())return;
+    if(ev.target.closest&&ev.target.closest('#lcVoicePay .vc-paybtn')&&!blob){
+      ev.stopPropagation();ev.preventDefault();
+      say('First, record your voice. Then pay $1.');
+      box.scrollIntoView({behavior:'smooth',block:'center'});
+      setTimeout(function(){recBtn.focus();},450);
+      return;
+    }
     if(!ev.target.closest||!ev.target.closest('#lcMake'))return;
     var hasCodes=window.PackGate&&PackGate.getCodes&&PackGate.getCodes().length>0;
     if(hasCodes&&knownBalance===null)return; /* gate will verify */

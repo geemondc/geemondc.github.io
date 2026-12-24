@@ -42,7 +42,7 @@ button.primary{background:linear-gradient(180deg,#f6c453,#e8a93c);color:#241a05;
 #chatForm{display:flex;gap:8px}
 #chatForm input{flex:1 1 auto;border-radius:999px}
 #chatForm button{flex:0 0 auto}
-#chatNote{font-size:12px;color:#c9b98a}
+#chatNote{display:block!important;font-size:12px;color:#c9b98a}
 footer{margin-top:auto;display:flex;gap:14px;flex-wrap:wrap;align-items:center;border-top:1px solid rgba(255,205,110,.25);padding-top:8px}
 footer a{color:#f3ead8;text-decoration:none;font-size:11px;font-weight:700;letter-spacing:.14em}
 footer a.fr{color:#c9a24d;font-size:11.5px;font-weight:600;letter-spacing:.04em}
@@ -93,9 +93,10 @@ button{min-height:44px;padding:10px 14px}
 #createMode .row button{min-height:36px;font-size:11.5px}
 input{min-height:40px}
 button{min-height:42px;padding:8px 12px}
-#chatNote{display:none}
+#chatNote{display:block!important;font-size:10.5px;line-height:1.25}
 }
 
+@media (orientation:portrait) and (max-height:780px){#createMode #freeLine{display:block!important;font-size:13px}}
 /* EMBED (demonstration/portfolio): whole window first, chat below,
    invite quiet. Gary Dec 23: enlarge, full window, nothing cut off. */
 body.embed{height:auto;min-height:100%;overflow:visible;flex-direction:column}
@@ -124,7 +125,7 @@ body.embed #createMode{order:1}body.embed #chatBox{order:2}body.embed #createFor
 <div class="inner">
   <div id="createMode" hidden>
     <h1 id="createTitle">Coffee together, same window ☕</h1>
-    <p>Pick a place and a time, send the link — you both sit in the same view from two places, and chat right here.</p>
+    <p id="freeLine"><b>Free.</b> Pick a view, send the link, chat together.</p>
     <div class="row" role="group" aria-label="Choose your coffee place" style="margin-top:10px">
       <button id="placeBeachbedroom" type="button" aria-pressed="false">🌅 Beach Bedroom</button>
       <button id="placePositano" type="button" aria-pressed="false">🍋 Positano, Italy</button>
@@ -175,7 +176,7 @@ body.embed #createMode{order:1}body.embed #chatBox{order:2}body.embed #createFor
       <input id="chatInput" type="text" placeholder="Say something…" maxlength="500" autocomplete="off" enterkeyhint="send" aria-label="Chat message">
       <button class="primary" type="submit">Send</button>
     </form>
-    <p id="chatNote">Live chat in this room — anyone with this link can join and read it. Recent messages stay on a public relay so the other person can catch up when they come back; they aren't stored by us. Keep it coffee-table talk.</p>
+    <p id="chatNote">Anyone with this link can read this chat. Keep private details out.</p>
   </div>
 
   <div id="inviteActions" hidden>
@@ -284,7 +285,7 @@ var at=atRaw?new Date(atRaw):null;
 var invited=!!(to&&from&&at&&!isNaN(at.getTime()));
 
 function readable(d){
-  return d.toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  return d.toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 }
 function status(msg){$('status').textContent=msg;}
 function randHex(n){
@@ -506,7 +507,7 @@ function startChat(me){
 if(invited){
   $('inviteMode').hidden=false;
   $('inviteActions').hidden=false;
-  $('inviteTitle').textContent=from+' invited you for coffee ☕';
+  $('inviteTitle').textContent=(meParam===from?'Your coffee with '+to+' is set ☕':from+' invited you for coffee ☕');
   $('inviteWhen').textContent='';
   $('inviteWhen').textContent=place.name+' — same window, two places — '+readable(at);
   document.title='Coffee with '+from+', same window — The Living Photos';
@@ -542,7 +543,7 @@ if(invited){
       $('whoBox').hidden=false;
       $('whoFrom').textContent='I am '+from;
       $('whoTo').textContent='I am '+to;
-      $('whoFrom').addEventListener('click',function(){startChat(from);});
+      $('whoFrom').addEventListener('click',function(){$('inviteTitle').textContent='Your coffee with '+to+' is set ☕';startChat(from);});
       $('whoTo').addEventListener('click',function(){startChat(to);});
     }
   }
@@ -604,14 +605,15 @@ if(invited){
   if(d.getTime()<=Date.now())d.setHours(d.getHours()+1);
   function pad(n){return String(n).padStart(2,'0');}
   $('atInput').value=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
-  var madeLink='',madeFrom='';
+  var madeLink='',madeFrom='',madeTo='',madeWhen=null;
   $('createForm').addEventListener('submit',function(ev){
     ev.preventDefault();
-    var fromName=$('fromName').value.trim()||'Casey';
-    var toName=$('toName').value.trim()||'Taylor';
+    var fromName=$('fromName').value.trim();
+    var toName=$('toName').value.trim();
+    if(!fromName||!toName){status('Add your name and theirs first.');(!fromName?$('fromName'):$('toName')).focus();return;}
     var when=new Date($('atInput').value);
     if(isNaN(when.getTime())){status('Pick a date and time first.');return;}
-    madeFrom=fromName;
+    madeFrom=fromName;madeTo=toName;madeWhen=when;
     madeLink=location.origin+location.pathname+'?to='+encodeURIComponent(toName)+'&from='+encodeURIComponent(fromName)+'&at='+encodeURIComponent(when.toISOString())+'&room='+randHex(8)+(place.id!=='balloon'?'&place='+place.id:'');
     $('linkOut').value=madeLink;
     $('linkBox').classList.add('show');document.body.classList.add('link-made');
@@ -627,8 +629,8 @@ if(invited){
   });
   $('shareBtn').addEventListener('click',function(){
     if(!madeLink)return;
-    var toName=$('toName').value.trim()||'Taylor';
-    var when=new Date($('atInput').value);
+    var toName=madeTo;
+    var when=madeWhen;
     var text=toName+', coffee together at '+place.name+'? Same window, two places — '+readable(when)+' ☕ We can chat right in the window: '+madeLink;
     if(navigator.share){
       navigator.share({title:'Coffee together, same window',text:text}).catch(function(){});

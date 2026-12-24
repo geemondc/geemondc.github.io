@@ -8389,13 +8389,17 @@ html.lc-preview #sendback,html.lc-preview #ctrlbar,html.lc-preview #musicBtn,htm
   if (sc) cta.href = 'https://thelivingphotos.com/envelopes.html?pick=' + encodeURIComponent(sc) + '#sendcard';
   bar.querySelector('.x').addEventListener('click', function(){ bar.classList.remove('show'); bar.hidden = true; document.body.classList.remove('sendback-on'); });
   cta.addEventListener('click', function(){ if (window.lpTrack) lpTrack('recipient_sendback_click', {pick: sc}); });
-  var shown = false;
-  function check(){
-    if (shown || !document.body.classList.contains('open')) return;
+  var shown = false, voiceDone = !q.get('v');
+  function reveal(){
+    if (shown || !voiceDone || !document.body.classList.contains('open')) return;
     shown = true;
     if (window.lpTrack) lpTrack('recipient_open', {pick: sc});
-    setTimeout(function(){ bar.hidden = false; document.body.classList.add('sendback-on'); requestAnimationFrame(function(){ bar.classList.add('show'); }); }, 1600);
+    setTimeout(function(){ bar.hidden = false; document.body.classList.add('sendback-on'); requestAnimationFrame(function(){ bar.classList.add('show'); }); }, 500);
   }
+  window.addEventListener('message', function(ev){
+    if (ev.data && (ev.data.type === 'lc-voice-ended' || ev.data.type === 'lc-voice-error')) { voiceDone = true; reveal(); }
+  });
+  function check(){ reveal(); }
   new MutationObserver(check).observe(document.body, {attributes:true, attributeFilter:['class']});
   check();
 })();
@@ -8685,7 +8689,7 @@ body.scene-voicecard #envbar,body.scene-voicecard #musicBtn,body.scene-voicecard
     +'</div></div>'
     +'<svg class="nxvd-sprig" viewBox="0 0 60 90" fill="none" stroke="#9db3a4" stroke-width="1.6"><path d="M8 88 C20 60 34 34 54 8"/><path d="M22 62 C10 60 4 50 4 40 C14 42 20 50 22 62Z"/><path d="M34 40 C24 34 22 24 24 14 C32 20 35 30 34 40Z"/><path d="M28 52 C38 52 46 46 48 36 C39 37 31 43 28 52Z"/></svg>'
     +'</div>'
-    +'<p class="nxvd-cap" id="nxvdCap">A little note. A familiar voice. A feeling that stays.</p>'
+    +'<p class="nxvd-cap" id="nxvdCap"></p>'
     +'<div class="nxvd-btns">'
     +'<button class="nxvd-pill nxvd-close" id="nxvdClose" type="button">Close envelope</button>'
     +(hasVoice?'<button class="nxvd-pill" id="nxvdHear" type="button" hidden>&#9654; Hear the voice again</button>':'')
@@ -8701,21 +8705,40 @@ body.scene-voicecard #envbar,body.scene-voicecard #musicBtn,body.scene-voicecard
   var toEl=wrap.querySelector('.nxvd-to');if(toEl)toEl.textContent='For '+to;
   var fromEl=wrap.querySelector('.nxvd-from');if(fromEl){fromEl.textContent='— '+from;fromEl.style.fontFamily=font;}
   var cap=document.getElementById('nxvdCap'),hear=document.getElementById('nxvdHear');
+  var closedCap=from?(from+' sent you a voice card. Turn sound on and tap the seal.'):'Someone sent you a voice card. Turn sound on and tap the seal.';
+  cap.textContent=closedCap;
+  var sendOne=wrap.querySelector('.nxvd-btns .solid'),voiceError=false;
+  if(hasVoice&&sendOne)sendOne.hidden=true;
+  window.addEventListener('message',function(ev){
+    if(!ev.data||typeof ev.data!=='object')return;
+    if(ev.data.type==='lc-voice-error'){
+      voiceError=true;
+      if(hear)hear.textContent='↻ Try the voice again';
+      if(wrap.classList.contains('nxvd-open')){
+        cap.textContent='The voice didn’t load. Tap to try again'+(from?', or ask '+from+' to resend it.':'.');
+        if(sendOne)sendOne.hidden=false;
+      }
+    }
+    if(ev.data.type==='lc-voice-ended'&&sendOne)sendOne.hidden=false;
+  });
   function open(){
     wrap.classList.add('nxvd-open');
-    cap.textContent='A little preview of their little moment.';
+    cap.textContent=voiceError?('The voice didn’t load. Tap to try again'+(from?', or ask '+from+' to resend it.':'.')):(from?('From '+from+', just for you.'):('Just for you.'));
     if(hear)hear.hidden=false;
+    if(voiceError&&sendOne)sendOne.hidden=false;
     document.body.classList.add('open'); /* voice plays, analytics, thank-you bar */
   }
   function close(){
     wrap.classList.remove('nxvd-open');
-    cap.textContent='A little note. A familiar voice. A feeling that stays.';
+    cap.textContent=closedCap;
     if(hear)hear.hidden=true;
     document.body.classList.remove('open');
   }
   document.getElementById('nxvdSeal').addEventListener('click',open);
   document.getElementById('nxvdClose').addEventListener('click',close);
   if(hear)hear.addEventListener('click',function(){
+    hear.textContent='▶ Hear the voice again';
+    cap.textContent=from?('From '+from+', just for you.'):('Just for you.');
     var fr=document.querySelector('.frame iframe');
     if(fr&&fr.contentWindow){try{fr.contentWindow.postMessage('lc-voice-play','*');}catch(e){}}
   });

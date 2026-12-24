@@ -61,7 +61,7 @@ function tryPlay(){
   if(p&&p.catch)p.catch(function(){status.textContent='Tap the button to hear it.';});
 }
 btn.addEventListener('click',function(){
-  if(!ready)return;
+  if(!ready){loadVoice();return;}
   if(audio&&!audio.paused){audio.pause();return;}
   tryPlay();
 });
@@ -75,20 +75,27 @@ if(!code){
   btn.disabled=true;btn.textContent='🎙 Your voice goes here';
   return;
 }
+function loadVoice(){
+btn.disabled=true;btn.textContent='▶ Hear the voice';status.textContent='Bringing the voice to you…';
 window.LPVoice.fetch(code,function(got,total){
   status.textContent='Bringing the voice to you… '+got+' of '+total;
 }).then(function(r){
   audio=new Audio(URL.createObjectURL(r.blob));
   audio.addEventListener('playing',function(){document.body.classList.add('playing');btn.textContent='❚❚ Pause';status.textContent='Playing — in their own voice.';});
   audio.addEventListener('pause',function(){document.body.classList.remove('playing');if(from)btn.textContent='▶ Hear '+from+'’s voice';else btn.textContent='▶ Hear the voice';});
-  audio.addEventListener('ended',function(){document.body.classList.remove('playing');status.textContent='Tap to hear it again.';});
+  audio.addEventListener('ended',function(){document.body.classList.remove('playing');status.textContent='Tap to hear it again.';try{parent.postMessage({type:'lc-voice-ended'},'*');}catch(e){}});
   ready=true;btn.disabled=false;
   status.textContent='The voice is here. Tap to listen.';
   if(wantPlay)tryPlay();
+  try{parent.postMessage({type:'lc-voice-ready'},'*');}catch(e){}
 }).catch(function(){
-  status.textContent='The voice could not be reached just now — check your connection and reopen the card.';
-  btn.disabled=true;btn.textContent='▶ Hear the voice';
+  ready=false;
+  status.textContent='The voice didn’t load. Tap to try again'+(from?', or ask '+from+' to resend it.':'.');
+  btn.disabled=false;btn.textContent='↻ Try the voice again';
+  try{parent.postMessage({type:'lc-voice-error',from:from},'*');}catch(e){}
 });
+}
+loadVoice();
 })();
 </script>
 </body>
