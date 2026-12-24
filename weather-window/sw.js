@@ -1,7 +1,7 @@
-/* Living Weather Window service worker v16 (Dec 24 2026).
+/* Living Weather Window service worker v19 (Dec 24 2026).
    Cache the shell + paintings so the home-screen icon opens instantly.
    Weather itself is always fetched live — never cached. */
-var CACHE = 'weather-window-v16';
+var CACHE = 'weather-window-v19';
 var SHELL = [
   './',
   './index.html',
@@ -14,7 +14,9 @@ var SHELL = [
   './dusk.webp', './night.webp', './rain.webp',
   './mountain-dawn.webp', './mountain-morning.webp', './mountain-noon.webp',
   './mountain-golden.webp', './mountain-dusk.webp', './mountain-night.webp',
-  './mountain-rain.webp'
+  './mountain-rain.webp',
+  './city-day.webp','./city-golden.webp','./city-night.webp','./city-rain.webp',
+  './beach-day.webp','./beach-golden.webp','./beach-night.webp','./beach-rain.webp'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); })
