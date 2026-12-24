@@ -75,6 +75,37 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:6;border-radius:18px 18px 0 0}
 #app.clean #bar,#app.clean #sheet{display:none!important}
 @media(orientation:landscape) and (max-height:520px){#app.flying #bar{display:block}#app.flying #flyRow{flex-direction:row;top:auto;bottom:calc(8px + env(safe-area-inset-bottom));right:8px}#app.flying #hint{max-width:40vw}}
+/* Kid wins port: flying view is the whole screen; everything else floats or hides */
+#app.flying #view{position:fixed;inset:0;z-index:0}
+#app.flying #bar{z-index:5}
+#placeTab{display:none}
+#app.flying #placeTab{display:block;position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:5;writing-mode:vertical-rl;letter-spacing:.18em;font-size:12px;font-weight:800;min-height:0;padding:16px 7px;border-radius:0 14px 14px 0;border-left:0;background:rgba(20,10,38,.55);backdrop-filter:blur(4px)}
+#app.flying #flyRow #placeBtn{display:none}
+#sheet.placesSide{left:auto;right:0;top:0;bottom:0;width:min(284px,80vw);max-height:none!important;border-radius:18px 0 0 18px;border-top:0;border-left:2px solid #ffd27a;padding:14px 12px calc(14px + env(safe-area-inset-bottom))}
+#sheet.placesSide .grid{grid-template-columns:1fr}
+#sheet.placesSide .grid button{min-height:52px;font-size:17px;text-align:left;padding:10px 16px;border-radius:16px}
+#sheet.helpCard{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(360px,92vw);max-height:86dvh;border:2px solid #ffd27a;border-radius:22px;padding:18px}
+#sheet.helpCard h2{font-size:22px}
+.helpSteps{list-style:none;display:flex;flex-direction:column;gap:12px;font-size:17px;line-height:1.35}
+.helpSteps li{background:rgba(255,255,255,.09);border-radius:16px;padding:12px 14px}
+.helpSteps b{color:#ffd27a}
+#kidCtl{display:none}
+#app.flying.kid #kidCtl{display:block;position:fixed;inset:0;z-index:5;pointer-events:none}
+#steerWrap{position:absolute;left:14px;bottom:calc(16px + env(safe-area-inset-bottom));text-align:center;pointer-events:auto}
+#steerBall{position:relative;width:118px;height:118px;border-radius:50%;background:rgba(20,10,38,.45);border:2px solid rgba(255,210,122,.75);backdrop-filter:blur(4px);touch-action:none}
+#steerBall .arr{position:absolute;font-size:15px;color:#ffd27a;line-height:1;pointer-events:none}
+#steerBall .aU{top:6px;left:50%;transform:translateX(-50%)}
+#steerBall .aD{bottom:6px;left:50%;transform:translateX(-50%)}
+#steerBall .aL{left:7px;top:50%;transform:translateY(-50%)}
+#steerBall .aR{right:7px;top:50%;transform:translateY(-50%)}
+#steerKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd9a0,#ff8a2a 65%,#e85d04);box-shadow:0 6px 18px rgba(0,0,0,.45);transform:translate(-50%,-50%);pointer-events:none}
+.kidLabel{margin-top:5px;font-size:12px;font-weight:800;letter-spacing:.2em;color:#ffd27a;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+#speedWrap{position:absolute;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));width:64px;text-align:center;pointer-events:auto;background:rgba(20,10,38,.45);border:2px solid rgba(255,210,122,.75);border-radius:18px;padding:8px 4px 6px;backdrop-filter:blur(4px)}
+#speedWrap .fast{font-size:10px;font-weight:800;letter-spacing:.14em;color:#ffd27a}
+#speedSlot{height:118px;display:flex;align-items:center;justify-content:center}
+#kidSpeed{width:118px;accent-color:#ff8a2a;transform:rotate(-90deg);touch-action:none}
+#app.clean #kidCtl,#app.clean #placeTab{display:none!important}
+@media(orientation:landscape) and (max-height:520px){#steerBall{width:92px;height:92px}#speedSlot{height:92px}#kidSpeed{width:92px}}
 </style>
 </head>
 <body>
@@ -85,17 +116,25 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
       <div><h1>SKY DRIFTER</h1><div>Where do you want to go today?</div></div>
       <button id="fly" class="big" type="button">FLY</button>
       <div class="line"><button type="button" data-open="places" id="introPlace"></button></div>
-      <div class="line"><button type="button" data-open="music">♪ Music — paste a link, tap play</button><button type="button" class="shareBtn">Share free</button></div>
+      <div class="line"><button type="button" data-open="music">♪ Music — paste a link, tap play</button><button type="button" data-open="help">❓ How to fly</button></div>
+      <div class="line"><button type="button" id="introKid" aria-pressed="false">🧒 Kid controls: off</button><button type="button" class="shareBtn">Share free</button></div>
     </div>
   </div>
   <div id="view" hidden><canvas id="c" aria-label="Flying. Drag to steer."></canvas></div>
   <div id="sheet" hidden></div>
+  <button id="placeTab" type="button" data-open="places" aria-label="Places">PLACES ›</button>
+  <div id="kidCtl" aria-hidden="true">
+    <div id="steerWrap"><div id="steerBall" role="slider" aria-label="Steer ball. Push to turn, go up or go down."><span class="arr aU">▲</span><span class="arr aD">▼</span><span class="arr aL">◀</span><span class="arr aR">▶</span><div id="steerKnob"></div></div><div class="kidLabel">STEER</div></div>
+    <div id="speedWrap"><div class="fast">FAST</div><div id="speedSlot"><input id="kidSpeed" type="range" min="0" max="100" value="35" aria-label="Speed"></div><div class="kidLabel">SPEED</div></div>
+  </div>
   <div id="bar">
     <div id="hint" aria-live="polite"></div>
     <div id="now" class="idle"><div id="nowHead"><span id="dragHandle" title="Drag to move">⠿ ♪ <span id="nowState">Now playing</span></span><span class="nowBtns"><button id="smaller" type="button" aria-label="Smaller video">−</button><button id="bigger" type="button" aria-label="Bigger video">+</button><button id="hideNow" type="button" aria-label="Hide player">✕</button></span></div><div id="yt"><div id="ytPlayer"></div></div><div id="track"></div><div id="trackSub"></div><div id="nowCtl"><button id="play" type="button" aria-label="Play or pause">▶ Play</button><button id="next" type="button" aria-label="Next song">⏭ Next</button><button id="editList" type="button">✎ List</button></div><div id="resizeHandle" aria-label="Drag corner to resize" title="Drag to resize"></div></div>
     <div class="row" id="flyRow" hidden>
       <button id="placeBtn" type="button" data-open="places"></button>
       <button type="button" data-open="music">Music</button>
+      <button type="button" data-open="help">Help</button>
+      <button id="kidBtn" type="button" aria-pressed="false">Kid</button>
       <button id="sound" type="button" aria-pressed="true">Sound</button>
       <button type="button" class="shareBtn">Share</button>
       <button id="eye" type="button" aria-label="Hide all buttons">👁</button>
@@ -442,6 +481,33 @@ function clearWorld(){chunks.forEach(drop);chunks=new Map()}
 /* ================= flight ================= */
 const S={x:0,y:40,z:0,yaw:0,turn:0,climb:0,speed:17,idle:9,t:0,hold:0,lastAir:"venice"};
 const touches=new Set();let steer=null,keys={},mouse=null,mouseGas=false,dragged=false;
+/* Kid mode (optional, remembered): orange steer ball + speed slider */
+let kidOn=store.get("sdSky3dKid")==="on";
+const kidSteer={x:0,y:0,active:false};
+let kidSpeedVal=clamp(+(store.get("sdSky3dKidSpeed")??35),0,100);
+function kidUI(){const app=$("app");app.classList.toggle("kid",kidOn);
+  $("kidCtl").setAttribute("aria-hidden",kidOn?"false":"true");
+  for(const id of["kidBtn","introKid"]){const b=$(id);if(b)b.setAttribute("aria-pressed",kidOn)}
+  $("kidBtn").textContent=kidOn?"Kid on":"Kid";
+  $("introKid").textContent=kidOn?"🧒 Kid controls: on":"🧒 Kid controls: off";
+  $("kidSpeed").value=kidSpeedVal}
+function setKid(on,showHelp){kidOn=!!on;store.set("sdSky3dKid",kidOn?"on":"off");
+  if(!kidOn){kidSteer.x=kidSteer.y=0;kidSteer.active=false;$("steerKnob").style.transform="translate(-50%,-50%)"}
+  kidUI();if(kidOn&&showHelp)openSheet("help");else say(kidOn?"Kid controls on — push the orange ball":"Kid controls off — drag the picture to steer")}
+$("kidBtn").onclick=()=>setKid(!kidOn,true);
+$("introKid").onclick=()=>setKid(!kidOn,false);
+(function(){const ball=$("steerBall"),knob=$("steerKnob");let pid=null;
+  const move=e=>{const r=ball.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+    let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
+    const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}
+    kidSteer.x=dx;kidSteer.y=-dy;kidSteer.active=true;
+    knob.style.transform=`translate(calc(-50% + ${dx*32}px),calc(-50% + ${dy*32}px))`};
+  ball.addEventListener("pointerdown",e=>{pid=e.pointerId;try{ball.setPointerCapture(pid)}catch(_){}move(e);e.preventDefault();e.stopPropagation()});
+  ball.addEventListener("pointermove",e=>{if(e.pointerId===pid)move(e)});
+  const end=e=>{if(e.pointerId!==pid)return;pid=null;kidSteer.x=kidSteer.y=0;kidSteer.active=false;knob.style.transform="translate(-50%,-50%)"};
+  ball.addEventListener("pointerup",end);ball.addEventListener("pointercancel",end);
+  $("kidSpeed").addEventListener("input",e=>{kidSpeedVal=+e.target.value;store.set("sdSky3dKidSpeed",kidSpeedVal)});
+  $("kidSpeed").addEventListener("pointerdown",e=>e.stopPropagation())})();
 cv.addEventListener("pointerdown",e=>{e.preventDefault();if($("app").classList.contains("clean"))eyeTap={x:e.clientX,y:e.clientY};
   if(e.pointerType==="mouse"){mouseGas=true;return}try{cv.setPointerCapture(e.pointerId)}catch(_){}
   touches.add(e.pointerId);if(!steer)steer={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY}});
@@ -462,11 +528,12 @@ function limits(){ /* lowest and highest you can fly here */
 }
 function update(dt){
   let sx=(keys.ArrowRight?.7:0)-(keys.ArrowLeft?.7:0),sy=(keys.ArrowUp?.7:0)-(keys.ArrowDown?.7:0),push=keys[" "]?1:0,hands=!!(sx||sy||push);
-  if(steer){const R=Math.min(cv.clientWidth,cv.clientHeight)*.32;sx=clamp((steer.x-steer.x0)/R,-1,1);sy=clamp((steer.y0-steer.y)/R,-1,1);push=Math.min(1,Math.hypot(sx,sy));hands=true}
+  if(kidOn&&kidSteer.active){sx=kidSteer.x;sy=kidSteer.y;push=Math.min(1,Math.hypot(sx,sy));hands=true}
+  else if(steer){const R=Math.min(cv.clientWidth,cv.clientHeight)*.32;sx=clamp((steer.x-steer.x0)/R,-1,1);sy=clamp((steer.y0-steer.y)/R,-1,1);push=Math.min(1,Math.hypot(sx,sy));hands=true}
   else if(mouse&&!hands){const dz=v=>Math.abs(v)<.14?0:v;sx=dz(mouse.x);sy=dz(mouse.y);hands=!!(sx||sy||mouseGas)}
-  if(touches.size>1||mouseGas){push=1.6;hands=true}
+  if(!kidOn&&(touches.size>1||mouseGas)){push=1.6;hands=true}
   S.idle=hands?0:S.idle+dt;
-  let wt=sx*.55,wc=sy*(sy<0?22:16),ws=16+push*10;
+  let wt=sx*.55,wc=sy*(sy<0?22:16),ws=kidOn?12+kidSpeedVal/100*20:16+push*10;
   if(S.idle>2.5){const dir=Math.cos(S.yaw)>=0?1:-1,tz=S.z+110*dir,want=Math.atan2(P.path(tz)-S.x,tz-S.z),d=Math.atan2(Math.sin(want-S.yaw),Math.cos(want-S.yaw));
     wt=clamp(-d*.7,-.3,.3);wc=clamp((P.start[1]-S.y)*.2,-5,5)}
   const k=1-Math.exp(-dt*2.2);S.turn=lerp(S.turn,wt,k);S.climb=lerp(S.climb,wc,k);S.speed=lerp(S.speed,ws*(P.uw?.65:1),k*.5);
@@ -699,12 +766,12 @@ function frame(now){
   if(dt>.03&&sharp>1){if(++slow>90){sharp=Math.max(1,sharp-.25);slow=0}}else if(slow>0)slow--;
   if(S.edge)$("hint").textContent=S.edge;
   else if(now<noteUntil)$("hint").textContent=note;
-  else{const t=steer?"Lift to glide":S.idle>2.5?"Flying itself · drag to steer":"Drag farther or add a finger for speed";if($("hint").textContent!==t)$("hint").textContent=t}
+  else{const t=kidOn?(kidSteer.active?"Let go and it flies itself":S.idle>2.5?"Flying itself · push the orange ball":"Slide SPEED to go faster"):(steer?"Lift to glide":S.idle>2.5?"Flying itself · drag to steer":"Drag farther or add a finger for speed");if($("hint").textContent!==t)$("hint").textContent=t}
 }
 function start(){
   if(!gl){say("This phone cannot show 3D.");return}
   closeSheet();$("intro").hidden=true;$("view").hidden=false;$("flyRow").hidden=false;$("app").classList.add("flying");
-  flying=true;go(place,true);audio();applyPlayerPos();if(MU.wanted)playNow();else musicUI();
+  flying=true;go(place,true);audio();applyPlayerPos();kidUI();if(MU.wanted)playNow();else musicUI();
   last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);history.pushState({fly:1},"");
 }
 function leave(){if(!flying)return;flying=false;cancelAnimationFrame(raf);steer=null;touches.clear();keys={};closeSheet();if(AC)AC.suspend();if(MU.ready&&MU.playing)MU.player.pauseVideo();MU.playing=false;
@@ -712,7 +779,16 @@ function leave(){if(!flying)return;flying=false;cancelAnimationFrame(raf);steer=
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;if(tag==="button")e.type="button";return e}
 function openSheet(mode){
   const s=$("sheet");s.textContent="";sheetMode=mode;s.hidden=false;s.style.maxHeight=mode==="music"?"74dvh":"";
-  const h=el("h2",mode==="places"?"Where do you want to go?":"Music"),x=el("button","✕");x.setAttribute("aria-label","Close");x.onclick=closeSheet;h.appendChild(x);s.appendChild(h);
+  s.className=mode==="places"?"placesSide":mode==="help"?"helpCard":"";
+  const h=el("h2",mode==="places"?"Where do you want to go?":mode==="help"?"❓ How to fly":"Music"),x=el("button","✕");x.setAttribute("aria-label","Close");x.onclick=closeSheet;h.appendChild(x);s.appendChild(h);
+  if(mode==="help"){const ul=el("ul",null,"helpSteps");
+    for(const t of["<b>Push the orange STEER ball</b> to turn, go up or go down. (Kid controls)","<b>Slide SPEED</b> up to go faster, down to slow down.","<b>Tap PLACES</b> on the side, then tap a place to go there.","<b>Let go</b> and it flies itself. No score, just flying.","No kid controls? <b>Drag the picture</b> to steer. Drag farther, or add a finger, for speed.","<b>Music:</b> paste a YouTube link, tap Add &amp; Play. Drag the player anywhere."]){
+      const li=el("li");li.innerHTML=t;ul.appendChild(li)}
+    s.appendChild(ul);
+    const row=el("div",null,"item"),kb=el("button",kidOn?"🧒 Kid controls: on":"🧒 Turn kid controls on",kidOn?"on":"");
+    kb.onclick=()=>{setKid(!kidOn,false);openSheet("help")};
+    const go2=el("button","Got it — fly!");go2.onclick=()=>{closeSheet();if(!flying)start()};
+    row.append(kb,go2);s.appendChild(row);return}
   if(mode==="places"){const g=el("div",null,"grid");for(const id of ORDER){const b=el("button",PLACES[id].icon+" "+PLACES[id].name,id===place?"on":"");b.onclick=()=>{closeSheet();go(id);if(!flying)say(PLACES[id].sights)};g.appendChild(b)}s.appendChild(g);s.appendChild(el("p","Or keep climbing into space, or keep diving under the sea.","small"));return}
   const c=current(),bn=el("div",null,"npBanner");
   bn.append(el("span",MU.playing?"♪ NOW PLAYING":MU.wanted?"♪ STARTING…":"♪ READY TO PLAY"),
@@ -737,7 +813,7 @@ function openSheet(mode){
   const pp=el("div",null,"item"),play=el("button",MU.playing?"❚❚ Pause music":"▶ Play music"),rst=el("button","Restore our 14 songs");
   play.onclick=()=>{MU.playing?pause():playNow();openSheet("music")};rst.onclick=restoreOurs;pp.append(play,rst);s.appendChild(pp);
 }
-function closeSheet(){$("sheet").hidden=true;$("sheet").textContent="";sheetMode=""}
+function closeSheet(){$("sheet").hidden=true;$("sheet").textContent="";$("sheet").className="";sheetMode=""}
 document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{sheetMode===b.dataset.open?closeSheet():openSheet(b.dataset.open)});
 const SHARE_TEXT="Come fly with me. No account, no score, just flying.";
 async function share(){
@@ -757,8 +833,8 @@ $("fly").addEventListener("click",wake);
 cv.addEventListener("webglcontextlost",e=>{e.preventDefault();location.reload()});
 if(gl)initGL();
 {const saved=store.get("sdGoldPlace");setPlace(PLACES[saved]?saved:"venice");if(P.uw||P.space)S.lastAir="venice"}
-soundUI();musicUI();$("now").classList.add("idle");
-window.__sky={S,MU,go,get place(){return place},get queue(){return queue},get playlist(){return queue},get choice(){return choice},get sound(){return AC&&{state:AC.state,wind:A.wind.g.gain.value,water:A.water.g.gain.value,drone:A.drone.gain.value}},musicError,get chunks(){return chunks},step(sec){for(let t=0;t<sec;t+=.1){update(.1);if((t*10|0)%10===0)stream(3)}}};
+soundUI();musicUI();kidUI();$("now").classList.add("idle");
+window.__sky={S,MU,go,kidSteer,setKid,get kid(){return kidOn},get kidSpeed(){return kidSpeedVal},get place(){return place},get queue(){return queue},get playlist(){return queue},get choice(){return choice},get sound(){return AC&&{state:AC.state,wind:A.wind.g.gain.value,water:A.water.g.gain.value,drone:A.drone.gain.value}},musicError,get chunks(){return chunks},step(sec){for(let t=0;t<sec;t+=.1){update(.1);if((t*10|0)%10===0)stream(3)}}};
 </script>
 </body>
 </html>
