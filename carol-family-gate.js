@@ -11,10 +11,10 @@
   var familyEntrance = /(?:[?&#])family=1(?:&|$)/.test(location.search + location.hash);
   if (mode === "family" && !familyEntrance) return;
 
-  var SALT_B64 = "U83VDGoMMGiI206b1JroQg==";
-  var VERIFIER = {"v":1,"iv":"82aiVkM04DRUPekF","ct":"05lzS9ryGkyBRVQ34frzVADqGa6o0h5dV5CPcjfrQg=="};
-  var KEY_STORE = "carolFamilyKeyV2";
-  var WRAP_STORE = "carolFamilyWrapV2";
+  var SALT_B64 = "4T1ShEaLOPLKYDxRSScjHQ==";
+  var VERIFIER = {"v":1,"iv":"gMduwOEt0+IA6XpJ","ct":"IAcJVQuZDlwJKYzY1VFQSeN/NTvBAJ0G4qeqaXpRzA=="};
+  var KEY_STORE = "carolFamilyKeyV3";
+  var WRAP_STORE = "carolFamilyWrapV3";
   var masterKey = null;
 
   function b64d(s){var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
