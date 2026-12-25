@@ -704,6 +704,8 @@ document.querySelectorAll('a.cta[href^="mailto:"]').forEach(function(a){
     if(knownBalance===null&&window.PackGate&&PackGate.getCodes().length)return;
     if(!knownBalance||knownBalance<=0){
       ev.preventDefault();
+      var made=null;try{made=JSON.parse(localStorage.getItem('lc_pop_made')||'null');}catch(e){}
+      if(made&&made.piece===piece&&window.__popOpenForm){window.__popPaid=true;window.__popOpenForm(piece,made.url.split('?')[0]);window.__popMadeUrl=made.url;var d=document.getElementById('popDone');d.innerHTML='✓ <b>Your card is ready.</b> <a href="'+made.url+'" target="_blank" rel="noopener">See it open</a> — then share the link.';d.hidden=false;document.getElementById('popMake').hidden=true;document.getElementById('popShare').hidden=false;return;}
       saveDraft(piece);
       say('Tap 🎁 Make one Pop-Up Card — $1 above. You pay, come right back here, then tap Make mine on '+piece+'. No code to type.');
       box.scrollIntoView({behavior:'smooth',block:'center'});
@@ -745,8 +747,9 @@ document.getElementById('popClose').addEventListener('click',function(){form.hid
 form.addEventListener('click',function(e){if(e.target===form)form.hidden=true;});
 document.getElementById('popMake').addEventListener('click',function(){
  if(!cur.piece||!window.__popPaid){var d0=document.getElementById('popDone');d0.innerHTML='Pick a card and pay $1 first.';d0.hidden=false;return;}
+ if(!document.getElementById('popTo').value.trim()||!document.getElementById('popMsg').value.trim()){var d1=document.getElementById('popDone');d1.innerHTML='Add who it is for and your words first — nothing was spent.';d1.hidden=false;document.getElementById(!document.getElementById('popTo').value.trim()?'popTo':'popMsg').focus();return;}
  /* Paid Doors Audit: spend only when Make my card tapped, not form open. */
- if(window.__popTicked&&!window.__popTicked[cur.piece]&&window.__popFunded&&window.PackGate){
+ if(window.__popTicked&&window.__popFunded&&window.PackGate){
    window.__popTicked[cur.piece]=true;
    PackGate.tick(window.__popFunded,PackGate.newCardId(),'popup:'+cur.piece).then(function(){
      if(window.__popRefresh)setTimeout(function(){window.__popRefresh(false);},600);
@@ -756,12 +759,12 @@ document.getElementById('popMake').addEventListener('click',function(){
  madeUrl=cur.url+'?to='+encodeURIComponent(to)+'&from='+encodeURIComponent(from)+'&msg='+encodeURIComponent(msg);
  var done=document.getElementById('popDone');
  done.innerHTML='✓ <b>Your card is ready.</b> <a href="'+madeUrl+'" target="_blank" rel="noopener">See it open</a> — then share the link.';
- done.hidden=false;document.getElementById('popShare').hidden=false;this.hidden=true;
+ done.hidden=false;document.getElementById('popShare').hidden=false;this.hidden=true;window.__popMadeUrl=madeUrl;try{localStorage.setItem('lc_pop_made',JSON.stringify({piece:cur.piece,url:madeUrl}));}catch(e){}
 });
 document.getElementById('popShare').addEventListener('click',function(){
- var data={title:'Someone sent you a Pop-Up Card',text:'I made this for you — tap to open it.',url:madeUrl};
+ var data={title:'Someone sent you a Pop-Up Card',text:'I made this for you — tap to open it.',url:(window.__popMadeUrl||madeUrl)};
  if(navigator.share){navigator.share(data).catch(function(){});}
- else if(navigator.clipboard){navigator.clipboard.writeText(madeUrl).then(function(){document.getElementById('popDone').innerHTML='✓ Link copied — paste it anywhere to send your card.';});}
+ else if(navigator.clipboard){navigator.clipboard.writeText(window.__popMadeUrl||madeUrl).then(function(){document.getElementById('popDone').innerHTML='✓ Link copied — paste it anywhere to send your card.';});}
 });
 window.__popOpenForm=openForm;
 })();
