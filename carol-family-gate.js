@@ -140,7 +140,8 @@
       '<h1 id="carolGateTitle">Family page</h1>'+
       '<p>Please type the family code.</p>'+
       '<p>Gary can help if you do not have it.</p>'+
-      '<input id="carolGateCode" type="password" inputmode="numeric" autocomplete="one-time-code" aria-label="Family code">'+
+      '<input id="carolGateCode" type="password" inputmode="numeric" autocomplete="off" aria-label="Family code">'+
+      '<button id="carolGateShow" type="button" style="background:#fff;color:#0E6B6B;border:3px solid #0E6B6B;margin-bottom:12px">Show code</button>'+
       '<button id="carolGateOpen" type="button">Open my page</button>'+
       '<p class="error" id="carolGateError" aria-live="polite"></p>'+
       '<a class="emergency" href="tel:911">Emergency: Call 911</a>'+
@@ -163,6 +164,8 @@
       });
     }
     document.getElementById("carolGateOpen").addEventListener("click",open);
+    var showBtn=document.getElementById("carolGateShow");
+    showBtn.addEventListener("click",function(){var show=input.type==="password";input.type=show?"text":"password";showBtn.textContent=show?"Hide code":"Show code";input.focus();});
     input.addEventListener("keydown",function(e){if(e.key==="Enter")open();});
     setTimeout(function(){input.focus();},50);
   }
