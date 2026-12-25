@@ -1,0 +1,1714 @@
+<!doctype html>
+<html lang="en"><head>
+<base href="../weather-window/"><meta charset="utf-8">
+<meta property="og:type" content="website"><meta property="og:url" content="https://geemondc.github.io/weather-window/"><meta property="og:title" content="A little window with your weather — free"><meta property="og:description" content="Sit, watch your sky, and send it to someone. No sign-up."><meta property="og:image" content="https://geemondc.github.io/weather-window/beach-day.webp"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="A little window with your weather — free"><meta name="twitter:description" content="Sit, watch your sky, and send it to someone. No sign-up."><meta name="twitter:image" content="https://geemondc.github.io/weather-window/beach-day.webp">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PREVIEW — The Living Weather Window (one-screen)</title>
+<meta name="robots" content="noindex">
+<script>(function(){try{var h=new Date().getHours(),k=h<5||h>=20?'night':h<8?'dawn':h<11?'morning':h<16?'noon':h<18?'golden':'dusk',q=new URLSearchParams(location.search),sc=q.get('scene')||localStorage.getItem('weatherWindowScene'),f=(sc==='mountain'?'mountain-':'')+k+'.webp?v=wwscene1223',l=document.createElement('link');l.rel='preload';l.as='image';l.href=f;l.fetchPriority='high';document.head.appendChild(l);window.__wwFirstKey=k}catch(e){}})();</script>
+<link rel="preload" as="image" href="night.webp?v=wwscene1223"><link rel="preload" as="image" href="dawn.webp?v=wwscene1223"><link rel="preload" as="image" href="mountain-night.webp?v=wwscene1223"><link rel="preload" as="image" href="mountain-dawn.webp?v=wwscene1223">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#f7efe0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Weather Window">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="description" content="Sit in a living pixel window. Your city, your actual weather, your actual temperature — drag the day and watch the light change.">
+<style>
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:#f7efe0;color:#3b2f23;font-family:Georgia,'Times New Roman',serif;min-height:100svh;display:flex;flex-direction:column;align-items:center}
+.card{width:min(1100px,96vw);margin-top:14px;border-radius:26px;overflow:hidden;box-shadow:0 18px 50px rgba(80,55,15,.35),0 0 0 3px #d9b96a;background:linear-gradient(#7fa6c9,#e8d9b8)}
+.stage{container-type:inline-size;position:relative;width:100%;aspect-ratio:16/10;max-height:66svh;overflow:hidden;background:linear-gradient(#7fa6c9,#e8d9b8);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+/* Full size (Gary Dec 23): tap picture -> fills screen, tap again -> back.
+   Slim bar below keeps scene picker, slider, Now reachable; nothing new
+   covers the picture. */
+body.full{overflow:hidden}
+body.full .card{position:fixed;inset:0 0 68px 0;width:100vw;margin:0;border-radius:0;box-shadow:none;z-index:10}
+body.full .stage{height:100%;aspect-ratio:auto;max-height:none}
+body.full .bar{position:fixed;left:0;right:0;bottom:0;height:68px;width:100vw;z-index:20;background:rgba(247,239,224,.97);border-top:2px solid #d9b96a;display:flex;align-items:center;gap:12px;padding:8px 14px}
+body.full .scenes{margin:0;order:1}
+body.full input[type=range]{flex:1;order:2;width:auto}
+body.full .controls{margin:0;order:3;flex-wrap:nowrap}
+body.full .title,body.full .sub,body.full .foot{display:none}
+#shrinkBtn{display:none;font-weight:700;background:#6b5320;color:#fff8ea;border-color:#6b5320}
+body.full #shrinkBtn{display:inline-block}
+body.full #cityBtn{display:none}
+body.full .search{position:fixed;left:0;right:0;bottom:68px;z-index:21;background:rgba(247,239,224,.97);padding:10px}
+@media(max-width:640px){
+ body.full .card{inset:0 0 112px 0}
+ body.full .bar{height:112px;flex-wrap:wrap;align-content:center;row-gap:2px;padding:6px 10px}
+ body.full .scenes{order:1}
+ body.full .scenes .lab{display:none}
+ body.full .controls{display:contents}
+ body.full #shrinkBtn{order:2;margin-left:auto}
+ body.full .sliderWrap{order:3;flex:1 1 auto;min-width:0}
+ body.full input[type=range]{width:100%}
+ body.full #nowBtn{order:4}
+ body.full #retryBtn{order:5}
+ body.full .search{bottom:112px}
+ body.full button{padding:6px 14px;font-size:15px}
+ body.full button.sceneBtn{padding:6px 13px}
+}
+/* Small widget (Gary Dec 24): same window, corner-friendly compact
+   card ~320px. Scene, IN CITY, temp, condition, on-screen clock,
+   mini bars + slider + Now + scene pills all stay, just smaller.
+   No buttons cover the picture. */
+body.widget .card{width:min(320px,92vw);border-radius:18px;margin-top:10px}
+body.widget .bar{width:min(320px,92vw);padding:4px 6px 2px}
+body.widget .stage{aspect-ratio:16/10;max-height:none}
+body.widget .overlay{padding:10px 12px}
+body.widget .ov-city{font-size:15px}
+body.widget .ov-cond{font-size:13px}
+body.widget .ov-temp{font-size:52px}
+body.widget .ov-temp.loading{font-size:26px;padding-top:8px}
+body.widget .timeline{padding:18px 10px 7px}
+body.widget .screenclock{font-size:16px}
+body.widget .bars{height:28px}
+body.widget .marker{bottom:19px;width:14px;height:14px;margin-left:-7px;border-width:2px;font-size:9px}
+body.widget .marks{font-size:9px}
+body.widget .scenes{margin-top:6px;gap:6px}
+body.widget .scenes .lab{display:none}
+body.widget button{font-size:13px;padding:5px 12px}
+body.widget button.sceneBtn{font-size:13px;padding:5px 12px}
+body.widget input[type=range]{height:26px}
+body.widget .controls{gap:6px;margin-top:5px}
+body.widget .title{font-size:16px;margin-top:6px}
+body.widget .sub{display:none}
+body.widget .search input{width:min(200px,62vw);font-size:14px;padding:6px 10px}
+.sizes{display:flex;gap:8px;justify-content:center;align-items:center;margin:8px 0 0}
+.sizes .lab{font-style:italic;color:#8a7350;font-size:14px}
+button.sizeBtn{font-size:15px;padding:6px 16px;opacity:.75}
+button.sizeBtn.on{background:#6b5320;color:#fff8ea;border-color:#6b5320;opacity:1;font-weight:700}
+body.widget .sizes{margin-top:6px;gap:6px}
+body.widget .sizes .lab{display:none}
+body.widget button.sizeBtn{font-size:13px;padding:5px 12px}
+body.full .sizes{display:none}
+#smallBtn.on{background:#6b5320;color:#fff8ea;border-color:#6b5320;font-weight:700}
+body.widget #smallBtn{font-size:13px;padding:5px 12px}
+.poprow{display:flex;gap:8px;justify-content:center;align-items:center;margin:8px 0 0;flex-wrap:wrap}
+#popBtn{font-weight:700;background:#6b5320;color:#fff8ea;border-color:#6b5320}
+.popnote{font-style:italic;color:#8a7350;font-size:13px}
+body.full .poprow{display:none}
+body.widget .poprow{margin-top:6px}
+body.widget #popBtn{font-size:13px;padding:5px 14px}
+body.widget .popnote{display:none}
+/* Pop-out widget (Gary Dec 24): the small window pops OUT of the page
+   like the portable watchlist — separate always-on-top window (Document
+   PiP) or small popup / ?popout=1 pin page. ONLY the weather window:
+   scene, IN CITY, temp, condition, clock, mini bars, slider, Now,
+   scene pills. No title, footer, sizes, or pop button inside it. */
+body.popout{background:#f7efe0}
+body.popout .card{width:100vw;margin:0;border-radius:0;box-shadow:none}
+body.popout .stage{aspect-ratio:auto;height:calc(100svh - 140px);max-height:none;cursor:default}
+body.popout .bar{width:100vw;padding:2px 10px 6px}
+body.popout .sizes,body.popout .poprow,body.popout .title,body.popout .sub,body.popout .foot,body.popout #cityBtn,body.popout #locBtn,body.popout #shrinkBtn,body.popout #langSel,body.popout #shareBtn{display:none}
+body.popout .overlay{padding:10px 14px}
+body.popout .ov-city{font-size:16px}
+body.popout .ov-cond{font-size:14px}
+body.popout .ov-temp{font-size:54px}
+body.popout .ov-temp.loading{font-size:26px;padding-top:8px}
+body.popout .timeline{padding:18px 12px 7px}
+body.popout .screenclock{font-size:17px}
+body.popout .bars{height:28px}
+body.popout .marker{bottom:19px;width:14px;height:14px;margin-left:-7px;border-width:2px;font-size:9px}
+body.popout .marks{font-size:9px}
+body.popout .scenes{margin-top:5px;gap:6px}
+body.popout .scenes .lab{display:none}
+body.popout button{font-size:13px;padding:5px 13px}
+body.popout button.sceneBtn{font-size:13px;padding:5px 13px}
+body.popout input[type=range]{height:26px}
+body.popout .sliderLab{font-size:12px}
+body.popout .controls{gap:6px;margin-top:4px}
+body.popout .search input{width:min(190px,58vw);font-size:14px;padding:6px 10px}
+body.full.widget .card{width:100vw;margin-top:0;border-radius:0}
+body.full.widget .bar{width:100vw}
+body.full.widget .overlay{padding:16px 20px}
+body.full.widget .ov-city{font-size:clamp(17px,4.2vw,30px)}
+body.full.widget .ov-cond{font-size:clamp(15px,3.6vw,24px)}
+body.full.widget .ov-temp{font-size:clamp(56px,13vw,118px)}
+body.full.widget .screenclock{font-size:clamp(26px,5vw,40px)}
+body.full.widget .timeline{padding:26px 18px 10px}
+body.full.widget .bars{height:44px}
+body.full.widget button{font-size:15px;padding:6px 14px}
+.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .55s ease;pointer-events:none}
+.stage img.on{opacity:1}
+canvas.fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.dim{position:absolute;inset:0;background:#5b6b82;opacity:0;transition:opacity .55s;pointer-events:none}
+/* Sun/moon arc (Gary Dec 24, liked Perplexity's rise and fall):
+   one calm body travels the sky tied to the slider hour — sun from
+   the city's real sunrise to sunset, moon through the night.
+   No words, no arc line, under the city/temp/clock, over painting. */
+.skybody{position:absolute;z-index:3;left:50%;top:20%;width:clamp(34px,9cqw,68px);height:clamp(34px,9cqw,68px);margin:calc(clamp(34px,9cqw,68px)/-2) 0 0 calc(clamp(34px,9cqw,68px)/-2);border-radius:50%;pointer-events:none;transition:left .45s ease,top .45s ease,opacity .55s ease}
+.skybody.sun{background:radial-gradient(circle at 42% 40%,#fffbe8 0%,#ffe89a 38%,#ffcf5e 70%,rgba(255,170,60,.9) 88%,rgba(255,160,50,0) 100%);box-shadow:0 0 34px 14px rgba(255,205,92,.55),0 0 90px 34px rgba(255,180,80,.28)}
+.skybody.moon{width:clamp(28px,7.4cqw,54px);height:clamp(28px,7.4cqw,54px);margin:calc(clamp(28px,7.4cqw,54px)/-2) 0 0 calc(clamp(28px,7.4cqw,54px)/-2);background:radial-gradient(circle at 38% 38%,#fffdf2 0%,#f4ead0 55%,#d9c9a3 100%);box-shadow:0 0 26px 8px rgba(240,230,200,.45),0 0 70px 24px rgba(200,210,240,.22);-webkit-mask:radial-gradient(circle at 70% 30%,transparent 54%,#000 58%);mask:radial-gradient(circle at 70% 30%,transparent 54%,#000 58%)}
+.bar{width:min(1100px,96vw);padding:6px 10px 4px;text-align:center}
+.overlay{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:16px 20px;pointer-events:none;z-index:5;text-shadow:0 2px 10px rgba(10,20,40,.55),0 1px 2px rgba(10,20,40,.8)}
+.ov-left{text-align:left;color:#fff}
+.ov-city{letter-spacing:.14em;font-size:clamp(17px,4.2vw,30px);font-weight:700;text-transform:uppercase}
+.ov-cond{font-size:clamp(15px,3.6vw,24px);font-style:italic;margin-top:2px}
+.ov-temp.loading{font-size:clamp(26px,6vw,44px);opacity:.85;letter-spacing:.05em;padding-top:14px}
+.ov-temp{font-family:'Courier New',monospace;font-weight:900;font-size:clamp(56px,13vw,118px);line-height:.95;color:#fff;letter-spacing:-.04em}
+.timeline{position:absolute;left:0;right:0;bottom:0;padding:26px 18px 10px;z-index:5;background:linear-gradient(transparent,rgba(10,18,36,.55));pointer-events:none}
+.timeline .bars{margin:0}
+.timeline .marks{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.7);margin-top:3px}
+.hourlab{position:absolute;bottom:76px;transform:translateX(-50%);color:#fff;font-size:clamp(17px,4.6vw,24px);font-weight:800;text-shadow:0 2px 8px rgba(0,0,0,.85),0 1px 2px rgba(0,0,0,.9);white-space:nowrap;background:rgba(10,18,36,.42);border-radius:999px;padding:2px 12px;z-index:6}
+.hourRead{margin:2px auto 0;max-width:96vw;text-align:center;color:#4a3a22;line-height:1.3}
+.hourRead .hr-big{font-size:clamp(22px,6vw,32px);font-weight:800;letter-spacing:.01em}
+.hourRead .hr-low{display:block;font-size:clamp(15px,4.2vw,19px);font-weight:700;color:#6b5320;margin-top:1px}
+.hourRead .hr-ac{display:block;font-size:clamp(14px,4vw,17px);font-style:italic;color:#8a7350}
+body.full .hourRead{display:none}
+.sceneHint{text-align:center;font-size:13px;font-style:italic;color:#8a7350;margin:4px 10px 0;line-height:1.35}
+.flash{position:absolute;inset:0;background:#eef2ff;opacity:0;pointer-events:none;z-index:4}
+.city{letter-spacing:.22em;font-size:clamp(15px,3.4vw,24px);font-weight:700;color:#6b5320;text-transform:uppercase}
+.row{display:flex;align-items:baseline;justify-content:center;gap:16px;flex-wrap:wrap;margin-top:2px}
+.temp{font-size:clamp(58px,14vw,104px);line-height:1;font-weight:700;color:#2e2418}
+.cond{font-size:clamp(17px,4vw,26px);font-style:italic;color:#7a5c2e}
+/* On-screen clock (Gary Dec 23; bigger + movable Dec 24): day, date,
+   time ON the picture like our windows — elegant no-box text, soft
+   shadow. Default bottom-left above the hourly bars; drag the clock
+   itself anywhere on the picture (position remembered, % based so it
+   carries across normal/full/pop-out), double-tap resets it. */
+.screenclock{position:absolute;left:18px;bottom:96px;z-index:6;color:#fff;font-size:clamp(20px,4.7cqw,34px);font-weight:700;max-width:calc(100% - 24px);letter-spacing:.02em;text-align:left;text-shadow:0 2px 12px rgba(10,20,40,.7),0 1px 3px rgba(10,20,40,.95);white-space:nowrap;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:4px 6px}
+.screenclock:active{cursor:grabbing}
+.screenclock .ck-time{white-space:nowrap}
+body.full .screenclock{font-size:clamp(26px,6.4cqw,44px);white-space:normal;line-height:1.15}
+body.widget .screenclock{left:10px;bottom:106px}
+body.popout .screenclock{left:12px;bottom:112px}
+.bars{position:relative;display:flex;align-items:flex-end;gap:2px;height:44px;margin:12px 2px 0}
+.marker{position:absolute;bottom:30px;width:20px;height:20px;margin-left:-10px;background:#f4d98c;border:3px solid #fff;border-radius:50%;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.marker.rain{background:#6db3e8;border-radius:50% 50% 50% 6px;transform:rotate(-45deg)}
+.marker.moon{background:#2c3e63;color:#ffe9a8;display:flex;align-items:center;justify-content:center;font-size:12px}
+.bars i{flex:1;background:rgba(255,255,255,.85);border-radius:3px 3px 0 0;min-height:4px;opacity:.5}
+.bars i.sel{opacity:1;background:#f4d98c;outline:1px solid #fff}
+input[type=range]{width:100%;accent-color:#b98a2e;height:34px;margin:2px 0 0;cursor:pointer}
+.marks{display:flex;justify-content:space-between;font-size:12px;color:#8a7350;letter-spacing:.08em}
+.controls{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px 0 2px}
+.scenes{display:flex;gap:8px;justify-content:center;align-items:center;margin:8px 0 0}
+.scenes .lab{font-style:italic;color:#8a7350;font-size:14px}
+button.sceneBtn{font-size:15px;padding:6px 18px;opacity:.75}
+button.sceneBtn.on{background:#6b5320;color:#fff8ea;border-color:#6b5320;opacity:1;font-weight:700}
+button{font-family:inherit;font-size:16px;padding:8px 20px;border-radius:999px;border:1px solid #c49a3f;background:#fff8ea;color:#6b5320;cursor:pointer}
+button:active{background:#f3e3bb}
+#nowBtn.on{background:#6b5320;color:#fff8ea;border-color:#6b5320;font-weight:700}
+.search{display:none;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+.search.show{display:flex}
+.search input{font-family:inherit;font-size:16px;padding:8px 14px;border-radius:999px;border:1px solid #c9b083;background:#fffdf6;width:min(280px,70vw)}
+.results{width:100%;text-align:center}
+.results button{margin:3px;font-size:14px;padding:6px 14px}
+.title{font-size:clamp(20px,4.6vw,30px);margin:10px 0 0;color:#4a3a22}
+.sub{font-style:italic;color:#8a7350;margin:2px 0 0;font-size:15px}
+.foot{padding:10px 16px 22px;text-align:center;font-size:13px;color:#8a7350;line-height:1.7}
+.foot a{color:#6b5320}
+.brand{letter-spacing:.28em;font-weight:700;color:#6b5320;font-size:14px}
+.brand a{color:#6b5320;text-decoration:none}
+#popBrand{display:none;text-align:center;margin-top:4px}
+#popBrand a{letter-spacing:.24em;font-weight:700;font-size:11px;color:#6b5320;text-decoration:none}
+body.popout #popBrand{display:block}
+body.full #shareBtn,body.full #langSel{display:none!important}
+.sliderWrap{margin:6px 0 0}.sliderLab{font-style:italic;color:#8a7350;font-size:14px}
+body.full .sliderWrap{flex:1;order:2;margin:0}body.full .sliderLab{display:none}
+.timeline{touch-action:none}.timeline .bars{pointer-events:auto;cursor:pointer;touch-action:none}
+.foot a#returnLink{font-size:16px;font-weight:700}
+.foot a#emeraldLink{font-size:15px;font-weight:700}
+.installHint{display:none;margin:8px auto 0;max-width:92vw;font-style:italic;color:#8a7350;font-size:14px;line-height:1.45}
+.installHint.show{display:block}
+.installHint button{font-size:14px;padding:6px 16px;font-weight:700;background:#6b5320;color:#fff8ea;border-color:#6b5320}
+body.popout .installHint,body.full .installHint{display:none!important}
+@media(min-width:821px){.installHint{display:none!important}}
+@media(max-width:640px){.stage{max-height:50svh}.bar{padding-top:6px}.title{margin-top:6px}}
+/* Portrait phone (Gary Dec 24): the window IS the phone screen —
+   tall portrait stage filling the height above the controls, painting
+   cover-cropped on its focal point (Positano dome/coast/café table,
+   Mountain Lake peak/cabin/boat), never letterboxed. IN CITY, temp
+   and the day/date/time clock stay fully inside (clock wraps/scales,
+   never clipped at the edge). Scene pills, slider, Now below the
+   picture. Link opens this page with all options; WIDGET button
+   stays (small) so the user chooses pop-out if wanted, and the
+   phone pop-out itself stays portrait tall or nobody chooses it.
+   Home-screen icon opens this main page, not the pop-out.
+   Desktop/landscape unchanged. */
+@media(max-width:640px) and (orientation:portrait){
+ .card{width:100vw;margin-top:0;border-radius:0 0 22px 22px;box-shadow:0 10px 34px rgba(80,55,15,.30),0 0 0 2px #d9b96a}
+ .stage{aspect-ratio:auto;height:calc(100svh - 272px);min-height:440px;max-height:none}
+ body.popout .stage{height:calc(100svh - 272px);min-height:440px}
+ /* App/full-options phone (Gary Dec 24): home-screen standalone and
+    ?popout=1 on a phone show ALL main options, never the minimal
+    pop-out — WIDGET, scenes, slider, Now, Choose city, Share,
+    language, title and ecosystem footer below the portrait picture.
+    Install hint stays hidden (already installed / in pop-out).
+    Desktop pop-out stays minimal. */
+ body.popout .poprow{display:flex}
+ body.popout .title,body.popout .sub{display:block}
+ body.popout .foot{display:block}
+ body.popout #cityBtn,body.popout #locBtn,body.popout #shareBtn{display:inline-block}
+ body.popout #langSel{display:inline-block}
+ body.popout .scenes .lab{display:inline}
+ body.popout #popBrand{display:none} /* foot brand shows instead, no double */
+ body.popout.full .poprow,body.popout.full .title,body.popout.full .sub,body.popout.full .foot{display:none}
+ body.popout.full #cityBtn,body.popout.full #shareBtn,body.popout.full #langSel{display:none}
+ body.popout.full #shrinkBtn{display:inline-block}
+ body.full .stage{height:100%}
+ .stage img[data-scene="positano"]{object-position:42% 50%}
+ .stage img[data-scene="mountain"]{object-position:58% 50%}
+ .overlay{padding:14px 16px}
+ .ov-left{max-width:62%}
+ .ov-city{font-size:19px;letter-spacing:.09em;line-height:1.2;overflow-wrap:break-word}
+ .ov-cond{font-size:16px}
+ .ov-temp{font-size:66px}
+ .ov-temp.loading{font-size:28px;padding-top:10px}
+ .screenclock{left:12px;bottom:86px;font-size:clamp(19px,5.8vw,23px);white-space:normal;line-height:1.22;max-width:calc(100% - 24px)}
+ .screenclock .ck-date{display:block;white-space:nowrap}
+ .screenclock .ck-sep{display:none}
+ .screenclock .ck-time{display:block;white-space:nowrap}
+ body.popout .screenclock{font-size:clamp(19px,5.8vw,23px);bottom:86px}
+ body.full .screenclock{font-size:clamp(22px,6.4vw,30px)}
+ .timeline{padding:24px 14px 9px}
+ .bar{width:100vw;padding:4px 10px 2px}
+ .poprow{margin-top:6px;gap:6px}
+ #popBtn{font-size:14px;padding:6px 16px}
+ .popnote{display:none}
+ .installHint{margin-top:6px;font-size:13px}
+ .scenes{margin-top:6px}
+ .controls{gap:7px;margin-top:4px}
+ .controls button,.controls select{font-size:14px;padding:6px 13px}
+ input[type=range]{height:30px}
+ .title{margin-top:8px}
+}
+@media(prefers-reduced-motion:reduce){.stage img,.dim,.skybody{transition:none}}
+canvas#artsy{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+body.artsy canvas#artsy{display:block}
+body.artsy .stage img{display:none}
+body.artsy .skybody{display:none!important}
+#artsyRead{display:none;text-align:center;padding:8px 10px 0;color:#4a3a22}
+body.artsy #artsyRead{display:block}
+body.full #artsyRead{display:none!important}
+#artsyRead .ar-city{font-weight:700;letter-spacing:.08em;font-size:17px}
+#artsyRead .ar-temp{font-size:40px;font-weight:700;line-height:1.05}
+#artsyRead .ar-cond{font-style:italic;color:#8a7350}
+#artsyRead .ar-clock{font-weight:700}
+.scenes{flex-wrap:wrap}
+.lookrow{display:flex;gap:8px;justify-content:center;align-items:center;margin:6px 0 0;flex-wrap:wrap}
+.lookrow .lab{font-style:italic;color:#8a7350;font-size:14px}
+body.popout .lookrow{display:none}
+@media(max-width:640px) and (orientation:portrait){body.popout .lookrow{display:flex}.stage{height:calc(100svh - 348px);min-height:400px}body.popout .stage{height:calc(100svh - 348px);min-height:400px}button.sceneBtn{font-size:14px;padding:6px 13px}}
+
+/* Judge merge v19: words + bars BELOW the picture, both looks, incl full */
+#readBelow{text-align:left;padding:6px 6px 0}
+#readBelow .overlay{position:static;display:flex!important;padding:2px 6px 0;text-shadow:none;color:#4a3a22}
+#readBelow .ov-city{color:#4a3a22}#readBelow .ov-cond{color:#8a7350}
+#readBelow .ov-temp{color:#4a3a22}
+#readBelow .screenclock{position:static;display:block!important;color:#4a3a22;text-shadow:none;font-size:clamp(18px,5vw,24px);padding:2px 6px 0;cursor:default}
+#readBelow .screenclock .ck-date{display:inline}#readBelow .screenclock .ck-sep{display:inline}#readBelow .screenclock .ck-time{display:inline}
+#readBelow .timeline{position:static;display:block!important;background:none;padding:20px 6px 2px}
+#readBelow .bars i{background:#c9b083}#readBelow .bars i.sel{background:#b98a2e}
+#readBelow .hourlab{position:static;transform:none;display:block;text-align:center;margin:0 auto 4px;width:fit-content}
+body.full #readBelow{order:1;flex:1 1 100%}
+body.full .sliderWrap{order:2;flex:1 1 100%}
+body.full .scenes{order:3}body.full .lookrow{order:4}body.full .sceneHint{order:5;flex:1 1 100%}
+body.full .controls{order:6}
+body.full .poprow,body.full #chooseBelow{display:none!important}
+#readBelow .ov-temp{line-height:1}
+#readBelow .marks{color:#8a7350}
+body.artsy #artsyRead{display:none!important}
+body.full .bar{height:auto;max-height:44svh;overflow-y:auto;flex-wrap:wrap}
+body.full .card{inset:0 0 44svh 0}
+@media(max-width:640px){body.full .bar{height:auto;max-height:46svh}body.full .card{inset:0 0 46svh 0}}
+.skybody.sun{background:radial-gradient(circle at 50% 50%,rgba(255,251,232,.95) 0%,rgba(255,233,154,.75) 34%,rgba(255,207,94,.38) 62%,rgba(255,170,60,0) 100%);box-shadow:0 0 44px 22px rgba(255,205,92,.34),0 0 110px 44px rgba(255,180,80,.16)}
+.skybody.moon{background:radial-gradient(circle at 50% 50%,rgba(255,253,242,.92) 0%,rgba(244,234,208,.66) 52%,rgba(217,201,163,0) 100%);box-shadow:0 0 36px 16px rgba(240,230,200,.28)}
+/*toys1224-weather*/html,body{overflow-x:hidden!important;max-width:100vw}.card,.bar{max-width:100vw;box-sizing:border-box}
+/*v21 sell-first (Perplexity audit Dec 24): free/share under picture, real full screen*/
+#sell{text-align:center;padding:2px 10px 8px}
+#sell b{display:block;font-size:18px;color:#4a3a22;margin-bottom:6px}
+#sell button{font-size:16px;font-weight:700;background:#6b5320;color:#fff;border:0;opacity:1;padding:8px 18px;margin:2px;border-radius:999px;cursor:pointer}
+#sell #myCity{background:none;color:#6b5320;border:1px solid #b8964f}
+#tonight{text-align:center;padding:2px 10px 8px}
+#tonight .hr-ac{display:block;font-style:normal;font-weight:700;font-size:18px;color:#4a3a22}
+#tonight .hr-low{display:block;font-size:14px}
+body.full #sell,body.widget #sell,body.popout #sell{display:none}
+body.full:not(.popout) .card{inset:0!important}
+body.full:not(.popout) .bar{display:none!important}
+.hourRead .hr-ac{font-size:clamp(16px,4.4vw,19px);font-style:normal;font-weight:700;color:#4a3a22}
+/* Widget ease restored: pop-out fits one small window, place/size/monitor */
+body.popout .stage{height:calc(100svh - 372px);min-height:170px}
+body.popout .lookrow,body.popout .sceneHint,body.popout #chooseBelow,body.popout #myCity{display:none!important}
+body.popout input[type=range],body.widget input[type=range]{height:26px}
+body.popout .sliderLab{font-size:13px}
+body.popout .hourRead .hr-big{font-size:22px}
+body.popout .hourRead .hr-low{font-size:14px}
+body.popout .hourRead .hr-ac{font-size:14px}
+@media(max-width:640px) and (orientation:portrait){body.popout .stage{height:calc(100svh - 348px);min-height:400px}body.popout .lookrow{display:flex}}
+body.widgetpop .stage{height:calc(100svh - 140px)!important;min-height:0!important}
+body.widgetpop #readBelow{display:none!important}
+body.widgetpop .overlay{padding:10px 14px}
+body.widgetpop .ov-city{font-size:16px;color:#fff}
+body.widgetpop .ov-cond{font-size:14px;color:#fff}
+body.widgetpop .ov-temp{font-size:54px;color:#fff}
+body.widgetpop .screenclock{font-size:17px;left:12px;bottom:104px;color:#fff}
+body.widgetpop .timeline{padding:18px 12px 7px;background:linear-gradient(transparent,rgba(10,18,36,.55))}
+body.widgetpop .bars{height:28px}
+body.widgetpop .marks{font-size:9px;color:#fff}
+body.widgetpop .hourlab{bottom:64px;font-size:15px}
+body.widgetpop .sliderLab{display:none}
+body.widgetpop .hourRead .hr-big{display:none}
+body.widgetpop .hourRead .hr-low,body.widgetpop .hourRead .hr-ac{font-size:13px}
+body.widgetpop #readBelow .timeline{padding:8px 6px 0}
+body.widgetpop .bars{height:28px}
+body.widgetpop .scenes{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding-bottom:2px}
+body.widgetpop .scenes .lab{display:none}
+body.widgetpop button.sceneBtn{font-size:13px;padding:5px 12px;white-space:nowrap}
+body.widgetpop .poprow,body.widgetpop .title,body.widgetpop .sub,body.widgetpop .foot,body.widgetpop .lookrow,body.widgetpop #cityBtn,body.widgetpop #locBtn,body.widgetpop #shareBtn,body.widgetpop #langSel,body.widgetpop #myCity{display:none!important}
+
+/*v26 hour-label clamp inside window (Gary screenshot Dec 24); v25 pixel only (Pages retrigger) Artsy dropped, Positano/Beach/City/Lake buttons; v24 city/temp/clock/scroller all ON window original v7/v8; v23 widget one-screen + on-photo scroller (Gary Dec 24): timeline bars
+   back ON the photo like v7/v8 (drag bars or picture); widget pop-out
+   is a locked one-screen flex column — picture shrinks, never scrolls.*/
+html:has(body.widgetpop){height:100svh;overflow:hidden!important}
+body.widgetpop{height:100svh;min-height:0;overflow:hidden!important;display:flex;flex-direction:column}
+body.widgetpop .card{flex:1 1 auto;min-height:0;width:100vw;margin:0;border-radius:0;box-shadow:none}
+body.widgetpop .stage{height:100%!important;min-height:0!important;aspect-ratio:auto;max-height:none}
+body.widgetpop .bar{flex:0 0 auto;width:100vw;padding:2px 10px 4px}
+body.widgetpop .search,body.widgetpop .sceneHint,body.widgetpop #chooseBelow,body.widgetpop #artsyRead,body.widgetpop #sell,body.widgetpop .installHint{display:none!important}
+body.widgetpop .sliderWrap{margin:0}
+body.widgetpop .hourRead{margin:0;line-height:1.15}
+body.widgetpop .hourRead .hr-low,body.widgetpop .hourRead .hr-ac{display:inline;font-size:12px}
+body.widgetpop .hourRead .hr-ac{margin-left:6px}
+body.widgetpop .scenes{margin-top:3px}
+body.widgetpop .controls{margin:3px 0 0}
+body.widgetpop #popBrand{margin-top:2px}
+body.widgetpop .timeline{padding:16px 12px 6px}
+body.widgetpop .hourlab{bottom:58px}
+/*v26 widget = window only (Gary Dec 24): info + scroller + slider + Now; no places/city/share/language/links*/
+body.widgetpop .scenes,body.widgetpop #popBrand,body.widgetpop #shrinkBtn,body.widgetpop #retryBtn{display:none!important}
+</style><style>@media(max-width:360px){body:not(.widgetpop) .ov-city.longname,body:not(.widgetpop) #city.longname{font-size:11px!important}}</style>
+</head><body>
+<div class="card"><div class="stage" id="stage" aria-label="Living pixel window. Drag sideways to travel through the day.">
+<img data-scene="positano" data-k="night" class="on" src="night.webp?v=wwscene1223" alt="" fetchpriority="high">
+<img data-scene="positano" data-k="dawn" src="dawn.webp?v=wwscene1223" alt="">
+<img data-scene="positano" data-k="morning" src="morning.webp?v=wwscene1223" alt="">
+<img data-scene="positano" data-k="noon" src="noon.webp?v=wwscene1223" alt="">
+<img data-scene="positano" data-k="golden" src="golden.webp?v=wwscene1223" alt="">
+<img data-scene="positano" data-k="dusk" src="dusk.webp?v=wwscene1223" alt="">
+<img data-scene="positano" data-k="rain" src="rain.webp?v=wwscene1223" alt="Pixel Positano window in the rain">
+<img data-scene="mountain" data-k="night" src="mountain-night.webp?v=wwscene1223" alt="">
+<img data-scene="mountain" data-k="dawn" src="mountain-dawn.webp?v=wwscene1223" alt="">
+<img data-scene="mountain" data-k="morning" src="mountain-morning.webp?v=wwscene1223" alt="">
+<img data-scene="mountain" data-k="noon" src="mountain-noon.webp?v=wwscene1223" alt="">
+<img data-scene="mountain" data-k="golden" src="mountain-golden.webp?v=wwscene1223" alt="">
+<img data-scene="mountain" data-k="dusk" src="mountain-dusk.webp?v=wwscene1223" alt="">
+<img data-scene="mountain" data-k="rain" src="mountain-rain.webp?v=wwscene1223" alt="Pixel mountain lake in the rain">
+<script>(function(){try{var k=window.__wwFirstKey||'night',q=new URLSearchParams(location.search),sc=q.get('scene')||localStorage.getItem('weatherWindowScene')||'positano';document.querySelectorAll('.stage img').forEach(function(i){i.classList.toggle('on',i.dataset.scene===sc&&i.dataset.k===k)})}catch(e){}})();</script>
+<canvas id="artsy" aria-hidden="true"></canvas><canvas class="fx" id="fx"></canvas><div class="dim" id="dim"></div><div class="flash" id="flash"></div><div class="skybody sun" id="skyBody" aria-hidden="true"></div>
+<div class="overlay"><div class="ov-left"><div class="ov-city" id="city">IN YOUR CITY</div><div class="ov-cond" id="cond">Allow location, or choose your city</div></div><div class="ov-temp loading" id="temp" style="font-family:inherit;font-weight:600;max-width:46%;text-align:right;line-height:1.25">Choose your city for today&rsquo;s weather</div></div><div class="screenclock" id="clock" aria-label="Date, day and time in your city."></div>
+<div class="timeline"><div class="bars" id="bars" aria-hidden="true"><div class="marker" id="marker"></div></div>
+<div class="hourlab" id="hourLab"></div>
+<div class="marks"><span>12 am</span><span>6 am</span><span>Noon</span><span>6 pm</span><span>Tomorrow</span><span>6 am</span></div></div>
+</div></div>
+<div class="bar"><div id="readBelow" style="display:none">
+</div><div id="chooseBelow" style="text-align:center;font-size:19px;font-weight:600;color:#6b5320;padding:4px 8px 10px">Choose your city for today&rsquo;s weather</div>
+<div id="artsyRead" aria-live="polite"><div class="ar-city" id="arCity"></div><div class="ar-temp" id="arTemp"></div><div class="ar-cond" id="arCond"></div><div class="ar-clock" id="arClock"></div></div>
+<div class="sliderWrap"><label class="sliderLab" id="sliderLab" for="slider">Slide through today and tonight ↔</label>
+<input type="range" id="slider" min="0" max="29.99" step="0.05" value="12" aria-label="Time of day, through tomorrow morning"><div class="hourRead" id="hourRead" aria-live="polite"><span class="hr-big" id="hrBig"></span><span class="hr-low" id="hrLow"></span><span class="hr-ac" id="hrAc"></span><span class="hr-ac" id="hrHourAc"></span></div></div>
+<div class="poprow"><button id="popBtn" type="button">⧉ WIDGET</button><span class="popnote" id="popNote">pops out — place it, size it, move it to any monitor · tap picture for full screen</span></div>
+<div class="installHint" id="installHint"><span id="installText">Put it on your home screen: open in Safari, tap the browser’s Share icon (square with arrow), then “Add to Home Screen” — it opens the weather window with all its options.</span> <button id="installBtn" type="button" style="display:none">Add to Home Screen</button></div>
+<div class="search" id="search">
+<input id="q" type="text" placeholder="Type your city…" autocomplete="off" aria-label="City name">
+<button id="go" type="button">Find</button>
+<div class="results" id="results"></div>
+</div>
+<div class="scenes" role="group" aria-label="Choose your scene"><span class="lab" id="sitLab">Sit in:</span><button class="sceneBtn on" id="scenePositano" type="button" aria-pressed="true">Positano</button><button class="sceneBtn" id="sceneBeach" type="button" aria-pressed="false">Beach</button><button class="sceneBtn" id="sceneCity" type="button" aria-pressed="false">City</button><button class="sceneBtn" id="sceneMountain" type="button" aria-pressed="false">Lake</button><button class="sceneBtn" id="sceneAuto" type="button" aria-pressed="false">Match my city</button></div>
+<div class="sceneHint" id="sceneHint"></div>
+<div class="controls">
+<button id="shrinkBtn" type="button">Back to normal size</button>
+<button id="nowBtn" type="button">Now</button>
+<button id="myCity" type="button" hidden>Not in Hollywood? Pick your city</button><button id="cityBtn" type="button">Choose your city</button><button id="locBtn" type="button">Use my location</button>
+<button id="retryBtn" type="button" style="display:none">Try again</button>
+<button id="shareBtn" type="button">✉ Share — free</button>
+<select id="langSel" aria-label="Language" style="font-family:inherit;font-size:14px;padding:6px 10px;border-radius:999px;border:1px solid #c49a3f;background:#fff8ea;color:#6b5320;cursor:pointer">
+<option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="pt">Português</option></select>
+</div>
+<div id="popBrand"><a href="https://thelivingphotos.com/" target="_blank" rel="noopener">THE LIVING PHOTOS</a></div>
+<div class="title" id="titleEl">The Living Weather Window</div>
+<div class="sub" id="subEl">Your city. Your actual weather. Drag the day. Tap the picture for full screen, or press WIDGET to pop it out — place it, size it, move it to any monitor.</div>
+</div>
+<div class="foot">
+<div class="brand"><a href="https://thelivingphotos.com/" target="_blank" rel="noopener">THE LIVING PHOTOS</a></div>
+<div><span id="createdBy">created by</span> <a href="../future-ready/" target="_blank" rel="noopener">Future Ready</a> · <span id="weatherBy">weather by Open-Meteo</span> · v27+95preview</div>
+<div><a href="../all-windows/" id="returnLink">See more free windows →</a></div>
+<div><a href="https://thelivingphotos.com/emerald.html" id="emeraldLink">A free card for you to send →</a></div>
+</div>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var imgs={};document.querySelectorAll('.stage img').forEach(function(i){imgs[i.dataset.scene+':'+i.dataset.k]=i});
+var savedScene=null;try{savedScene=localStorage.getItem('weatherWindowScene')}catch(e){}
+var QS=new URLSearchParams(location.search);
+var POPOUT=QS.get('popout')==='1';
+if(POPOUT)document.body.classList.add('popout');if(QS.get('widget')==='1')document.body.classList.add('widgetpop');
+var STANDALONE=false;try{STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){}
+if(STANDALONE)document.body.classList.add('standalone');
+function normScene(v){return v==='lake'?'mountain':(v==='mountain'||v==='city'||v==='beach'||v==='positano')?v:null}
+if(normScene(QS.get('scene')))savedScene=normScene(QS.get('scene'));
+var savedLook=null;try{savedLook=localStorage.getItem('weatherWindowLook')}catch(e){}
+savedLook='pixel'; /* pixel only (Gary Dec 24): Artsy mode dropped */
+/* Native phone language (Gary Dec 24): auto-detect browser/phone
+   language, full UI in that language. EN+ES complete, FR/DE/IT/PT too.
+   Quiet picker below picture, remembered; pop-out carries language. */
+var I18N={
+en:{loc:'en-US',inCity:'IN {c}',yourCity:'YOUR CITY',looking:'looking out your window…',chooseHint:'Allow location, or choose your city',chooseTemp:"Choose your city for today's weather",unavailable:'Weather unavailable — try again',tryAgain:'Try again',now:'Now',sitIn:'Sit in:',mountain:'Lake',size:'Size:',widget:'Widget',small:'Small',normal:'Normal',full:'Full screen',back:'Back to normal size',pop:'⧉ WIDGET',popNote:'pops out — place it, size it, move it to any monitor · tap picture for full screen',chooseCity:'Choose your city',find:'Find',typeCity:'Type your city…',noCity:'No city found — try another spelling.',shy:'City search is shy right now.',title:'The Living Weather Window',sub:'Your city. Your actual weather. Drag the day. Tap the picture for full screen, or press WIDGET to pop it out — place it, size it, move it to any monitor.',createdBy:'created by',weatherBy:'weather by Open-Meteo',ret:'See more free windows →',freeCard:'A free card for you to send →',sliderLab:'Slide through today and tonight ↔',chance:'{p}% chance',chanceRain:'{p}% chance of rain',shareText:'A living window with your own weather — free.',popNotePhone:'opens a portrait pop-out · tap picture for full screen',subPhone:'Your city. Your actual weather. Slide through today and tonight. Tap the picture for full screen, or press WIDGET for a portrait pop-out.',share:'✉ Share — free',copied:'Link copied ✓',installIos:'Put it on your home screen: open in Safari, tap the browser’s Share icon (square with arrow), then “Add to Home Screen” — it opens the weather window with all its options.',installBtn:'Add to Home Screen',marks:['12 am','6 am','Noon','6 pm','Tomorrow','6 am'],cond:{clearNight:'Clear night',morningSun:'Morning sun',sunny:'Sunny',mostlyClear:'Mostly clear',mostlySunny:'Mostly sunny',partly:'Partly cloudy',cloudy:'Cloudy',mist:'Morning mist',fog:'Fog',drizzle:'Drizzle',lightRain:'Light rain',rain:'Rain',heavyRain:'Heavy rain',freezingRain:'Freezing rain',snow:'Snow',snowShowers:'Snow showers',heavySnow:'Heavy snow',thunder:'Thunderstorm',fair:'Fair'}},
+es:{loc:'es-ES',inCity:'EN {c}',yourCity:'TU CIUDAD',looking:'mirando por tu ventana…',chooseHint:'Permite la ubicación o elige tu ciudad',unavailable:'Tiempo no disponible — inténtalo de nuevo',tryAgain:'Intentar de nuevo',now:'Ahora',sitIn:'Siéntate en:',mountain:'Lago de montaña',size:'Tamaño:',widget:'Widget',small:'Pequeño',normal:'Normal',full:'Pantalla completa',back:'Volver al tamaño normal',pop:'⧉ WIDGET',popNote:'ventana pequeña, siempre visible',chooseCity:'Elige tu ciudad',find:'Buscar',typeCity:'Escribe tu ciudad…',noCity:'Ciudad no encontrada — prueba otra ortografía.',shy:'La búsqueda está tímida ahora.',title:'La Ventana Viva del Tiempo',sub:'Tu ciudad. Tu tiempo real. Arrastra el día. Toca la imagen para pantalla completa, redúcela a widget, o saca el widget para que quede siempre visible.',createdBy:'creado por',weatherBy:'tiempo de Open-Meteo',ret:'Ver más ventanas gratis →',freeCard:'Una tarjeta gratis para enviar →',sliderLab:'Desliza por hoy y esta noche ↔',chance:'{p}% de probabilidad',chanceRain:'{p}% de probabilidad de lluvia',shareText:'Una ventana viva con tu propio tiempo — gratis.',popNotePhone:'abre una ventana vertical · toca la imagen para pantalla completa',subPhone:'Tu ciudad. Tu tiempo real. Desliza por hoy y esta noche. Toca la imagen para pantalla completa o pulsa WIDGET para una ventana vertical.',share:'✉ Compartir — gratis',copied:'Enlace copiado ✓',installIos:'Ponlo en tu pantalla de inicio: ábrelo en Safari, toca el icono Compartir del navegador (cuadrado con flecha) y luego «Añadir a pantalla de inicio» — abre la ventana del tiempo con todas sus opciones.',installBtn:'Añadir a pantalla de inicio',marks:['12 a.m.','6 a.m.','Mediodía','6 p.m.','Mañana','6 a.m.'],cond:{clearNight:'Noche despejada',morningSun:'Sol de mañana',sunny:'Soleado',mostlyClear:'Casi despejado',mostlySunny:'Casi soleado',partly:'Parcialmente nublado',cloudy:'Nublado',mist:'Niebla matinal',fog:'Niebla',drizzle:'Llovizna',lightRain:'Lluvia ligera',rain:'Lluvia',heavyRain:'Lluvia fuerte',freezingRain:'Lluvia helada',snow:'Nieve',snowShowers:'Chubascos de nieve',heavySnow:'Nieve fuerte',thunder:'Tormenta',fair:'Bueno'}},
+fr:{loc:'fr-FR',inCity:'À {c}',yourCity:'VOTRE VILLE',looking:'par votre fenêtre…',chooseHint:'Autorisez la position ou choisissez votre ville',unavailable:'Météo indisponible — réessayez',tryAgain:'Réessayer',now:'Maintenant',sitIn:'Asseyez-vous :',mountain:'Lac de montagne',size:'Taille :',widget:'Widget',small:'Petit',normal:'Normal',full:'Plein écran',back:'Retour à la taille normale',pop:'⧉ WIDGET',popNote:'petite fenêtre, toujours visible',chooseCity:'Choisissez votre ville',find:'Trouver',typeCity:'Votre ville…',noCity:'Ville introuvable — autre orthographe.',shy:'Recherche timide pour le moment.',title:'La Fenêtre Météo Vivante',sub:'Votre ville. Votre météo réelle. Faites glisser la journée. Touchez l’image pour le plein écran, réduisez-la en widget, ou détachez le widget pour le garder visible.',createdBy:'créé par',weatherBy:'météo Open-Meteo',ret:'Voir plus de fenêtres gratuites →',freeCard:'Une carte gratuite à envoyer →',sliderLab:'Glissez dans aujourd’hui et ce soir ↔',chance:'{p}% de chance',chanceRain:'{p}% de chance de pluie',shareText:'Une fenêtre vivante avec votre météo — gratuite.',popNotePhone:'ouvre une fenêtre portrait · touchez l’image pour le plein écran',subPhone:'Votre ville. Votre météo réelle. Glissez dans aujourd’hui et ce soir. Touchez l’image pour le plein écran ou WIDGET pour une fenêtre portrait.',share:'✉ Partager — gratuit',copied:'Lien copié ✓',installIos:'Mettez-le sur votre écran d’accueil : ouvrez dans Safari, touchez l’icône Partager du navigateur (carré avec flèche), puis « Sur l’écran d’accueil » — il ouvre la fenêtre météo avec toutes ses options.',installBtn:'Ajouter à l’écran d’accueil',marks:['0 h','6 h','Midi','18 h','Demain','6 h'],cond:{clearNight:'Nuit claire',morningSun:'Soleil du matin',sunny:'Ensoleillé',mostlyClear:'Plutôt clair',mostlySunny:'Plutôt ensoleillé',partly:'Partiellement nuageux',cloudy:'Nuageux',mist:'Brume matinale',fog:'Brouillard',drizzle:'Bruine',lightRain:'Pluie légère',rain:'Pluie',heavyRain:'Forte pluie',freezingRain:'Pluie verglaçante',snow:'Neige',snowShowers:'Averses de neige',heavySnow:'Forte neige',thunder:'Orage',fair:'Beau'}},
+de:{loc:'de-DE',inCity:'IN {c}',yourCity:'DEINER STADT',looking:'aus deinem Fenster…',chooseHint:'Standort erlauben oder Stadt wählen',unavailable:'Wetter nicht verfügbar — erneut versuchen',tryAgain:'Erneut versuchen',now:'Jetzt',sitIn:'Sitz in:',mountain:'Bergsee',size:'Größe:',widget:'Widget',small:'Klein',normal:'Normal',full:'Vollbild',back:'Zurück zur normalen Größe',pop:'⧉ WIDGET',popNote:'kleines Fenster, bleibt oben',chooseCity:'Wähle deine Stadt',find:'Finden',typeCity:'Deine Stadt…',noCity:'Stadt nicht gefunden — andere Schreibweise.',shy:'Stadtsuche ist gerade schüchtern.',title:'Das Lebende Wetterfenster',sub:'Deine Stadt. Dein echtes Wetter. Zieh den Tag. Tippe aufs Bild für Vollbild, verkleinere es zum Widget, oder löse das Widget heraus, damit es oben bleibt.',createdBy:'erstellt von',weatherBy:'Wetter von Open-Meteo',ret:'Mehr kostenlose Fenster →',freeCard:'Eine kostenlose Karte zum Senden →',sliderLab:'Durch heute und heute Nacht ziehen ↔',chance:'{p}% Wahrscheinlichkeit',chanceRain:'{p}% Regenwahrscheinlichkeit',shareText:'Ein lebendes Fenster mit deinem Wetter — kostenlos.',popNotePhone:'öffnet ein Hochformat-Fenster · Bild tippen für Vollbild',subPhone:'Deine Stadt. Dein echtes Wetter. Durch heute und heute Nacht ziehen. Bild tippen für Vollbild oder WIDGET für ein Hochformat-Fenster.',share:'✉ Teilen — kostenlos',copied:'Link kopiert ✓',installIos:'Auf den Home-Bildschirm: in Safari öffnen, Teilen-Symbol des Browsers (Quadrat mit Pfeil) tippen, dann „Zum Home-Bildschirm“ — es öffnet das Wetterfenster mit allen Optionen.',installBtn:'Zum Home-Bildschirm',marks:['0 Uhr','6 Uhr','Mittag','18 Uhr','Morgen','6 Uhr'],cond:{clearNight:'Klare Nacht',morningSun:'Morgensonne',sunny:'Sonnig',mostlyClear:'Meist klar',mostlySunny:'Meist sonnig',partly:'Teilweise bewölkt',cloudy:'Bewölkt',mist:'Morgennebel',fog:'Nebel',drizzle:'Nieselregen',lightRain:'Leichter Regen',rain:'Regen',heavyRain:'Starker Regen',freezingRain:'Gefrierender Regen',snow:'Schnee',snowShowers:'Schneeschauer',heavySnow:'Starker Schnee',thunder:'Gewitter',fair:'Heiter'}},
+it:{loc:'it-IT',inCity:'A {c}',yourCity:'LA TUA CITTÀ',looking:'dalla tua finestra…',chooseHint:'Consenti la posizione o scegli la tua città',unavailable:'Meteo non disponibile — riprova',tryAgain:'Riprova',now:'Ora',sitIn:'Siediti a:',mountain:'Lago di montagna',size:'Dimensione:',widget:'Widget',small:'Piccolo',normal:'Normale',full:'Schermo intero',back:'Torna alla dimensione normale',pop:'⧉ WIDGET',popNote:'finestra piccola, sempre visibile',chooseCity:'Scegli la tua città',find:'Trova',typeCity:'La tua città…',noCity:'Città non trovata — altra ortografia.',shy:'Ricerca timida in questo momento.',title:'La Finestra Meteo Vivente',sub:'La tua città. Il tuo meteo vero. Trascina la giornata. Tocca l’immagine per lo schermo intero, riducila a widget, o separa il widget per tenerlo visibile.',createdBy:'creato da',weatherBy:'meteo Open-Meteo',ret:'Vedi altre finestre gratuite →',freeCard:'Una cartolina gratuita da inviare →',sliderLab:'Scorri oggi e stanotte ↔',chance:'{p}% di probabilità',chanceRain:'{p}% di probabilità di pioggia',shareText:'Una finestra vivente con il tuo meteo — gratis.',popNotePhone:'apre una finestra verticale · tocca l’immagine per lo schermo intero',subPhone:'La tua città. Il tuo meteo vero. Scorri oggi e stanotte. Tocca l’immagine per lo schermo intero o WIDGET per una finestra verticale.',share:'✉ Condividi — gratis',copied:'Link copiato ✓',installIos:'Mettila nella schermata Home: aprila in Safari, tocca l’icona Condividi del browser (quadrato con freccia), poi «Aggiungi a Home» — apre la finestra meteo con tutte le opzioni.',installBtn:'Aggiungi a Home',marks:['0:00','6:00','Mezzogiorno','18:00','Domani','6:00'],cond:{clearNight:'Notte serena',morningSun:'Sole del mattino',sunny:'Soleggiato',mostlyClear:'Quasi sereno',mostlySunny:'Quasi soleggiato',partly:'Parzialmente nuvoloso',cloudy:'Nuvoloso',mist:'Nebbia mattutina',fog:'Nebbia',drizzle:'Pioggerella',lightRain:'Pioggia leggera',rain:'Pioggia',heavyRain:'Pioggia forte',freezingRain:'Pioggia gelata',snow:'Neve',snowShowers:'Rovesci di neve',heavySnow:'Neve forte',thunder:'Temporale',fair:'Bello'}},
+pt:{loc:'pt-PT',inCity:'EM {c}',yourCity:'A SUA CIDADE',looking:'pela sua janela…',chooseHint:'Permita a localização ou escolha a sua cidade',unavailable:'Tempo indisponível — tente de novo',tryAgain:'Tentar de novo',now:'Agora',sitIn:'Sente-se em:',mountain:'Lago da montanha',size:'Tamanho:',widget:'Widget',small:'Pequeno',normal:'Normal',full:'Ecrã inteiro',back:'Voltar ao tamanho normal',pop:'⧉ WIDGET',popNote:'janela pequena, sempre visível',chooseCity:'Escolha a sua cidade',find:'Procurar',typeCity:'A sua cidade…',noCity:'Cidade não encontrada — outra ortografia.',shy:'A pesquisa está tímida agora.',title:'A Janela Viva do Tempo',sub:'A sua cidade. O seu tempo real. Arraste o dia. Toque na imagem para ecrã inteiro, reduza a widget, ou separe o widget para ficar sempre visível.',createdBy:'criado por',weatherBy:'tempo Open-Meteo',ret:'Ver mais janelas grátis →',freeCard:'Um cartão grátis para enviar →',sliderLab:'Deslize por hoje e esta noite ↔',chance:'{p}% de probabilidade',chanceRain:'{p}% de probabilidade de chuva',shareText:'Uma janela viva com o seu tempo — grátis.',popNotePhone:'abre uma janela vertical · toque na imagem para ecrã inteiro',subPhone:'A sua cidade. O seu tempo real. Deslize por hoje e esta noite. Toque na imagem para ecrã inteiro ou WIDGET para uma janela vertical.',share:'✉ Partilhar — grátis',copied:'Link copiado ✓',installIos:'Ponha no ecrã principal: abra no Safari, toque no ícone Partilhar do navegador (quadrado com seta) e depois «Adicionar ao ecrã principal» — abre a janela do tempo com todas as opções.',installBtn:'Adicionar ao ecrã principal',marks:['0h','6h','Meio-dia','18h','Amanhã','6h'],cond:{clearNight:'Noite limpa',morningSun:'Sol da manhã',sunny:'Ensolarado',mostlyClear:'Quase limpo',mostlySunny:'Quase ensolarado',partly:'Parcialmente nublado',cloudy:'Nublado',mist:'Névoa matinal',fog:'Nevoeiro',drizzle:'Chuvisco',lightRain:'Chuva leve',rain:'Chuva',heavyRain:'Chuva forte',freezingRain:'Chuva gelada',snow:'Neve',snowShowers:'Aguaceiros de neve',heavySnow:'Neve forte',thunder:'Trovoada',fair:'Bom'}}
+};
+var LANG='en';
+try{var _ql=QS.get('lang'),_sl=localStorage.getItem('weatherWindowLang'),_nl=(navigator.language||'en').slice(0,2).toLowerCase();
+LANG=I18N[_ql]?_ql:(I18N[_sl]?_sl:(I18N[_nl]?_nl:'en'))}catch(e){}
+function T(){return I18N[LANG]||I18N.en}
+function tempUnit(){try{var r=((navigator.language||'').split(/[-_]/)[1]||'').toUpperCase();if(r)return (r==='US'||r==='LR'||r==='MM')?'fahrenheit':'celsius'}catch(e){}return (LANG==='en'||LANG==='es')?'fahrenheit':'celsius'}
+function cityHeading(name){return T().inCity.replace('{c}',(name||T().yourCity).toUpperCase())}
+function applyLang(){
+ document.documentElement.lang=LANG;
+ var t=T();
+ if(LANG==='es')t.loc=/^es[-_]US/i.test(navigator.language||'')?'es-US':'es-ES';
+ var _phone=matchMedia('(max-width:640px) and (orientation:portrait)').matches;
+ $('popBtn').textContent=t.pop;$('popNote').textContent=_phone?(t.popNotePhone||t.popNote):t.popNote;
+ $('sitLab').textContent=t.sitIn;$('sceneMountain').textContent=t.mountain;var _sc={en:['City','Beach','Match my city','Look:','Pixel paintings','Artsy scenes'],es:['Ciudad','Playa','Según mi ciudad','Estilo:','Pinturas pixel','Escenas artísticas'],fr:['Ville','Plage','Selon ma ville','Style :','Peintures pixel','Scènes dessinées'],de:['Stadt','Strand','Nach meiner Stadt','Stil:','Pixelgemälde','Gezeichnete Szenen'],it:['Città','Spiaggia','Secondo la mia città','Stile:','Dipinti pixel','Scene disegnate'],pt:['Cidade','Praia','Segundo a minha cidade','Estilo:','Pinturas pixel','Cenas desenhadas']}[LANG]||[];$('sceneCity').textContent=_sc[0]||'City';$('sceneBeach').textContent=_sc[1]||'Beach';$('sceneAuto').textContent=_sc[2]||'Match my city';
+ $('shrinkBtn').textContent=t.back;$('cityBtn').textContent=t.chooseCity;var _lb=$('locBtn');if(_lb)_lb.textContent={en:'Use my location',es:'Usar mi ubicación',fr:'Utiliser ma position',de:'Meinen Standort nutzen',it:'Usa la mia posizione',pt:'Usar a minha localização'}[LANG]||'Use my location';$('retryBtn').textContent=t.tryAgain;
+ $('go').textContent=t.find;$('q').placeholder=t.typeCity;
+ $('titleEl').textContent=t.title;$('subEl').textContent=_phone?(t.subPhone||t.sub):t.sub;var _sl2=$('sliderLab');if(_sl2)_sl2.textContent=t.sliderLab||'';var _em=$('emeraldLink');if(_em)_em.textContent=t.freeCard||'';
+ var _sell={en:['Your sky, your weather. Free to share.','Not in Hollywood? Pick your city'],es:['Tu cielo, tu tiempo. Gratis para compartir.','¿No estás en Hollywood? Elige tu ciudad'],fr:['Votre ciel, votre météo. Gratuit à partager.','Pas à Hollywood ? Choisissez votre ville'],de:['Dein Himmel, dein Wetter. Kostenlos teilen.','Nicht in Hollywood? Wähle deine Stadt'],it:['Il tuo cielo, il tuo meteo. Gratis da condividere.','Non sei a Hollywood? Scegli la tua città'],pt:['O seu céu, o seu tempo. Grátis para partilhar.','Não está em Hollywood? Escolha a sua cidade']}[LANG]||[];var _sl=$('sellLine');if(_sl)_sl.textContent=_sell[0]||'';var _mc=$('myCity');if(_mc)_mc.textContent=_sell[1]||'';var _ss=$('sellShare');if(_ss)_ss.textContent=t.share;
+ $('shareBtn').textContent=t.share;var _it=$('installText');if(_it)_it.textContent=t.installIos||'';var _ib=$('installBtn');if(_ib)_ib.textContent=t.installBtn||'Add to Home Screen';$('createdBy').textContent=t.createdBy;$('weatherBy').textContent=t.weatherBy;$('returnLink').textContent=t.ret;
+ document.title=t.title+' — Future Ready';
+ var mk=document.querySelectorAll('.marks span');t.marks.forEach(function(m,i){if(mk[i])mk[i].textContent=m});
+ var sel=$('langSel');if(sel)sel.value=LANG;
+ if(typeof state!=='undefined'&&state){$('city').textContent=cityHeading(state.name)}
+}
+var state={name:null,lat:null,lon:null,tz:null,hourly:null,current:null,unit:'fahrenheit',weatherError:false,lastFetch:0,fetching:false,refreshMs:20*60*1000,sunrise:6.2,sunset:19.8,sunrises:null,sunsets:null,hour:12,target:12,following:true,scene:(normScene(savedScene)||'positano'),look:'pixel',manualScene:!!normScene(QS.get('scene')),lastMeta:null};
+var reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function codeInfo(c,h){
+ if(c===0)return{key:(h%24<state.sunrise||h%24>=state.sunset)?'clearNight':(h%24<8?'morningSun':'sunny'),kind:'clear'};
+ if(c===1)return{key:(h%24<state.sunrise||h%24>=state.sunset)?'mostlyClear':'mostlySunny',kind:'clear'};
+ if(c===2)return{key:'partly',kind:'cloud'};
+ if(c===3)return{key:'cloudy',kind:'cloud'};
+ if(c===45||c===48)return{key:(h<10?'mist':'fog'),kind:'fog'};
+ if(c===51||c===53||c===55||c===56||c===57)return{key:'drizzle',kind:'rain',i:.35};
+ if(c===61||c===80)return{key:'lightRain',kind:'rain',i:.5};
+ if(c===63||c===81)return{key:'rain',kind:'rain',i:.75};
+ if(c===65||c===82)return{key:'heavyRain',kind:'rain',i:1};
+ if(c===66||c===67)return{key:'freezingRain',kind:'rain',i:.7};
+ if(c>=71&&c<=77)return{key:'snow',kind:'snow',i:.7};
+ if(c===85)return{key:'snowShowers',kind:'snow',i:.6};
+ if(c===86)return{key:'heavySnow',kind:'snow',i:1};
+ if(c===95||c===96||c===99)return{key:'thunder',kind:'storm',i:1};
+ return{key:'fair',kind:'clear'};
+}
+function effectiveInfo(c,h,idx){
+ var info=codeInfo(c,h);
+ if(state.hourly&&(info.kind==='rain'||info.kind==='snow'||info.kind==='storm')){
+  var prob=state.hourly.prob?state.hourly.prob[idx]:null;
+  var precip=state.hourly.precip?state.hourly.precip[idx]:null;
+  var cloud=state.hourly.cloud?state.hourly.cloud[idx]:null;
+  /* Gary's rule: it only rains/snows when the weather report says so.
+     A rain code alone is not enough — precipitation probability must be
+     at least 50%. Only if probability is missing may a forecast amount
+     of 0.5mm or more confirm it. Otherwise: clouds or clear, never rain art. */
+  var confirmed=(prob!==null&&prob!==undefined)?(prob>=50):(precip!==null&&precip!==undefined&&precip>=0.5);info.prob=prob;info.confirmed=confirmed;info.origKind=info.kind;
+  if(!confirmed){
+   var alt=(cloud!==null&&cloud!==undefined&&cloud>=70)?{key:'cloudy',kind:'cloud'}:(cloud!==null&&cloud!==undefined&&cloud>=30)?{key:'partly',kind:'cloud'}:{key:(h<5||h>=21)?'clearNight':'mostlyClear',kind:'clear'};alt.prob=prob;alt.confirmed=false;alt.origKind=info.origKind;return alt;
+  }
+ }
+ return info;
+}
+var MAXH=29.99; /* today + tomorrow morning: slide past midnight into the cold front (Gary Dec 24) */
+function clampHour(h){return Math.min(MAXH,Math.max(0,h))}
+function lightKey(h){
+ var day=Math.floor(h/24);h=h%24;
+ var sr=(state.sunrises&&state.sunrises[day]!=null)?state.sunrises[day]:state.sunrise;
+ var ss=(state.sunsets&&state.sunsets[day]!=null)?state.sunsets[day]:state.sunset;
+ var mid=(sr+ss)/2;
+ if(h<sr-0.7||h>=ss+1.1)return'night';
+ if(h<sr+0.9)return'dawn';
+ if(h<mid-1.6)return'morning';
+ if(h<ss-2.2)return'noon';
+ if(h<ss-0.35)return'golden';
+ return'dusk';
+}
+function cityDate(offset){
+ /* Calendar date in the visitor's city, plus offset days (tomorrow
+    when the slider crosses midnight), as a UTC-midnight Date so
+    weekday/month/day formatting never shifts. */
+ try{
+  var parts=new Intl.DateTimeFormat('en-US',{timeZone:state.tz||undefined,year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date());
+  var y=1970,mo=1,d=1;parts.forEach(function(p){if(p.type==='year')y=+p.value;if(p.type==='month')mo=+p.value;if(p.type==='day')d=+p.value});
+  return new Date(Date.UTC(y,mo-1,d+(offset||0)));
+ }catch(e){var n=new Date();return new Date(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate()+(offset||0)))}
+}
+function fmtHour(h){h=clampHour(h);
+ var day=Math.floor(h/24),hh=Math.floor(h)%24,m=Math.round((h-Math.floor(h))*60);if(m===60){m=0;hh=(hh+1)%24;if(hh===0)day++}
+ var ap=hh<12?'am':'pm',d=hh%12;if(d===0)d=12;
+ var t=d+(m?':'+(m<10?'0':'')+m:'')+' '+ap;
+ if(day>0){try{t=new Intl.DateTimeFormat(T().loc,{timeZone:'UTC',weekday:'short'}).format(cityDate(day))+' '+t}catch(e){}}
+ return t;
+}
+function fmtClock(h){h=clampHour(h);
+ /* Date + day follow the slider across midnight (Friday, December 25
+    at 1 AM tomorrow); the time follows the slider when scrubbed and
+    auto-updates every minute at Now. */
+ var day=Math.floor(h/24),loc=T().loc,d;
+ try{d=new Intl.DateTimeFormat(loc,{timeZone:'UTC',weekday:'long',month:'long',day:'numeric'}).format(cityDate(day))}
+ catch(e){d=cityDate(day).toDateString()}
+ var hh=Math.floor(h)%24,m=Math.round((h-Math.floor(h))*60);if(m===60){m=0;hh=(hh+1)%24}
+ var td=new Date();td.setHours(hh,m,0,0);
+ var tm;try{tm=new Intl.DateTimeFormat(loc,{hour:'numeric',minute:'2-digit'}).format(td)}catch(e){tm=hh+':'+(m<10?'0':'')+m}
+ return '<span class="ck-date">'+d+'</span><span class="ck-sep"> · </span><span class="ck-time">'+tm+'</span>';
+}
+var ART_CB={"city": {"night": "city-night.webp?v=wwmerged1224", "golden": "city-golden.webp?v=wwmerged1224", "rain": "city-rain.webp?v=wwmerged1224", "day": "city-day.webp?v=wwmerged1224"}, "beach": {"night": "beach-night.webp?v=wwmerged1224", "golden": "beach-golden.webp?v=wwmerged1224", "rain": "beach-rain.webp?v=wwmerged1224", "day": "beach-day.webp?v=wwmerged1224"}};
+function ensureCB(scene,phase){
+ var key=scene+':'+phase;
+ if(!imgs[key]){var im=document.createElement('img');im.dataset.scene=scene;im.dataset.k=phase;im.alt='';im.src=ART_CB[scene][phase];$('stage').insertBefore(im,$('artsy'));imgs[key]=im}
+ return key;
+}
+function show(k,filter){
+ if(state.look==='artsy'){Object.keys(imgs).forEach(function(key){imgs[key].classList.remove('on')});return}
+ var kk=k;
+ if(state.scene==='city'||state.scene==='beach'){kk=(k==='rain')?'rain':(k==='night')?'night':(k==='dawn'||k==='golden'||k==='dusk')?'golden':'day';ensureCB(state.scene,kk)}
+ var want=state.scene+':'+kk;
+ Object.keys(imgs).forEach(function(key){imgs[key].classList.toggle('on',key===want);if(key!==want)imgs[key].style.filter=''});
+ if(imgs[want])imgs[want].style.filter=filter||'';
+}
+var SCENE_NAMES={positano:'Positano coast',city:'City skyline',beach:'Beach',mountain:'Mountain Lake'};
+function markScenes(){
+ [['scenePositano','positano'],['sceneCity','city'],['sceneBeach','beach'],['sceneMountain','mountain']].forEach(function(p){var b=$(p[0]);if(b){b.classList.toggle('on',state.scene===p[1]);b.setAttribute('aria-pressed',state.scene===p[1]?'true':'false')}});
+ var a=$('sceneAuto');if(a){a.classList.toggle('on',!state.manualScene);a.setAttribute('aria-pressed',!state.manualScene?'true':'false')}
+}
+function setScene(scene,manual){
+ state.scene=normScene(scene)||'positano';
+ if(manual!==false)state.manualScene=true;
+ try{localStorage.setItem('weatherWindowScene',state.scene)}catch(e){}
+ markScenes();
+ $('stage').setAttribute('aria-label','Living '+(state.look==='artsy'?'artsy':'pixel')+' window over '+SCENE_NAMES[state.scene]+'. Drag sideways to travel through the day. Tap the picture to '+(document.body.classList.contains('full')?'shrink it back':'make it full size')+'.');
+ var sh=$('sceneHint');if(sh&&state.name&&manual!==false)sh.textContent='You picked '+SCENE_NAMES[state.scene]+'. A new city search matches it again.'+(state.scene==='city'&&!/new york/i.test(state.name)?' City painting, not your skyline.':'');
+ render();
+}
+function setLook(look){
+ state.look='pixel';
+ try{localStorage.setItem('weatherWindowLook',state.look)}catch(e){}
+ document.body.classList.toggle('artsy',state.look==='artsy');
+ var p=$('lookPixel'),a=$('lookArtsy');
+ if(p){p.classList.toggle('on',state.look==='pixel');p.setAttribute('aria-pressed',state.look==='pixel'?'true':'false')}
+ if(a){a.classList.toggle('on',state.look==='artsy');a.setAttribute('aria-pressed',state.look==='artsy'?'true':'false')}
+ if(state.look==='artsy')startArtsy();else stopArtsy();
+ render();
+}
+var fx=$('fx'),ctx=fx.getContext('2d'),particles=[],fxKind=null,fxI=0,raf=null;
+function sizeFx(){var r=$('stage').getBoundingClientRect();fx.width=r.width;fx.height=r.height;if(typeof sizeArtsy==='function')sizeArtsy()}
+addEventListener('resize',function(){sizeFx();applyLang()});
+function setFx(kind,inten){
+ fxKind=kind;fxI=inten||0;particles=[];sizeFx();
+ if(reduced||!kind||kind==='clear'){ctx.clearRect(0,0,fx.width,fx.height);var _fl=$('flash');if(_fl)_fl.style.opacity=0;if(raf)cancelAnimationFrame(raf);raf=null;return}
+ var n=(kind==='rain'||kind==='storm')?Math.round(110*fxI+40):kind==='snow'?Math.round(80*fxI+30):kind==='cloud'?Math.round(16*fxI+8):26;
+ for(var i=0;i<n;i++)particles.push({x:Math.random()*fx.width,y:Math.random()*fx.height,s:.6+Math.random(),o:.25+Math.random()*.55});
+ if(!raf)tick();
+}
+function tick(){
+ raf=requestAnimationFrame(tick);
+ ctx.clearRect(0,0,fx.width,fx.height);
+ if(fxKind==='cloud'){particles.forEach(function(p){var cx=(p.x+performance.now()*.008*p.s)%(fx.width+320)-160,cy=p.y*.42;for(var j=0;j<5;j++){var g=ctx.createRadialGradient(cx+(j-2)*44*p.s,cy+((j%2)*10-5),0,cx+(j-2)*44*p.s,cy,74*p.s);g.addColorStop(0,'rgba(238,242,248,'+(.09*fxI*p.o+.02)+')');g.addColorStop(1,'rgba(238,242,248,0)');ctx.fillStyle=g;ctx.fillRect(cx-190*p.s,cy-80*p.s,380*p.s,160*p.s)}})}
+ else if(fxKind==='storm'){ctx.strokeStyle='rgba(205,225,250,.85)';ctx.lineWidth=1.6;ctx.beginPath();particles.forEach(function(p){ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-5,p.y+16*p.s);p.y+=12*p.s;p.x-=2.4;if(p.y>fx.height){p.y=-16;p.x=Math.random()*fx.width}});ctx.stroke();var fl=$('flash');if(fl){var cyc=performance.now()%7000;fl.style.opacity=(cyc<90?.34:cyc<170?.12:cyc<260?.26:0)}}
+ else if(fxKind==='rain'){ctx.strokeStyle='rgba(200,220,240,.75)';ctx.lineWidth=1.4;ctx.beginPath();
+  particles.forEach(function(p){ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-3,p.y+13*p.s);p.y+=9*p.s;p.x-=1.6;if(p.y>fx.height){p.y=-14;p.x=Math.random()*fx.width}});
+  ctx.stroke();}
+ else if(fxKind==='snow'){ctx.fillStyle='rgba(255,255,255,.9)';
+  particles.forEach(function(p){ctx.globalAlpha=p.o;ctx.fillRect(p.x,p.y,3,3);p.y+=1.1*p.s;p.x+=Math.sin(p.y/28)*.5;if(p.y>fx.height){p.y=-4;p.x=Math.random()*fx.width}});
+  ctx.globalAlpha=1;}
+ else if(fxKind==='fog'){particles.forEach(function(p){var g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,120*p.s);g.addColorStop(0,'rgba(235,238,240,'+(.16*p.o)+')');g.addColorStop(1,'rgba(235,238,240,0)');ctx.fillStyle=g;ctx.fillRect(p.x-140,p.y-60,280,120);p.x+=.35*p.s;if(p.x>fx.width+140)p.x=-140});}
+}
+var skyPos={kind:'sun',p:.5,x:50,y:20};
+function placeSky(h,info){
+ /* Sun arc: city sunrise -> sunset. Moon arc: sunset -> next sunrise
+    (pre-dawn uses yesterday's sunset, approximated by today's).
+    Absolute hours so tomorrow morning (24-29.99) arcs correctly. */
+ var sr0=(state.sunrises&&state.sunrises[0]!=null)?state.sunrises[0]:state.sunrise;
+ var ss0=(state.sunsets&&state.sunsets[0]!=null)?state.sunsets[0]:state.sunset;
+ var sr1=(state.sunrises&&state.sunrises[1]!=null)?state.sunrises[1]:sr0;
+ var ss1=(state.sunsets&&state.sunsets[1]!=null)?state.sunsets[1]:ss0;
+ var kind,start,end;
+ if(h>=sr0&&h<=ss0){kind='sun';start=sr0;end=ss0}
+ else if(h>=24+sr1&&h<=24+ss1){kind='sun';start=24+sr1;end=24+ss1}
+ else if(h<sr0){kind='moon';start=ss0-24;end=sr0}
+ else{kind='moon';start=ss0;end=24+sr1}
+ var p=(end>start)?Math.min(1,Math.max(0,(h-start)/(end-start))):.5;
+ var lift=Math.sin(Math.PI*p);
+ var x=12+76*p;
+ var y=kind==='sun'?42-28*lift:42-26*lift;
+ var op=.6+.4*lift;
+ if(info&&state.hourly){if(info.kind==='rain'||info.kind==='snow'||info.kind==='storm')op*=.3;else if(info.kind==='cloud')op*=.6;else if(info.kind==='fog')op*=.3}
+ var el=$('skyBody');
+ if(el){el.className='skybody '+kind;el.style.left=x+'%';el.style.top=y+'%';el.style.opacity=op}
+ skyPos={kind:kind,p:p,x:x,y:y,opacity:op};
+ return skyPos;
+}
+
+/* ===== Artsy scenes (Perplexity v2/v3 code art, merged v18) =====
+   Words stay BELOW the picture in Artsy: overlay, clock and timeline
+   hide, reading moves to #artsyRead under the stage. Sun/moon are
+   drawn in the scene from the city's real sunrise/sunset. */
+var artsyCv=$('artsy'),actx=artsyCv.getContext('2d'),AW=0,AH=0,AU=1,AL={day:1,gold:0},agloom=0,SUN={x:0,y:0,up:true,a:0,color:[255,240,200]};
+function sizeArtsy(){var r=$('stage').getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);AW=r.width;AH=r.height;AU=Math.min(AW,AH)/390;artsyCv.width=Math.round(AW*d);artsyCv.height=Math.round(AH*d);actx.setTransform(d,0,0,d,0,0)}
+function rand(seed){return()=>(seed=(seed*16807)%2147483647)/2147483647}
+const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+const rgb=(a,o)=>"rgba("+a[0]+","+a[1]+","+a[2]+","+(o==null?1:o)+")";
+const clamp=v=>Math.max(0,Math.min(1,v));
+function poly(pts,fill){actx.beginPath();pts.forEach((p,i)=>i?actx.lineTo(p[0],p[1]):actx.moveTo(p[0],p[1]));actx.closePath();actx.fillStyle=fill;actx.fill()}
+function disc(x,y,r,fill){actx.beginPath();actx.arc(x,y,r,0,7);actx.fillStyle=fill;actx.fill()}
+function oval(x,y,rx,ry,fill){actx.beginPath();actx.ellipse(x,y,rx,ry,0,0,7);actx.fillStyle=fill;actx.fill()}
+
+/* light: day 0..1 (night to noon), gold 0..1 (sunrise and sunset glow) */
+function light(s){
+  const day=clamp((s.hour-s.rise+0.6)/1.4)*clamp((s.set+0.6-s.hour)/1.4);
+  const gold=Math.max(clamp(1-Math.abs(s.hour-s.rise)/1.3),clamp(1-Math.abs(s.hour-s.set)/1.3));
+  return{day,gold};
+}
+AL={day:1,gold:0};agloom=0,SUN={x:0,y:0,up:true,a:0,color:[255,240,200]};
+/* tint a daytime colour for the hour and the cloud */
+function tintA(c){
+  let v=mix(c,[c[0]*.16+8,c[1]*.19+14,c[2]*.3+32],1-AL.day);
+  v=mix(v,[v[0]*1.12+30,v[1]*.92+6,v[2]*.72],AL.gold*.55);
+  const g=(v[0]+v[1]+v[2])/3;
+  return rgb(mix(v,[g*.9,g*.95,g],agloom*.6).map(x=>Math.min(255,Math.round(x))));
+}
+
+function paintSky(s,w,t,hz){
+  let top=mix([9,14,38],[58,128,205],AL.day),bot=mix([30,42,78],[178,218,240],AL.day);
+  top=mix(top,[96,74,140],AL.gold*.65);bot=mix(bot,[255,158,98],AL.gold*.85);
+  top=mix(top,mix([26,30,42],[110,124,140],AL.day),agloom);bot=mix(bot,mix([44,50,62],[170,180,190],AL.day),agloom);
+  const g=actx.createLinearGradient(0,0,0,hz);g.addColorStop(0,rgb(top));g.addColorStop(1,rgb(bot));
+  actx.fillStyle=g;actx.fillRect(0,0,AW,hz+2);
+
+  const R=rand(7),night=(1-AL.day)*(1-w.cloud*.9);
+  if(night>.02)for(let i=0;i<90;i++){
+    const x=R()*AW,y=R()*hz*.82,tw=reduced?1:.65+.35*Math.sin(t/600+i*1.7);
+    disc(x,y,(R()*1.1+.4)*AU,"rgba(255,250,235,"+night*tw+")");
+  }
+  const up=s.hour>=s.rise&&s.hour<=s.set;
+  const prog=up?(s.hour-s.rise)/(s.set-s.rise):((s.hour-s.set+24)%24)/((s.rise-s.set+24)%24);
+  const arc=Math.sin(Math.PI*clamp(prog));
+  const x=AW*(.08+.84*clamp(prog)),y=hz+18*AU-arc*(hz*.86+18*AU),a=1-agloom*.85;
+  const color=up?mix([255,244,200],[255,140,70],AL.gold):[232,236,250];
+  SUN={x,y,up,a,color};
+  const big=up?26+8*(1-arc):17;
+  const glow=actx.createRadialGradient(x,y,0,x,y,big*4.6*AU);
+  glow.addColorStop(0,rgb(color,(up?.8:.35)*a));glow.addColorStop(.3,rgb(color,(up?.3:.14)*a));glow.addColorStop(1,rgb(color,0));
+  disc(x,y,big*4.6*AU,glow);
+  disc(x,y,big*.72*AU,rgb(color,a*.82));
+  if(!up){[[-5,-3,3.8],[5,5,2.8],[4,-7,2],[-3,8,1.8]].forEach(c=>disc(x+c[0]*AU,y+c[1]*AU,c[2]*AU,"rgba(160,170,200,"+.55*a+")"))}
+
+  const C=rand(21),n=Math.round(w.cloud*14);
+  const body=mix(mix([62,70,100],[255,255,255],AL.day),[255,186,150],AL.gold*.6);
+  const cc=mix(body,mix([50,56,70],[140,150,163],AL.day),agloom);
+  for(let i=0;i<n;i++){
+    const size=(26+C()*34)*AU,span=AW+size*6,speed=(3+C()*6)*AU;
+    const cx=((C()*span+(reduced?0:t/1000*speed))%span)-size*3,cy=hz*(.06+C()*.45),col=rgb(cc,.55+.35*w.cloud);
+    oval(cx,cy,size*1.9,size*.5,col);oval(cx-size*.6,cy-size*.3,size*.85,size*.55,col);oval(cx+size*.5,cy-size*.45,size,size*.68,col);
+  }
+}
+
+function water(hz,day,dusk){
+  const g=actx.createLinearGradient(0,hz,0,AH);
+  g.addColorStop(0,tintA(day));g.addColorStop(1,tintA(dusk));
+  actx.fillStyle=g;actx.fillRect(0,hz,AW,AH-hz);
+}
+/* mirror whatever is above the waterline, broken into ripples */
+const mirror=document.createElement("canvas"),mctx=mirror.getContext("2d");
+function reflect(hz,depth,t,alpha){
+  const d=artsyCv.width/AW,sh=Math.ceil(hz*d);
+  if(mirror.width!==artsyCv.width||mirror.height!==sh){mirror.width=artsyCv.width;mirror.height=sh}
+  mctx.clearRect(0,0,mirror.width,sh);mctx.drawImage(artsyCv,0,0,artsyCv.width,sh,0,0,artsyCv.width,sh);
+  const step=Math.max(2,Math.round(3*AU*d)),base=Math.round(hz*d),deep=Math.round(depth*d),wide=artsyCv.width;
+  actx.save();actx.setTransform(1,0,0,1,0,0);
+  for(let y=0;y<deep;y+=step){
+    const src=base-Math.round(y*1.15)-step;if(src<0) break;
+    const f=y/deep,dx=Math.round(Math.sin(y/(5*AU*d)+(reduced?0:t/650))*(1+f*7)*AU*d),pad=Math.round(9*AU*d);
+    actx.globalAlpha=alpha*(1-f*.8);
+    actx.drawImage(mirror,0,src,wide,step,dx-pad,base+y,wide+pad*2,step);
+  }
+  actx.restore();
+}
+function shimmer(hz,t){
+  const R=rand(99),glint=AL.gold>.2?[255,190,130]:AL.day>.5?[235,250,255]:[190,205,245];
+  for(let i=0;i<80;i++){
+    const f=R(),y=hz+4*AU+f*f*(AH-hz),x=R()*AW+(reduced?0:Math.sin(t/1100+i)*9*AU),len=(5+f*24)*AU;
+    const o=(.08+.24*R())*(1-agloom*.6)*(reduced?1:.6+.4*Math.sin(t/700+i*2.3));
+    actx.fillStyle=rgb(glint,o);actx.fillRect(x-len/2,y,len,Math.max(1,1.3*AU*(.5+f)));
+  }
+  /* path of light under the sun or moon */
+  const Q=rand(404),a=SUN.a*(1-agloom)*(SUN.up?.75:.5);
+  if(a>.05) for(let i=0;i<70;i++){
+    const f=Q(),y=hz+2*AU+f*(AH-hz)*.85,wob=(Q()-.5)*(18+f*80)*AU,len=(4+Q()*16)*AU;
+    const fl=reduced?.8:.4+.6*Math.abs(Math.sin(t/420+i*1.9));
+    actx.fillStyle=rgb(SUN.color,a*fl*(1-f*.5));actx.fillRect(SUN.x+wob-len/2,y,len,1.8*AU);
+  }
+}
+/* soft band of air at the horizon, gives distance */
+function haze(y,h,o){
+  const c=mix(mix([60,76,120],[220,236,246],AL.day),[255,178,130],AL.gold*.8),g=actx.createLinearGradient(0,y-h,0,y+h*.3);
+  g.addColorStop(0,rgb(c,0));g.addColorStop(.75,rgb(c,o));g.addColorStop(1,rgb(c,0));
+  actx.fillStyle=g;actx.fillRect(0,y-h,AW,h*1.3);
+}
+function grad(y0,y1,a,b){const g=actx.createLinearGradient(0,y0,0,y1);g.addColorStop(0,tintA(a));g.addColorStop(1,tintA(b));return g}
+function line(pts,col,width){actx.beginPath();pts.forEach((p,i)=>i?actx.lineTo(p[0],p[1]):actx.moveTo(p[0],p[1]));actx.strokeStyle=col;actx.lineWidth=width;actx.stroke()}
+function birds(y,t){
+  if(AL.day<.6||agloom>.5) return;
+  const R=rand(61),col=tintA([70,80,100]);
+  for(let i=0;i<4;i++){
+    const x=((R()*AW+(reduced?0:t/1000*(9+i*2)*AU))%(AW+60*AU))-30*AU,yy=y+R()*40*AU,f=(reduced?0:Math.sin(t/260+i*2))*3*AU;
+    line([[x-7*AU,yy-f],[x,yy+2*AU],[x+7*AU,yy-f]],col,1.4*AU);
+  }
+}
+
+/* ===== Positano coast ===== */
+function artsyPositano(s,w,t){
+  const hz=AH*.53,night=1-AL.day;
+  paintSky(s,w,t,hz);
+  poly([[0,hz],[0,hz-AH*.11],[AW*.06,hz-AH*.15],[AW*.11,hz-AH*.12],[AW*.17,hz-AH*.13],[AW*.25,hz-AH*.07],[AW*.33,hz-AH*.075],[AW*.45,hz]],grad(hz-AH*.15,hz,[104,136,164],[150,178,190]));
+  haze(hz,AH*.1,.4);
+  /* cliffs */
+  poly([[AW*.27,hz+AH*.05],[AW*.39,hz-AH*.07],[AW*.46,hz-AH*.11],[AW*.53,hz-AH*.19],[AW*.6,hz-AH*.21],[AW*.68,hz-AH*.33],[AW*.75,hz-AH*.35],[AW*.82,hz-AH*.41],[AW*.88,hz-AH*.45],[AW*.94,hz-AH*.41],[AW,hz-AH*.44],[AW,AH*.84],[AW*.6,AH*.8]],grad(hz-AH*.45,AH*.8,[132,148,112],[72,96,66]));
+  [[.63,.2,.7,.33,.75,.17],[.82,.41,.88,.45,.89,.24],[.94,.41,1,.44,1,.22],[.45,.1,.53,.19,.54,.06]].forEach(q=>{
+    poly([[AW*q[0],hz-AH*q[1]],[AW*q[2],hz-AH*q[3]],[AW*q[4],hz-AH*q[5]]],grad(hz-AH*q[3],hz,[188,166,140],[128,112,98]));
+    line([[AW*q[2],hz-AH*q[3]+4*AU],[AW*(q[2]+q[4])/2,hz-AH*(q[3]+q[5])/2+9*AU],[AW*q[4],hz-AH*q[5]]],"rgba(60,40,30,.25)",1.5*AU);
+  });
+  const G=rand(17),greens=[tintA([64,100,62]),tintA([92,124,70]),tintA([52,84,58])];
+  for(let i=0;i<150;i++){
+    const x=AW*(.45+G()*.55),top=hz-AH*(.02+(x/AW-.45)*.72),y=top+G()*(hz+AH*.04-top);
+    oval(x,y,(3+G()*6)*AU,(2+G()*4)*AU,greens[i%3]);
+  }
+  water(hz,[76,164,190],[10,58,96]);
+  /* town */
+  const R=rand(5),cols=[[240,140,116],[248,204,112],[252,240,220],[230,116,88],[246,178,154],[255,226,172],[218,160,188],[252,240,220]];
+  const rows=9;
+  for(let r=0;r<rows;r++){
+    const f=r/(rows-1),y=hz-AH*.19+f*AH*.31;
+    let x=AW*(.73-.36*f)+R()*10*AU;
+    while(x<AW){
+      const hw=(19+R()*24)*AU,hh=(17+R()*22)*AU,yy=y+(R()-.5)*10*AU,col=cols[Math.floor(R()*cols.length)];
+      actx.fillStyle="rgba(30,30,40,.22)";actx.fillRect(x+3*AU,yy-hh+4*AU,hw,hh+8*AU);
+      actx.fillStyle=tintA(col);actx.fillRect(x,yy-hh,hw,hh+10*AU);
+      actx.fillStyle=tintA(mix(col,[90,50,70],.22));actx.fillRect(x+hw*.76,yy-hh,hw*.24,hh+10*AU);
+      const roof=R();
+      if(roof<.2){actx.beginPath();actx.ellipse(x+hw/2,yy-hh,hw*.42,7*AU,0,Math.PI,0);actx.fillStyle=tintA([236,226,210]);actx.fill()}
+      else{actx.fillStyle=tintA(mix(col,roof<.6?[178,82,58]:[255,255,255],.55));actx.fillRect(x-1.5*AU,yy-hh-3*AU,hw+3*AU,4*AU)}
+      for(let i=0;i<Math.floor((hw-4*AU)/(9*AU));i++){
+        const lit=R()<.55&&night>.4,wx=x+4*AU+i*9*AU,wy=yy-hh+5*AU;
+        actx.fillStyle=lit?"rgba(255,208,112,"+night+")":tintA([66,82,112]);
+        actx.beginPath();actx.moveTo(wx,wy+9*AU);actx.lineTo(wx,wy+2.5*AU);actx.arc(wx+2.5*AU,wy+2.5*AU,2.5*AU,Math.PI,0);actx.lineTo(wx+5*AU,wy+9*AU);actx.fill();
+        if(R()<.25){actx.fillStyle=tintA([60,130,110]);actx.fillRect(wx-1.6*AU,wy+2*AU,1.6*AU,7*AU);actx.fillRect(wx+5*AU,wy+2*AU,1.6*AU,7*AU)}
+      }
+      const deco=R();
+      if(deco<.22){for(let i=0;i<9;i++) disc(x+hw+(R()-.5)*13*AU,yy+(R()-.4)*13*AU,(2+R()*3)*AU,tintA(i%3?[210,58,134]:[232,104,166]))}
+      else if(deco<.34){oval(x+hw+2*AU,yy-11*AU,3.6*AU,15*AU,tintA([42,84,56]))}
+      x+=hw+R()*3*AU;
+    }
+  }
+  /* church with its majolica dome */
+  const dx=AW*.53,dy=hz+AH*.075,k=AU*1.2;
+  actx.fillStyle=grad(dy-60*k,dy+14*k,[244,222,184],[222,190,150]);actx.fillRect(dx-30*k,dy-26*k,60*k,40*k);actx.fillRect(dx+34*k,dy-64*k,16*k,78*k);
+  poly([[dx+31*k,dy-64*k],[dx+42*k,dy-82*k],[dx+53*k,dy-64*k]],tintA([190,96,70]));
+  actx.fillStyle=tintA([74,82,104]);actx.fillRect(dx+39*k,dy-56*k,6*k,11*k);disc(dx+42*k,dy-36*k,3.5*k,tintA([250,244,226]));
+  const dome=()=>{actx.beginPath();actx.moveTo(dx-27*k,dy-26*k);actx.bezierCurveTo(dx-28*k,dy-50*k,dx-12*k,dy-58*k,dx,dy-59*k);actx.bezierCurveTo(dx+12*k,dy-58*k,dx+28*k,dy-50*k,dx+27*k,dy-26*k);actx.closePath()};
+  actx.save();dome();actx.clip();
+  const tiles=[[46,146,112],[244,204,72],[60,134,190],[244,232,204]];
+  actx.fillStyle=tintA(tiles[0]);actx.fillRect(dx-30*k,dy-62*k,60*k,36*k);
+  [1,.82,.6,.38,.14].forEach((f,i)=>oval(dx,dy-26*k,28*k*f,36*k,tintA(tiles[i%4])));
+  const sh=actx.createLinearGradient(dx-28*k,0,dx+28*k,0);sh.addColorStop(0,"rgba(255,255,255,.22)");sh.addColorStop(1,"rgba(0,0,40,.32)");actx.fillStyle=sh;actx.fillRect(dx-30*k,dy-62*k,60*k,36*k);
+  actx.restore();
+  actx.fillStyle=tintA([250,236,206]);actx.fillRect(dx-30*k,dy-28*k,60*k,4*k);
+  actx.fillStyle=tintA([238,214,176]);actx.fillRect(dx-6*k,dy-63*k,12*k,11*k);disc(dx,dy-64*k,6*k,tintA([238,200,80]));
+  /* rocks and beach */
+  poly([[AW*.27,AH*.74],[AW*.33,AH*.712],[AW*.39,AH*.718],[AW*.45,AH*.688],[AW*.66,AH*.718],[AW,AH*.7],[AW,AH*.87],[AW*.7,AH*.85],[AW*.46,AH*.79]],grad(AH*.69,AH*.86,[142,122,106],[84,74,72]));
+  poly([[AW*.33,AH*.742],[AW*.5,AH*.735],[AW*.72,AH*.77],[AW,AH*.775],[AW,AH*.86],[AW*.7,AH*.84],[AW*.46,AH*.78]],grad(AH*.735,AH*.86,[240,212,164],[204,170,130]));
+  line([[AW*.33,AH*.744],[AW*.46,AH*.783],[AW*.7,AH*.843],[AW,AH*.865]],"rgba(255,255,255,"+(.3+.4*AL.day)+")",3*AU);
+  for(let i=0;i<10;i++){
+    const x=AW*(.43+i*.06),y=AH*(.755+Math.min(i,5)*.008),col=i%2?[238,104,52]:[44,122,190];
+    actx.fillStyle=tintA([90,70,60]);actx.fillRect(x-AU,y,2*AU,11*AU);
+    actx.beginPath();actx.arc(x,y+AU,9*AU,Math.PI,0);actx.fillStyle=tintA(col);actx.fill();
+    line([[x,y-8*AU],[x,y+AU]],"rgba(255,255,255,.55)",1.5*AU);
+  }
+  shimmer(hz,t);
+  boat(AW*.19,AH*.71,.9,[214,78,62],t,0,night);
+  boat(AW*.3,AH*.86,1.4,[246,240,228],t,2,night);
+  boat(AW*.78,AH*.93,1.1,[46,104,168],t,4,night);
+  birds(AH*.12,t);
+  /* lemon branch */
+  const sway=reduced?0:Math.sin(t/1400)*3*AU,V=rand(13);
+  line([[-5,AH*.025],[AW*.12+sway,AH*.055],[AW*.27+sway,AH*.04]],tintA([92,70,46]),5*AU);
+  for(let i=0;i<60;i++){
+    const x=V()*AW*.32*(1-i/120)+sway,y=V()*AH*.1-6*AU;
+    actx.save();actx.translate(x,y);actx.rotate(V()*3);oval(0,0,13*AU,5.5*AU,tintA([[52,104,58],[82,136,62],[108,154,70]][i%3]));actx.restore();
+  }
+  for(let i=0;i<6;i++){
+    const x=16*AU+i*17*AU+sway,y=AH*.052+((i*37)%30)*AU;
+    actx.save();actx.translate(x,y);actx.rotate(.2-(i%3)*.2);oval(0,0,7*AU,10*AU,tintA([250,208,52]));disc(0,10*AU,2*AU,tintA([230,184,40]));oval(-2*AU,-3*AU,2*AU,4*AU,"rgba(255,255,255,.35)");actx.restore();
+  }
+}
+
+function boat(x,y,size,col,t,phase,night){
+  const k=AU*size,b=reduced?0:Math.sin(t/900+phase)*2.2*k;y+=b;
+  for(let i=0;i<4;i++){actx.fillStyle=rgb(col,.22-i*.045);actx.fillRect(x-(22-i*4)*k+Math.sin(t/500+i)*2*k,y+(11+i*4)*k,(44-i*8)*k,2*k)}
+  poly([[x-28*k,y-2*k],[x+31*k,y-5*k],[x+19*k,y+8*k],[x-19*k,y+8*k]],tintA(col));
+  actx.fillStyle=tintA([250,240,222]);actx.fillRect(x-25*k,y-3*k,52*k,2*k);
+  actx.fillStyle=tintA([96,72,54]);actx.fillRect(x-k,y-30*k,2*k,28*k);
+  poly([[x+2*k,y-29*k],[x+19*k,y-8*k],[x+2*k,y-8*k]],tintA([250,244,230]));
+  if(night>.4) disc(x,y-31*k,2.5*k,"rgba(255,210,120,"+night+")");
+}
+
+/* ===== mountain lake ===== */
+/* jagged ridge through the given summits, same shape every frame */
+function ridge(hz,summits,seed,rough){
+  const R=rand(seed);let pts=summits.map(p=>[p[0]*AW,hz-p[1]*AH]);
+  for(let n=0;n<4;n++){
+    const next=[pts[0]];
+    for(let i=1;i<pts.length;i++){
+      const a=pts[i-1],b=pts[i];
+      next.push([(a[0]+b[0])/2,(a[1]+b[1])/2+(R()-.5)*AH*rough/(n*1.4+1)],b);
+    }
+    pts=next;
+  }
+  return pts;
+}
+function range_(hz,summits,seed,top,base,snow){
+  const pts=ridge(hz,summits,seed,.06);
+  const hi=Math.min(...pts.map(p=>p[1]));
+  actx.save();poly([[-20,hz],...pts,[AW+20,hz]],grad(hi,hz,top,base));actx.clip();
+  /* shaded faces falling away from each summit */
+  summits.forEach((p,i)=>{if(i&&i<summits.length-1&&p[1]>summits[i-1][1]) poly([[p[0]*AW,hz-p[1]*AH-8],[(p[0]+.05)*AW,hz-p[1]*AH*.55],[(p[0]+.02)*AW,hz],[(p[0]+.3)*AW,hz],[(p[0]+.2)*AW,hz-p[1]*AH*.7]],"rgba(14,26,60,.2)")});
+  if(snow){
+    const R=rand(seed+9);
+    summits.forEach((p,i)=>{
+      if(!i||i===summits.length-1||p[1]<snow) return;
+      const x=p[0]*AW,y=hz-p[1]*AH,h=p[1]*AH*.34,wd=AW*.19;
+      poly([[x,y-30],[x+wd,y+h*.9],[x+wd*.45,y+h*.62],[x+wd*.3,y+h*(1.2+R()*.3)],[x+wd*.08,y+h*.6],[x-wd*.12,y+h*(1.05+R()*.3)],[x-wd*.34,y+h*.68],[x-wd*.55,y+h*1.1],[x-wd,y+h*.9]],grad(y,y+h*1.4,[255,255,255],[208,224,244]));
+      poly([[x,y-4],[x+wd*.5,y+h*.66],[x+wd*.16,y+h*.7],[x+wd*.06,y+h*.3]],"rgba(70,100,160,.22)");
+    });
+  }
+  actx.restore();
+}
+function pine(x,y,h,col){
+  const pts=[[x,y-h]];
+  for(let i=1;i<=6;i++){const yy=y-h+i*h*.14,wd=h*(.05+i*.034);pts.push([x+wd,yy],[x+wd*.45,yy-h*.025])}
+  pts.push([x+h*.025,y-h*.14],[x+h*.025,y],[x-h*.025,y],[x-h*.025,y-h*.14]);
+  for(let i=6;i>=1;i--){const yy=y-h+i*h*.14,wd=h*(.05+i*.034);pts.push([x-wd*.45,yy-h*.025],[x-wd,yy])}
+  poly(pts,col);
+}
+function artsyLake(s,w,t){
+  const hz=AH*.57,night=1-AL.day;
+  paintSky(s,w,t,hz);
+  range_(hz,[[-.1,.1],[.14,.3],[.3,.17],[.52,.4],[.7,.19],[.88,.31],[1.1,.14]],3,[92,112,158],[142,170,196],.25);
+  haze(hz,AH*.16,.55);
+  range_(hz,[[-.1,.19],[.04,.2],[.18,.08],[.31,.19],[.46,.06],[.64,.09],[.79,.18],[.92,.11],[1.1,.22]],11,[66,96,112],[92,128,134],0);
+  haze(hz,AH*.07,.45);
+  const R=rand(31);
+  [[[44,86,78],.62,3],[[28,62,52],1,8]].forEach((set,n)=>{
+    const col=tintA(set[0]);
+    for(let x=-6*AU;x<AW+10*AU;x+=(6+R()*8)*AU){
+      const edge=Math.abs(x/AW-.5)*2;pine(x,hz+set[2]*AU,(13+R()*20+edge*edge*46)*AU*set[1],col);
+    }
+  });
+  actx.fillStyle=tintA([40,66,52]);actx.fillRect(0,hz+3*AU,AW,6*AU);
+  /* cabin */
+  const cx=AW*.73,cy=hz+8*AU,k=AU*1.1;
+  actx.fillStyle=tintA([142,94,60]);actx.fillRect(cx-22*k,cy-22*k,44*k,22*k);
+  for(let i=1;i<4;i++){actx.fillStyle="rgba(50,25,10,.3)";actx.fillRect(cx-22*k,cy-i*6*k,44*k,k)}
+  actx.fillStyle=tintA([120,110,104]);actx.fillRect(cx+9*k,cy-44*k,7*k,14*k);
+  poly([[cx-29*k,cy-20*k],[cx,cy-43*k],[cx+29*k,cy-20*k]],tintA([110,52,46]));
+  actx.fillStyle=night>.3?"#ffcb6b":tintA([84,98,120]);
+  actx.fillRect(cx-15*k,cy-16*k,9*k,9*k);actx.fillRect(cx+6*k,cy-16*k,9*k,9*k);
+  for(let i=0;i<6;i++){const f=reduced?i/6:(t/4000+i/6)%1;disc(cx+12*k+f*22*k,cy-47*k-f*36*k,(3+f*8)*k,"rgba(225,228,236,"+.35*(1-f)+")")}
+  const shore=hz+9*AU;
+  water(shore,[96,160,188],[12,52,80]);
+  reflect(shore,AH-shore,t,.6);
+  if(night>.3) for(let i=0;i<6;i++){const off=reduced?0:Math.sin(t/500+i)*2*AU;actx.fillStyle="rgba(255,195,90,"+.4*night+")";actx.fillRect(cx-14*k+off,shore+(4+i*7)*AU,8*k,2*AU);actx.fillRect(cx+7*k-off,shore+(4+i*7)*AU,8*k,2*AU)}
+  shimmer(shore,t);
+  if(Math.abs(s.hour-s.rise)<1.6) haze(shore+AH*.03,AH*.07,.6);
+  /* rowboat with oars */
+  const bx=AW*.4,by=AH*.77+(reduced?0:Math.sin(t/1000)*2*AU),b=AU*1.6;
+  oval(bx,by+11*b,34*b,4*b,"rgba(0,10,20,.3)");
+  poly([[bx-33*b,by-5*b],[bx-10*b,by-3*b],[bx+35*b,by-6*b],[bx+22*b,by+9*b],[bx-21*b,by+9*b]],grad(by-6*b,by+9*b,[186,108,58],[112,62,36]));
+  poly([[bx-26*b,by-3*b],[bx+28*b,by-4*b],[bx+23*b,by],[bx-21*b,by]],tintA([74,44,32]));
+  line([[bx-30*b,by-3*b],[bx+32*b,by-4*b]],tintA([226,180,120]),1.5*b);
+  line([[bx-6*b,by-2*b],[bx-42*b,by+11*b]],tintA([204,160,104]),2*b);line([[bx+8*b,by-2*b],[bx+45*b,by+10*b]],tintA([204,160,104]),2*b);
+  birds(AH*.14,t);
+  /* near shore */
+  poly([[0,AH],[0,AH*.85],[AW*.08,AH*.875],[AW*.17,AH*.91],[AW*.3,AH]],grad(AH*.85,AH,[80,112,72],[34,62,48]));
+  poly([[AW*.64,AH],[AW*.8,AH*.925],[AW*.9,AH*.885],[AW,AH*.855],[AW,AH]],grad(AH*.85,AH,[80,112,72],[34,62,48]));
+  [[.02,.94,.25],[.11,.97,.15],[.97,.95,.29],[.86,.98,.14]].forEach((p,i)=>pine(AW*p[0],AH*p[1],AH*p[2],tintA(i%2?[30,68,54]:[20,48,42])));
+  const V=rand(55);
+  for(let i=0;i<60;i++){const l=i%2,x=l?V()*AW*.2:AW*(.8+V()*.2),y=AH*(.945+V()*.055);disc(x,y,2.3*AU,tintA([[244,192,72],[188,118,204],[245,240,232]][i%3]))}
+}
+
+/* ===== big city skyline ===== */
+function windows(x,y,wd,h,seed,night,every){
+  const R=rand(seed),dx=every*AU,dy=(every+2)*AU,warm="rgba(255,212,130,"+(.35+.65*night)+")",cool="rgba(190,225,255,"+(.3+.6*night)+")",glass="rgba(20,40,70,"+(.3*AL.day)+")";
+  for(let yy=y+5*AU;yy<y+h-4*AU;yy+=dy)for(let xx=x+3*AU;xx<x+wd-4*AU;xx+=dx){
+    const r=R();
+    actx.fillStyle=night>.35&&r<.42?(r<.08?cool:warm):glass;
+    actx.fillRect(xx,yy,dx*.45,dy*.45);
+  }
+}
+function tower(x,hz,wd,h,col,seed,night,every){
+  actx.fillStyle=grad(hz-h,hz,col,mix(col,[30,36,60],.25));actx.fillRect(x,hz-h,wd,h);
+  actx.fillStyle="rgba(10,16,40,.24)";actx.fillRect(x+wd*.68,hz-h,wd*.32,h);
+  if(every) windows(x,hz-h,wd,h,seed,night,every);
+}
+function beacon(x,y,t,night){if(night>.3&&(reduced||(t%1800)<900)) disc(x,y,2.4*AU,"rgba(255,80,70,"+night+")")}
+function artsyCity(s,w,t){
+  const hz=AH*.66,night=1-AL.day;
+  paintSky(s,w,t,hz);
+  let R=rand(201);
+  for(let x=-10*AU;x<AW;){const wd=(16+R()*26)*AU;tower(x,hz,wd,AH*(.08+R()*.2),[134,160,192],2,night,0);x+=wd+R()*3*AU}
+  haze(hz,AH*.22,.55);
+  R=rand(77);
+  const cols=[[108,128,160],[150,124,116],[90,112,148],[176,160,142],[82,98,128],[120,146,168]];
+  for(let x=-8*AU,i=0;x<AW;i++){
+    const wd=(24+R()*28)*AU,h=AH*(.1+R()*.19),col=cols[Math.floor(R()*cols.length)];
+    tower(x,hz,wd,h,col,i+31,night,8);
+    const top=R();
+    if(top<.25) tower(x+wd*.2,hz-h,wd*.6,14*AU,col,i+90,night,8);
+    else if(top<.4){actx.fillStyle=tintA([96,70,54]);actx.fillRect(x+wd*.3,hz-h-13*AU,13*AU,10*AU);poly([[x+wd*.3-AU,hz-h-13*AU],[x+wd*.3+6.5*AU,hz-h-19*AU],[x+wd*.3+14*AU,hz-h-13*AU]],tintA([70,52,46]));actx.fillRect(x+wd*.3+2*AU,hz-h-3*AU,2*AU,3*AU);actx.fillRect(x+wd*.3+9*AU,hz-h-3*AU,2*AU,3*AU)}
+    x+=wd+R()*4*AU;
+  }
+  /* stepped limestone tower with spire */
+  let x=AW*.33,k=Math.min(AU*1.25,AW/390*1.3);
+  const stone=[196,178,152];
+  tower(x-30*k,hz,60*k,AH*.27,stone,501,night,7);tower(x-22*k,hz-AH*.27,44*k,AH*.12,stone,502,night,7);tower(x-14*k,hz-AH*.39,28*k,AH*.06,stone,503,night,7);
+  actx.fillStyle=night>.4?"rgba(255,226,170,"+night+")":tintA([206,192,168]);actx.fillRect(x-8*k,hz-AH*.45-12*k,16*k,12*k);actx.fillRect(x-5*k,hz-AH*.45-22*k,10*k,10*k);
+  line([[x,hz-AH*.45-22*k],[x,hz-AH*.45-52*k]],tintA([140,140,150]),2.5*k);beacon(x,hz-AH*.45-53*k,t,night);
+  /* crowned art deco tower */
+  x=AW*.57;tower(x-19*k,hz,38*k,AH*.32,[150,158,172],601,night,7);
+  for(let i=0;i<5;i++){
+    const r=(18-i*3.3)*k,y=hz-AH*.32-i*10*k;
+    actx.beginPath();actx.ellipse(x,y,r,r*1.15,0,Math.PI,0);actx.fillStyle=tintA([206,214,224]);actx.fill();
+    for(let j=-1;j<2;j++) poly([[x+j*r*.55-2*k,y],[x+j*r*.55,y-r*.7],[x+j*r*.55+2*k,y]],night>.35?"rgba(255,232,170,"+night+")":tintA([90,104,128]));
+  }
+  line([[x,hz-AH*.32-52*k],[x,hz-AH*.32-78*k]],tintA([214,220,230]),2*k);
+  /* tapering glass tower */
+  x=AW*.81;
+  const th=AH*.46;
+  poly([[x-27*k,hz],[x-16*k,hz-th],[x+16*k,hz-th],[x+27*k,hz]],grad(hz-th,hz,[128,180,214],[62,96,138]));
+  poly([[x,hz-th],[x+16*k,hz-th],[x+27*k,hz]],"rgba(8,24,60,.28)");
+  poly([[x-16*k,hz-th],[x,hz-th],[x-27*k,hz]],"rgba(255,255,255,"+(.14*AL.day)+")");
+  windows(x-15*k,hz-th+4*AU,30*k,th-8*AU,701,night*.9,6);
+  line([[x,hz-th],[x,hz-th-34*k]],tintA([200,210,222]),2.5*k);beacon(x,hz-th-35*k,t,night);
+  /* shoreline and river */
+  actx.fillStyle=tintA([62,66,78]);actx.fillRect(0,hz-4*AU,AW,8*AU);
+  const shore=hz+4*AU;
+  water(shore,[82,134,172],[14,40,70]);
+  reflect(shore,AH-shore,t,.55);
+  shimmer(shore,t);
+  /* suspension bridge */
+  const deck=AH*.755,tw=Math.min(40*AU,AW*.1),top=AH*.55,tx=[AW*.14,AW*.72];
+  const cable=tintA([224,216,204]),sag=deck-12*AU;
+  const curve=(x0,y0,x1,y1,dip)=>{const pts=[];for(let i=0;i<=20;i++){const f=i/20;pts.push([x0+(x1-x0)*f,y0+(y1-y0)*f+Math.sin(Math.PI*f)*dip])}return pts};
+  [curve(-AW*.1,deck-4*AU,tx[0],top+6*AU,AH*.06),curve(tx[0],top+6*AU,tx[1],top+6*AU,sag-top-6*AU),curve(tx[1],top+6*AU,AW*1.12,deck-4*AU,AH*.06)].forEach(c=>{
+    line(c,cable,1.8*AU);
+    c.forEach((p,i)=>{if(i%2) line([p,[p[0],deck]],tintA([170,166,162]),.8*AU);if(night>.35&&i%2===0) disc(p[0],p[1],1.7*AU,"rgba(255,226,160,"+night+")")});
+  });
+  tx.forEach(x=>{
+    actx.fillStyle=grad(top,AH*.83,[190,160,128],[112,92,80]);
+    actx.beginPath();actx.rect(x-tw/2,top,tw,AH*.83-top);
+    [-1,1].forEach(j=>{const c=x+j*tw*.21,a=tw*.13,y=top+AH*.06;actx.moveTo(c-a,deck-6*AU);actx.lineTo(c-a,y);actx.quadraticCurveTo(c-a,y-a*1.2,c,y-a*2.2);actx.quadraticCurveTo(c+a,y-a*1.2,c+a,y);actx.lineTo(c+a,deck-6*AU);actx.closePath()});
+    actx.fill("evenodd");
+    actx.fillRect(x-tw*.58,top-4*AU,tw*1.16,6*AU);actx.fillStyle="rgba(10,16,40,.25)";actx.fillRect(x+tw*.2,AH*.83-6*AU,tw*.3,6*AU);
+  });
+  actx.fillStyle=tintA([74,70,76]);actx.fillRect(0,deck,AW,7*AU);
+  for(let i=0;i<10;i++){const dir=i%2?1:-1,x=((i*97*AU+dir*(reduced?0:t/1000*28*AU))%AW+AW)%AW;
+    actx.fillStyle=night>.35?(dir>0?"rgba(255,240,200,"+night+")":"rgba(255,90,70,"+night+")"):tintA([[240,196,40],[230,232,238],[190,60,56]][i%3]);
+    actx.fillRect(x,deck-3*AU,9*AU,3.5*AU)}
+  /* ferry */
+  const fx=((reduced?AW*.5:t/1000*11*AU+AW*.3)%(AW+140*AU))-70*AU,fy=AH*.89;
+  poly([[fx-44*AU,fy-6*AU],[fx+48*AU,fy-6*AU],[fx+36*AU,fy+8*AU],[fx-40*AU,fy+8*AU]],tintA([232,120,40]));
+  actx.fillStyle=tintA([244,238,226]);actx.fillRect(fx-32*AU,fy-18*AU,60*AU,12*AU);actx.fillRect(fx-10*AU,fy-26*AU,22*AU,8*AU);
+  windows(fx-32*AU,fy-22*AU,60*AU,19*AU,801,night,8);
+  for(let i=1;i<5;i++) line([[fx-44*AU-i*14*AU,fy+7*AU+i*AU],[fx-44*AU-i*14*AU+9*AU,fy+7*AU+i*AU]],"rgba(255,255,255,"+(.5-i*.1)+")",2*AU);
+  birds(AH*.1,t);
+}
+
+/* ===== beach ===== */
+function palm(x,y,h,lean,t,phase){
+  const tx=x+lean*h,ty=y-h,sway=reduced?0:Math.sin(t/1300+phase)*.05;
+  const k=h/(AH*.4)*AU,trunk=(f,side)=>[x+(tx-x)*f*f+side*(9-f*4.5)*k,y+(ty-y)*f];
+  const F=[...Array(21).keys()].map(i=>i/20);
+  poly([...F.map(f=>trunk(f,-1)),...F.slice().reverse().map(f=>trunk(f,1))],tintA([128,90,58]));
+  F.slice(1,20).forEach(f=>line([trunk(f,-1),trunk(f-.014,0),trunk(f,1)],tintA([88,62,44]),1.8*k));
+  [-2.95,-2.35,-1.75,-1.05,-.35,.25,-3.45,-1.4].forEach((a,i)=>{
+    const a2=a+sway*(1+i%3),len=h*(.42+(i%3)*.05),mx=tx+Math.cos(a2)*len*.6,my=ty+Math.sin(a2)*len*.55-len*.12,ex=tx+Math.cos(a2)*len,ey=ty+Math.sin(a2)*len*.45+len*.28;
+    const col=tintA([[38,108,64],[58,134,68],[30,88,58]][i%3]);
+    actx.beginPath();actx.moveTo(tx,ty);actx.quadraticCurveTo(mx,my-len*.14,ex,ey);actx.quadraticCurveTo(mx,my+len*.1,tx,ty);actx.fillStyle=col;actx.fill();
+    for(let j=2;j<10;j++){const f=j/10,u=1-f,px=u*u*tx+2*u*f*mx+f*f*ex,py=u*u*ty+2*u*f*(my-len*.02)+f*f*ey;line([[px,py],[px+Math.cos(a2)*len*.08,py+len*.13*Math.sin(f*3)]],col,2.4*AU)}
+  });
+  for(let i=0;i<3;i++) disc(tx+(i-1)*7*AU,ty+6*AU+(i%2)*4*AU,5.5*AU,tintA([128,88,48]));
+}
+function artsyBeach(s,w,t){
+  const hz=AH*.52,night=1-AL.day;
+  paintSky(s,w,t,hz);
+  poly([[AW*.68,hz],[AW*.77,hz-AH*.022],[AW*.85,hz-AH*.018],[AW*.92,hz-AH*.035],[AW,hz-AH*.03],[AW,hz]],tintA([92,122,144]));
+  haze(hz,AH*.09,.45);
+  const g=actx.createLinearGradient(0,hz,0,AH*.76);
+  g.addColorStop(0,tintA([30,104,158]));g.addColorStop(.55,tintA([36,160,180]));g.addColorStop(1,tintA([134,218,206]));
+  actx.fillStyle=g;actx.fillRect(0,hz,AW,AH-hz);
+  shimmer(hz,t);
+  boat(AW*.28,hz+AH*.035,.7,[214,78,62],t,1,night);
+  /* rolling surf */
+  const edge=(y,amp,phase)=>{const pts=[];for(let i=0;i<=30;i++){const x=AW*i/30;pts.push([x,y+Math.sin(i*.55+phase)*amp+Math.sin(i*1.4+phase*1.7)*amp*.4+x/AW*AH*.035])}return pts};
+  for(let i=0;i<3;i++){
+    const f=reduced?i/3:(t/6500+i/3)%1,y=hz+AH*(.07+f*f*.14);
+    line(edge(y,(1+f*4)*AU,i*2.1+(reduced?0:t/1600)),"rgba(240,252,255,"+(Math.sin(f*Math.PI)*(.45+.4*AL.day))+")",(1+f*6)*AU);
+  }
+  const reach=reduced?0:Math.sin(t/2100)*AH*.016,shore=edge(AH*.715+reach,5*AU,reduced?0:t/2400);
+  poly([...edge(AH*.69,3*AU,1),[AW,AH],[0,AH]],grad(AH*.69,AH*.8,[186,152,116],[214,182,140]));
+  poly([...shore,[AW,AH],[0,AH]],grad(AH*.73,AH,[244,218,170],[212,176,128]));
+  line(shore,"rgba(255,255,255,"+(.5+.4*AL.day)+")",5*AU);
+  line(shore.map(p=>[p[0],p[1]+7*AU]),"rgba(150,116,86,.3)",4*AU);
+  const R=rand(44);
+  for(let i=0;i<220;i++){actx.fillStyle=tintA(i%2?[196,160,116]:[255,234,196]);actx.fillRect(R()*AW,AH*.78+R()*AH*.22,2*AU,1.5*AU)}
+  /* lifeguard stand */
+  const lx=AW*.66,ly=AH*.82,k=AU*1.15;
+  oval(lx+10*k,ly+2*k,42*k,6*k,"rgba(70,40,20,.22)");
+  line([[lx-20*k,ly],[lx-13*k,ly-36*k]],tintA([238,232,220]),4*k);line([[lx+20*k,ly],[lx+13*k,ly-36*k]],tintA([238,232,220]),4*k);line([[lx-17*k,ly-14*k],[lx+17*k,ly-26*k]],tintA([238,232,220]),2*k);
+  actx.fillStyle=tintA([238,110,86]);actx.fillRect(lx-24*k,ly-66*k,48*k,30*k);
+  actx.fillStyle=tintA([252,216,100]);actx.fillRect(lx-24*k,ly-45*k,48*k,9*k);
+  actx.fillStyle=night>.4?"rgba(255,206,110,"+night+")":tintA([66,96,126]);actx.fillRect(lx-15*k,ly-61*k,30*k,13*k);
+  poly([[lx-31*k,ly-64*k],[lx,ly-82*k],[lx+31*k,ly-64*k]],tintA([52,164,170]));
+  line([[lx+24*k,ly-70*k],[lx+24*k,ly-96*k]],tintA([120,100,90]),2*k);poly([[lx+25*k,ly-96*k],[lx+42*k,ly-91*k],[lx+25*k,ly-86*k]],tintA([230,70,60]));
+  /* umbrella and towel */
+  const ux=AW*.33,uy=AH*.9;
+  poly([[ux-6*AU,uy-4*AU],[ux+50*AU,uy-6*AU],[ux+62*AU,uy+12*AU],[ux+2*AU,uy+15*AU]],tintA([60,140,196]));
+  line([[ux+7*AU,uy],[ux+44*AU,uy+8*AU]],tintA([246,240,226]),4*AU);
+  line([[ux-18*AU,uy+8*AU],[ux-8*AU,uy-50*AU]],tintA([150,120,96]),3*AU);
+  for(let i=0;i<6;i++){actx.beginPath();actx.moveTo(ux-8*AU,uy-52*AU);actx.ellipse(ux-8*AU,uy-38*AU,40*AU,24*AU,.12,Math.PI+i*Math.PI/6,Math.PI+(i+1)*Math.PI/6);actx.fillStyle=tintA(i%2?[248,240,224]:[236,92,72]);actx.fill()}
+  /* dune grass and palms */
+  const G=rand(66),lean=reduced?0:Math.sin(t/900)*3*AU;
+  for(let i=0;i<80;i++){const l=i<50,x=l?G()*AW*.22:AW*(.88+G()*.12),y=AH*(.99+G()*.02),h=(18+G()*34)*AU;line([[x,y],[x+(G()-.4)*16*AU+lean,y-h]],tintA(i%3?[116,140,72]:[188,170,98]),1.6*AU)}
+  palm(AW*.02,AH*.91,AH*.5,.3,t,0);palm(AW*.0,AH*.96,AH*.34,.55,t,2);
+  birds(AH*.12,t);
+}
+
+function weatherOver(w,t){
+  if(w.storm||w.snow){
+    actx.fillStyle=w.storm?"rgba(14,18,36,.38)":"rgba(160,170,190,.28)";actx.fillRect(0,0,AW,AH);
+  }
+  if(w.fog){
+    const g=actx.createLinearGradient(0,0,0,AH),v=Math.round(90+135*AL.day);
+    for(const [p,a] of [[0,.3],[.45,.72],[.7,.45],[1,.2]]) g.addColorStop(p,"rgba("+v+","+(v+6)+","+(v+14)+","+a+")");
+    actx.fillStyle=g;actx.fillRect(0,0,AW,AH);
+  }
+  const R=rand(3),time=reduced?0:t/1000;
+  if(w.rain){
+    actx.strokeStyle="rgba(210,230,255,.6)";actx.lineWidth=1.3*AU;actx.beginPath();
+    for(let i=0;i<170;i++){
+      const speed=(520+R()*260)*AU,len=(11+R()*12)*AU;
+      const y=(R()*AH+time*speed)%(AH+len)-len,x=((R()*(AW+60*AU)-time*60*AU)%(AW+60*AU)+AW+60*AU)%(AW+60*AU);
+      actx.moveTo(x,y);actx.lineTo(x-len*.18,y+len);
+    }
+    actx.stroke();
+  }
+  if(w.snow) for(let i=0;i<150;i++){
+    const speed=(24+R()*40)*AU,y=(R()*AH+time*speed)%AH,x=R()*AW+Math.sin(time+i)*9*AU;
+    disc(x,y,(1+R()*2.2)*AU,"rgba(255,255,255,.85)");
+  }
+  if(w.storm&&!reduced&&(t%6500)<130){actx.fillStyle="rgba(235,240,255,.28)";actx.fillRect(0,0,AW,AH)}
+}
+
+
+
+function drawArtsy(t){
+ if(state.look!=='artsy')return;
+ if(!AW)sizeArtsy();
+ var h=clampHour(state.hour),day=Math.floor(h/24),idx=Math.min(29,Math.max(0,Math.floor(h)));
+ var code=state.hourly?state.hourly.code[idx]:0;
+ var info=state.hourly?effectiveInfo(code,h%24,idx):{kind:'clear'};
+ var cloud=(state.hourly&&state.hourly.cloud&&state.hourly.cloud[idx]!=null)?state.hourly.cloud[idx]/100:(info.kind==='cloud'?.65:0);
+ var sr=(state.sunrises&&state.sunrises[day]!=null)?state.sunrises[day]:state.sunrise;
+ var ss=(state.sunsets&&state.sunsets[day]!=null)?state.sunsets[day]:state.sunset;
+ var smp={hour:h%24,rise:sr,set:ss,cloud:cloud*100,prob:0,code:code,c:20};
+ var w={rain:info.kind==='rain',snow:info.kind==='snow',storm:info.kind==='storm',fog:info.kind==='fog',
+   cloud:Math.max(cloud,(info.kind==='rain'||info.kind==='storm'||info.kind==='snow')?.85:0)};
+ AL=light(smp);agloom=clamp((w.cloud-.35)*1.1)*((w.rain||w.storm)?.1:.7);
+ ({positano:artsyPositano,mountain:artsyLake,city:artsyCity,beach:artsyBeach})[state.scene](smp,w,t||performance.now());
+ weatherOver(w,t||performance.now());
+}
+var artsyRaf=null,artsyLast=0;
+function artsyLoop(t){artsyRaf=requestAnimationFrame(artsyLoop);if(t-artsyLast<(reduced?1000:33))return;artsyLast=t;drawArtsy(t)}
+function startArtsy(){sizeArtsy();drawArtsy(performance.now());if(!artsyRaf)artsyRaf=requestAnimationFrame(artsyLoop)}
+function stopArtsy(){if(artsyRaf)cancelAnimationFrame(artsyRaf);artsyRaf=null}
+
+function render(){
+ var h=clampHour(state.hour);state.hour=h;var idx=Math.min(29,Math.max(0,Math.floor(h)));
+ var t=null,c=0;
+ if(state.hourly){t=state.hourly.temp[idx];c=state.hourly.code[idx]}
+ if(state.following&&state.current&&state.current.temp!==null&&state.current.temp!==undefined){t=state.current.temp;if(state.current.code!==null&&state.current.code!==undefined)c=state.current.code}
+ var info=state.hourly?effectiveInfo(c,h%24,idx):{key:'',kind:'clear'};
+ var tp=$('temp');tp.textContent=(t===null||t===undefined)?(T().chooseTemp||"Choose your city for today's weather"):Math.round(t)+'°'+(state.unit==='celsius'?'C':'F');tp.style.fontFamily=(t===null||t===undefined)?'inherit':'';tp.style.fontWeight=(t===null||t===undefined)?'600':'';tp.style.maxWidth=(t===null||t===undefined)?'46%':'';tp.style.textAlign=(t===null||t===undefined)?'right':'';tp.style.lineHeight=(t===null||t===undefined)?'1.25':'';tp.classList.toggle('loading',t===null||t===undefined);var cb=document.getElementById('chooseBelow');if(cb){cb.style.display=(t===null||t===undefined)?'block':'none';cb.textContent=T().chooseTemp||cb.textContent;}tp.style.visibility=(t===null||t===undefined)?'hidden':'visible';
+ var condTxt=state.hourly?(T().cond[info.key]||''): (state.weatherError?T().unavailable:(state.lat===null?T().chooseHint:T().looking));
+ if(state.hourly&&info.prob!==null&&info.prob!==undefined&&info.prob>=20&&(info.origKind==='rain'||info.origKind==='snow'||info.origKind==='storm'))condTxt+=' · '+(info.confirmed?T().chance:T().chanceRain).replace('{p}',Math.round(info.prob));
+ $('cond').textContent=condTxt;
+ $('clock').innerHTML=fmtClock(h);
+ if(state.look==='artsy'){$('arCity').textContent=cityHeading(state.name);$('arTemp').textContent=(t===null||t===undefined)?'':Math.round(t)+'°'+(state.unit==='celsius'?'C':'F');$('arCond').textContent=condTxt;$('arClock').innerHTML=fmtClock(h);drawArtsy(performance.now())}
+ var nb=$('nowBtn');if(nb){nb.classList.toggle('on',state.following);nb.setAttribute('aria-pressed',state.following?'true':'false');nb.textContent=state.following?T().now+' ●':T().now}
+ var bars=$('bars').querySelectorAll('i');
+ for(var i=0;i<bars.length;i++)bars[i].classList.toggle('sel',i===idx);
+ var lk=lightKey(h);
+ var cloudPct=(state.hourly&&state.hourly.cloud&&state.hourly.cloud[idx]!=null)?state.hourly.cloud[idx]:null;
+ if((info.kind==='rain'||info.kind==='storm')&&state.hourly){
+   var dark=(lk==='night')?'brightness(.46) saturate(.82)':(lk==='dusk'||lk==='dawn')?'brightness(.72)':'brightness(.88)';
+   if(info.kind==='storm')dark='brightness(.55) saturate(.8)';
+   show('rain',dark);setFx(info.kind,info.i||.7);$('dim').style.background='#3d4c63';$('dim').style.opacity=info.kind==='storm'?.18:0;
+ }else if(info.kind==='snow'&&state.hourly){
+   show(lk,'brightness(1.06) saturate(.72)');$('dim').style.background='#e8eef6';$('dim').style.opacity=.22;setFx('snow',info.i||.7);
+ }else if(info.kind==='fog'&&state.hourly){
+   show(lk,'brightness(1.02) saturate(.65)');$('dim').style.background='#dfe5ea';$('dim').style.opacity=.3;setFx('fog',.8);
+ }else{
+   show(lk);$('dim').style.background='#5b6b82';
+   var ci=cloudPct!==null?cloudPct/100:(info.kind==='cloud'?.65:0);
+   $('dim').style.opacity=state.hourly?Math.min(.24,ci*.26):0;
+   setFx(state.hourly&&ci>=.3?'cloud':null,Math.max(.35,ci));
+ }
+ if(info.kind!=='storm'){var _fl2=$('flash');if(_fl2)_fl2.style.opacity=0}
+ placeSky(h,info);
+ $('slider').value=h;
+ var hl=$('hourLab');if(hl){hl.textContent=fmtHour(h)+(t===null||t===undefined?'':' · '+Math.round(t)+'°'+(state.unit==='celsius'?'C':'F'));var _tl=hl.parentElement,_bars=$('bars'),_tw=_tl?_tl.clientWidth:0,_bw=_bars?_bars.clientWidth:0,_pad=_tl&&_bars?(_tw-_bw)/2:0,_half=hl.offsetWidth/2,_want=_pad+h/30*_bw;hl.style.left=(_tw&&_bw?Math.min(_tw-_half-6,Math.max(_half+6,_want)):_want)+'px'}
+ updateHourRead(h,t,info);
+ var mk=$('marker');if(mk){mk.style.left=Math.min(97,Math.max(3,h/30*100))+'%';var night=(lk==='night');mk.className='marker'+((info.kind==='rain'||info.kind==='storm')&&state.hourly?' rain':night?' moon':'');mk.textContent=night&&!((info.kind==='rain'||info.kind==='storm')&&state.hourly)?'☾':''}
+}
+var AC_I18N={
+ en:{low:'Tonight low {t} around {h}',rest:'Tonight: AC on till {h}, then open a window.',restNow:'Tonight: open a window. The AC can rest.',keep:'Tonight: keep the AC on.',cold:'Tonight: AC off, windows shut.',mild:'Tonight: AC low, or a window if you like it warm.',on:'AC on',lowFan:'AC low, or a fan',shut:'AC off, windows shut',humid:'AC off, but it is humid',open:'AC off, open a window',layer:'AC off, a light layer',heat:'AC off, you may want heat'},
+ es:{low:'Mínima {t} hacia las {h}',rest:'Esta noche: aire hasta las {h}, luego abre una ventana.',restNow:'Esta noche: abre una ventana. El aire puede descansar.',keep:'Esta noche: deja el aire encendido.',cold:'Noche fría: aire apagado, ventanas cerradas.',mild:'Noche templada: aire bajo, o ventanas si te gusta el calor.',on:'Aire encendido',lowFan:'Aire bajo, o un ventilador',shut:'Aire apagado, ventanas cerradas',humid:'Aire apagado, pero hay humedad',open:'Aire apagado, abre una ventana',layer:'Aire apagado, una capa ligera',heat:'Aire apagado, quizá quieras calefacción'},
+ fr:{low:'Minimum {t} vers {h}',rest:'Ce soir : clim jusqu’à {h}, puis ouvrez une fenêtre.',restNow:'Ce soir : ouvrez une fenêtre. La clim peut se reposer.',keep:'Ce soir : laissez la clim.',cold:'Nuit froide : clim éteinte, fenêtres fermées.',mild:'Nuit douce : clim faible, ou fenêtres si vous aimez la chaleur.',on:'Clim allumée',lowFan:'Clim basse, ou un ventilateur',shut:'Clim éteinte, fenêtres fermées',humid:'Clim éteinte, mais humide',open:'Clim éteinte, ouvrez une fenêtre',layer:'Clim éteinte, une couche légère',heat:'Clim éteinte, chauffage peut-être'},
+ de:{low:'Tiefstwert {t} gegen {h}',rest:'Heute Nacht: Klima bis {h}, dann Fenster auf.',restNow:'Heute Nacht: Fenster auf. Die Klima kann ruhen.',keep:'Heute Nacht: Klima an lassen.',cold:'Kalte Nacht: Klima aus, Fenster zu.',mild:'Milde Nacht: Klima niedrig, oder Fenster, wenn du es warm magst.',on:'Klima an',lowFan:'Klima niedrig, oder Ventilator',shut:'Klima aus, Fenster zu',humid:'Klima aus, aber feucht',open:'Klima aus, Fenster auf',layer:'Klima aus, leichte Schicht',heat:'Klima aus, vielleicht Heizung'},
+ it:{low:'Minima {t} verso le {h}',rest:'Stanotte: clima fino alle {h}, poi apri una finestra.',restNow:'Stanotte: apri una finestra. Il clima può riposare.',keep:'Stanotte: lascia il clima acceso.',cold:'Notte fredda: condizionatore spento, finestre chiuse.',mild:'Notte mite: condizionatore basso, o finestre se ti piace il caldo.',on:'Clima acceso',lowFan:'Clima basso, o un ventilatore',shut:'Clima spento, finestre chiuse',humid:'Clima spento, ma umido',open:'Clima spento, apri una finestra',layer:'Clima spento, uno strato leggero',heat:'Clima spento, forse riscaldamento'},
+ pt:{low:'Mínima {t} por volta das {h}',rest:'Esta noite: ar até às {h}, depois abra uma janela.',restNow:'Esta noite: abra uma janela. O ar pode descansar.',keep:'Esta noite: deixe o ar ligado.',cold:'Noite fria: ar desligado, janelas fechadas.',mild:'Noite amena: ar no mínimo, ou janelas se gosta de calor.',on:'Ar ligado',lowFan:'Ar baixo, ou uma ventoinha',shut:'Ar desligado, janelas fechadas',humid:'Ar desligado, mas húmido',open:'Ar desligado, abra uma janela',layer:'Ar desligado, uma camada leve',heat:'Ar desligado, talvez aquecimento'}};
+function updateHourRead(h,t,info){
+ var big=$('hrBig'),low=$('hrLow'),ac=$('hrAc'),hac=$('hrHourAc');if(!big)return;
+ var unit=state.unit==='celsius'?'°C':'°F',A=AC_I18N[LANG]||AC_I18N.en;
+ if(!state.hourly||t===null||t===undefined){big.textContent='';low.textContent='';ac.textContent='';if(hac)hac.textContent='';return}
+ big.textContent=fmtHour(h)+' · '+Math.round(t)+unit+(info&&T().cond[info.key]?' · '+T().cond[info.key]:'');
+ var start=Math.max(0,Math.ceil(state.sunset||18)),lo=null,loH=null,restH=null;
+ for(var i=start;i<30;i++){var v=state.hourly.temp[i];if(v===null||v===undefined)continue;
+  if(lo===null||v<lo){lo=v;loH=i}
+  var vF=state.unit==='celsius'?v*9/5+32:v;
+  if(restH===null&&vF<75)restH=i;}
+ if(lo===null){low.textContent='';ac.textContent='';return}
+ low.textContent=A.low.replace('{t}',Math.round(lo)+unit).replace('{h}',fmtHour(loH));
+ var loF=state.unit==='celsius'?lo*9/5+32:lo;
+ var wetNight=false;for(var w=start;w<30;w++){var wc=state.hourly.code[w],wp=state.hourly.prob?state.hourly.prob[w]:null;if(wc>=51&&(wp===null||wp>=50))wetNight=true}
+ var W={en:['Tonight: rain likely. Windows shut, AC off.','Tonight: rain likely. Windows shut, AC low.'],es:['Esta noche: probable lluvia. Ventanas cerradas, aire apagado.','Esta noche: probable lluvia. Ventanas cerradas, aire bajo.'],fr:['Ce soir : pluie probable. Fenêtres fermées, clim éteinte.','Ce soir : pluie probable. Fenêtres fermées, clim faible.'],de:['Heute Nacht: Regen wahrscheinlich. Fenster zu, Klima aus.','Heute Nacht: Regen wahrscheinlich. Fenster zu, Klima niedrig.'],it:['Stanotte: probabile pioggia. Finestre chiuse, clima spento.','Stanotte: probabile pioggia. Finestre chiuse, clima basso.'],pt:['Esta noite: provável chuva. Janelas fechadas, ar desligado.','Esta noite: provável chuva. Janelas fechadas, ar baixo.']}[LANG];
+ ac.textContent=wetNight&&loF>=55?W[loF>=68?1:0]:loF<55?A.cold:(loF>72&&loF<=76)?A.mild:(restH===null?A.keep:(restH<=Math.max(start,state.hour)?A.restNow:A.rest.replace('{h}',fmtHour(restH).replace(/^\D+(?=\d)/,''))));
+ if(hac){var idx2=Math.min(29,Math.max(0,Math.floor(h))),rh=(state.hourly.rh&&state.hourly.rh[idx2]!=null)?state.hourly.rh[idx2]:null;
+  var tF=state.unit==='celsius'?t*9/5+32:t,humid=rh!==null&&rh>=70,wet=info&&(info.kind==='rain'||info.kind==='storm'||info.kind==='snow');
+  var ha=(tF>=80||(tF>=76&&humid))?A.on:tF>=75?A.lowFan:tF>=62?(wet?A.shut:(humid&&tF>=70?A.humid:A.open)):tF>=55?A.layer:A.heat;
+  hac.textContent=state.following?'':fmtHour(h)+': '+ha+'.';}
+}
+function buildBars(){
+ var b=$('bars');b.querySelectorAll('i').forEach(function(e){e.remove()});
+ var temps=state.hourly?state.hourly.temp.slice(0,30):[];
+ var mn=Math.min.apply(null,temps.concat([0])),mx=Math.max.apply(null,temps.concat([1]));
+ for(var i=0;i<30;i++){var el=document.createElement('i');
+  var v=temps[i];el.style.height=(v===undefined?10:8+26*((v-mn)/Math.max(1,mx-mn)))+'px';
+  b.appendChild(el)}
+}
+function cityNowHour(){
+ try{
+  var parts=new Intl.DateTimeFormat('en-US',{timeZone:state.tz||undefined,hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date());
+  var hh=0,mm=0;parts.forEach(function(p){if(p.type==='hour')hh=+p.value%24;if(p.type==='minute')mm=+p.value});
+  return hh+mm/60;
+ }catch(e){var d=new Date();return d.getHours()+d.getMinutes()/60}
+}
+function parseHM(s){if(!s)return null;var t=s.split('T')[1]||s;var p=t.split(':');return(+p[0])+(+p[1])/60}
+function loadWeather(){
+ if(state.lat===null||state.fetching)return;
+ state.fetching=true;
+ var url='https://api.open-meteo.com/v1/forecast?latitude='+state.lat+'&longitude='+state.lon+
+ '&hourly=temperature_2m,relative_humidity_2m,weather_code,precipitation_probability,precipitation,cloud_cover&current=temperature_2m,relative_humidity_2m,weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=2&temperature_unit='+state.unit;
+ fetch(url).then(function(r){if(!r.ok)throw new Error('weather '+r.status);return r.json()}).then(function(d){if(!d.hourly||!d.hourly.temperature_2m||!d.hourly.weather_code)throw new Error('weather shape');
+  state.tz=d.timezone;
+  state.weatherError=false;state.lastFetch=Date.now();state.hourly={temp:d.hourly.temperature_2m,code:d.hourly.weather_code,prob:d.hourly.precipitation_probability,precip:d.hourly.precipitation,cloud:d.hourly.cloud_cover,rh:d.hourly.relative_humidity_2m};state.current=d.current?{temp:d.current.temperature_2m,code:d.current.weather_code}:null;$('retryBtn').style.display='none';
+  var sr=parseHM(d.daily&&d.daily.sunrise&&d.daily.sunrise[0]),ss=parseHM(d.daily&&d.daily.sunset&&d.daily.sunset[0]);
+  if(sr!==null)state.sunrise=sr;if(ss!==null)state.sunset=ss;
+  if(d.daily&&d.daily.sunrise)state.sunrises=d.daily.sunrise.map(parseHM);
+  if(d.daily&&d.daily.sunset)state.sunsets=d.daily.sunset.map(parseHM);
+  $('city').textContent=cityHeading(state.name);
+  buildBars();
+  if(state.following){state.hour=cityNowHour();state.target=state.hour}
+  render();
+ }).catch(function(){
+  /* A failed auto-refresh keeps the last good forecast on screen;
+     only a first load with nothing to show says unavailable. */
+  if(state.hourly){render();return}
+  state.weatherError=true;$('cond').textContent=T().unavailable;$('retryBtn').style.display='';buildBars();render();$('cond').textContent=T().unavailable;
+ }).then(function(){state.fetching=false});
+}
+function refreshWeather(force){
+ /* Weather auto-refreshes like the clock (Gary Dec 24): refetch the
+    forecast every 20 minutes, on Now, and when the page becomes
+    visible again, so a slider parked ahead at 1 AM always shows the
+    current forecast for that hour. Manual scrub position is kept;
+    Now-following stays at now. No manual reload ever needed. */
+ if(state.lat===null||state.fetching)return;
+ if(!force&&Date.now()-state.lastFetch<60000)return;
+ loadWeather();
+}
+setInterval(function(){if(!document.hidden)refreshWeather(false)},20*60*1000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshWeather(false)});
+addEventListener('pageshow',function(){refreshWeather(false)});
+function autoSceneHint(name,meta){
+ var n=(name||'').toLowerCase(),elev=meta&&meta.elevation!=null?meta.elevation:null,pop=meta&&meta.population?meta.population:0;
+ if(/positano|amalfi|sorrento|capri|ravello/.test(n))return{scene:'positano',hint:'Matched to your city: Positano coast — Amalfi coast. Tap any scene anytime.'};
+ if(/\bbeach\b|key west|\bplaya\b|\bcay\b/.test(n))return{scene:'beach',hint:'Matched to your city: Beach — the name says beach. Tap any scene anytime.'};
+ if(pop>=500000||(pop>=100000&&/^(new york( city)?|manhattan|brooklyn|chicago|boston|seattle|san francisco|miami|atlanta|pittsburgh|dubai|hong kong|singapore|toronto)$/.test(n))||/new york|manhattan|brooklyn|chicago|los angeles/.test(n))
+  return{scene:'city',hint:'Matched to your city: City skyline — a big city. Tap any scene anytime.'};
+ if(/lake|mount|alp|peak|tahoe|banff|aspen|zermatt|hallstatt|denver|boulder|bozeman|jackson/.test(n)||(elev!==null&&elev>=600))
+  return{scene:'mountain',hint:'Matched to your city: Mountain Lake'+(elev!==null&&elev>=600?' — high ground, about '+Math.round(elev)+' m':' — lake/mountain country')+'. Tap any scene anytime.'};
+ if(/beach|coast|hollywood|fort lauderdale|san diego|miami|honolulu|key west/.test(n))
+  return{scene:'beach',hint:'Matched to your city: Beach — near the sea. Tap any scene anytime.'};
+ return{scene:'positano',hint:'Matched to your city: Positano coast — our favorite coast. Tap City, Beach or Mountain Lake anytime.',checkSea:true};
+}
+function nearSeaCheck(name,lat,lon,meta){
+ /* Perplexity ring: real ground heights around the city; 0 m is sea */
+ var la=[],lo=[];
+ [6,13].forEach(function(km){for(var i=0;i<12;i++){var a=i*Math.PI/6;
+  la.push((lat+Math.cos(a)*km/111).toFixed(4));
+  lo.push((lon+Math.sin(a)*km/(111*Math.max(.2,Math.cos(lat*Math.PI/180)))).toFixed(4));}});
+ fetch('https://api.open-meteo.com/v1/elevation?latitude='+la.join(',')+'&longitude='+lo.join(','))
+ .then(function(r){return r.json()}).then(function(j){
+  if(state.name!==name||state.manualScene)return;
+  var sea=(j.elevation||[]).filter(function(x){return x<=0}).length>=2;
+  if(!sea)return;
+  var med=lat>35&&lat<44.5&&lon>-6&&lon<36;
+  state.scene=med?'positano':'beach';
+  try{localStorage.setItem('weatherWindowScene',state.scene)}catch(e){}
+  markScenes();
+  var sh=$('sceneHint');if(sh)sh.textContent='Matched to your city: '+SCENE_NAMES[state.scene]+(med?' — Mediterranean coast.':' — near the sea.')+' Tap any scene anytime.';
+  render();
+ }).catch(function(){});
+}
+function setCity(name,lat,lon,save,meta){
+ var auto=autoSceneHint(name,meta);state.lastMeta=meta||null;
+ if(auto.scene&&!QS.get('scene')){state.manualScene=false;state.scene=auto.scene;try{localStorage.setItem('weatherWindowScene',state.scene)}catch(e){}markScenes();if(auto.checkSea)nearSeaCheck(name,lat,lon,meta)}
+ var sh=$('sceneHint');if(sh)sh.textContent=auto.hint;
+ state.name=name;state.lat=lat;state.lon=lon;state.following=true;state.hourly=null;state.current=null;state.unit=tempUnit();state.weatherError=false;$('city').textContent=cityHeading(name);$('cond').textContent=T().looking;$('retryBtn').style.display='none';buildBars();render();$('cond').textContent=T().looking;
+ if(save){try{localStorage.setItem('weatherWindowCity',JSON.stringify({name:name,lat:lat,lon:lon}))}catch(e){}}
+ $('search').classList.remove('show');loadWeather();
+}
+function openSearch(focus){$('search').classList.add('show');if(focus!==false)$('q').focus()}
+$('cityBtn').addEventListener('click',openSearch);
+$('locBtn').addEventListener('click',function(){
+ if(!navigator.geolocation){openSearch(false);return}
+ $('cond').textContent=T().looking;
+ navigator.geolocation.getCurrentPosition(function(pos){
+  var lat=pos.coords.latitude,lon=pos.coords.longitude;
+  fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude='+lat+'&longitude='+lon+'&localityLanguage=en')
+  .then(function(r){return r.json()})
+  .then(function(d){setCity(d.city||d.locality||'Your City',lat,lon,true)})
+  .catch(function(){setCity('Your City',lat,lon,true)});
+ },function(){openSearch(false);$('cond').textContent=T().chooseHint;},
+ {timeout:8000,maximumAge:600000});
+});
+function findCity(){
+ var q=$('q').value.trim();if(!q)return;
+ fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=6&language='+LANG+'&format=json')
+ .then(function(r){return r.json()}).then(function(d){
+  var res=$('results');res.innerHTML='';
+  (d.results||[]).forEach(function(r){
+   var b=document.createElement('button');b.type='button';
+   b.textContent=r.name+(r.admin1?', '+r.admin1:'')+(r.country?', '+r.country:'');
+   b.addEventListener('click',function(){setCity(r.name,r.latitude,r.longitude,true,r)});
+   res.appendChild(b);
+  });
+  if(!d.results||!d.results.length)res.textContent=T().noCity;
+  try{res.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){res.scrollIntoView()}
+ }).catch(function(){var res=$('results');res.textContent=T().shy;try{res.scrollIntoView({block:'nearest'})}catch(e){}});
+}
+$('go').addEventListener('click',findCity);
+$('q').addEventListener('keydown',function(e){if(e.key==='Enter')findCity()});
+var _qT=null;$('q').addEventListener('input',function(){clearTimeout(_qT);if($('q').value.trim().length>=2)_qT=setTimeout(findCity,450)});
+$('retryBtn').addEventListener('click',function(){$('cond').textContent=T().looking;loadWeather()});
+$('scenePositano').addEventListener('click',function(){setScene('positano')});
+$('sceneCity').addEventListener('click',function(){setScene('city')});
+$('sceneBeach').addEventListener('click',function(){setScene('beach')});
+$('sceneMountain').addEventListener('click',function(){setScene('mountain')});
+$('sceneAuto').addEventListener('click',function(){state.manualScene=false;if(state.name){var a=autoSceneHint(state.name,state.lastMeta);setScene(a.scene,false);state.manualScene=false;markScenes();var sh=$('sceneHint');if(sh)sh.textContent=a.hint;if(a.checkSea&&state.lat!==null)nearSeaCheck(state.name,state.lat,state.lon,state.lastMeta)}});
+$('nowBtn').addEventListener('click',function(){state.following=true;springTo(cityNowHour());refreshWeather(true)});
+$('slider').addEventListener('input',function(e){state.following=false;springTo(+e.target.value)});
+var barsDrag=null;
+function barsHour(e){var r=$('bars').getBoundingClientRect();if(!r.width)return;state.following=false;var h=clampHour((e.clientX-r.left)/r.width*30);state.hour=h;state.target=h;render()}
+$('bars').addEventListener('pointerdown',function(e){e.stopPropagation();e.preventDefault();barsDrag=e.pointerId;try{$('bars').setPointerCapture(e.pointerId)}catch(err){}barsHour(e)});
+$('bars').addEventListener('pointermove',function(e){if(barsDrag!==e.pointerId)return;e.stopPropagation();e.preventDefault();barsHour(e)});
+function barsUp(e){if(barsDrag!==e.pointerId)return;e.stopPropagation();barsDrag=null;window.__wwSuppressClickUntil=Date.now()+500;try{$('bars').releasePointerCapture(e.pointerId)}catch(err){}}
+$('bars').addEventListener('pointerup',barsUp);
+$('bars').addEventListener('pointercancel',barsUp);
+$('bars').addEventListener('click',function(e){e.stopPropagation();e.preventDefault()});
+var drag=null;
+var stage=$('stage');
+/* Tap picture = full size, tap again = back (Gary Dec 23). A sideways
+   drag scrubs the day and must never toggle: movement past 8px marks
+   the gesture a drag and suppresses the click that follows it. Taps on
+   the hourly-bars strip at the picture's bottom never toggle either;
+   slider and scene pills live outside the stage, so they never toggle. */
+var fullPushed=false;
+function setFull(on,fromPop){
+ if(!on&&fullPushed&&!fromPop){fullPushed=false;try{history.back();return}catch(e){}}
+ if(on&&!document.body.classList.contains('full')&&!fullPushed){try{history.pushState({wwFull:1},'');fullPushed=true}catch(e){}}
+ document.body.classList.toggle('full',on);
+ stage.setAttribute('aria-label','Living '+(state.look==='artsy'?'artsy':'pixel')+' window over '+SCENE_NAMES[state.scene]+'. Drag sideways to travel through the day. Tap the picture to '+(on?'shrink it back':'make it full size')+'.');
+ sizeFx();render();
+ if(on&&document.documentElement.requestFullscreen&&!document.fullscreenElement){
+  var p=document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(function(){});
+ }else if(!on&&document.fullscreenElement&&document.exitFullscreen){
+  var q=document.exitFullscreen();if(q&&q.catch)q.catch(function(){});
+ }
+}
+function toggleFull(){if(document.body.classList.contains('full'))setSize(prevSize);else{prevSize=document.body.classList.contains('widget')?'widget':'normal';setFull(true)}}
+addEventListener('popstate',function(){if(document.body.classList.contains('full')){fullPushed=false;setFull(false,true);markSizes()}});
+document.addEventListener('fullscreenchange',function(){
+ /* Esc out of native fullscreen also un-sizes the window. */
+ if(!document.fullscreenElement&&document.body.classList.contains('full')&&window.__wwNativeFull){window.__wwNativeFull=false;document.body.classList.remove('full');sizeFx();render();if(window.__wwMarkSizes)window.__wwMarkSizes();if(fullPushed){fullPushed=false;try{history.back()}catch(e){}}}
+ if(document.fullscreenElement)window.__wwNativeFull=true;
+});
+/* Sizes (Gary Dec 24): Widget | Normal | Full screen below the
+   picture. Widget/normal remembered on device; full screen is a
+   visit, Back returns to whichever size you came from. */
+var prevSize='normal';
+try{localStorage.removeItem('weatherWindowSize')}catch(e){} /* no size buttons: WIDGET pops out, click window = full */
+function markSizes(){
+ /* Gary Dec 24: no Normal / Full screen buttons — clicking the window
+    is full screen, Back button returns. Only a Small toggle in-page. */
+ /* one WIDGET button only; no size buttons at all */
+}
+function setSize(size){
+ if(size==='full'){prevSize=document.body.classList.contains('widget')?'widget':'normal';setFull(true)}
+ else{
+  if(document.body.classList.contains('full'))setFull(false);
+  document.body.classList.toggle('widget',size==='widget');
+  try{localStorage.setItem('weatherWindowSize',size)}catch(e){}
+  sizeFx();render();
+ }
+ markSizes();
+}
+var _setFull=setFull;
+setFull=function(on){_setFull(on);markSizes()};
+markSizes();window.__wwMarkSizes=markSizes;
+$('shrinkBtn').addEventListener('click',function(){setSize(prevSize)});
+document.addEventListener('keydown',function(e){
+ if(e.key==='Escape'&&document.body.classList.contains('full'))setSize(prevSize);
+});
+/* Picture drag = slider (Gary Dec 24): sliding a finger ON the
+   painting moves the hours exactly like the slider underneath.
+   touch-action:none + pointer capture so the phone browser can
+   never steal the gesture for page scroll (the v13 pan-y bug:
+   drag on picture did nothing on Gary's iPhone). Full stage width
+   of travel = the full 30 hours, hour set directly (no spring lag)
+   so the slider thumb underneath tracks the finger 1:1.
+   A clean tap (small movement, short time) still toggles full
+   screen; any real drag suppresses the tap. */
+stage.addEventListener('pointerdown',function(e){
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,h:state.hour,moved:false,t:Date.now()};
+ try{stage.setPointerCapture(e.pointerId)}catch(err){}
+});
+stage.addEventListener('pointermove',function(e){
+ if(!drag||e.pointerId!==drag.id)return;
+ var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(Math.abs(dx)>6&&Math.abs(dx)>Math.abs(dy)*0.6)drag.moved=true;
+ if(drag.moved){
+  e.preventDefault();
+  var r=stage.getBoundingClientRect();
+  var per=r.width?30/r.width:1/13;
+  state.following=false;
+  var h=clampHour(drag.h+dx*per);
+  state.hour=h;state.target=h;render();
+ }
+});
+function stageUp(e){
+ if(!drag||e.pointerId!==drag.id)return;
+ var wasDrag=drag.moved,dt=Date.now()-drag.t;drag=null;
+ window.__wwSuppressClickUntil=Date.now()+500;
+ try{stage.releasePointerCapture(e.pointerId)}catch(err){}
+ if(wasDrag||dt>600)return; /* drag or long-press: never toggle */
+ var r=stage.getBoundingClientRect();
+ if(POPOUT&&!matchMedia('(max-width:640px) and (orientation:portrait)').matches)return; /* desktop pop-out: drag scrubs, tap does nothing; phone app/pop-out: tap = full */
+ if(e.clientY>r.bottom-96)return; /* hourly bars strip: no toggle */
+ toggleFull();
+}
+stage.addEventListener('pointerup',stageUp);
+stage.addEventListener('pointercancel',function(e){if(drag&&e.pointerId===drag.id)drag=null;window.__wwSuppressClickUntil=Date.now()+500});
+stage.addEventListener('click',function(e){e.preventDefault();e.stopPropagation()});
+/* No pointerleave handler: on touch it fires after pointerup, before
+   click, and would mark a clean tap as a drag. */
+/* Movable clock (Gary Dec 24): drag the clock itself anywhere on the
+   picture. Position stored as % of stage so it carries across normal,
+   full screen and pop-out; double-tap/double-click resets bottom-left.
+   Clock gestures never scrub the day or toggle full screen. */
+var clockEl=$('clock'),clockPos=null;
+try{var _cp=JSON.parse(localStorage.getItem('weatherWindowClockPos')||'null');if(_cp&&isFinite(_cp.x)&&isFinite(_cp.y))clockPos=_cp}catch(e){}
+function applyClockPos(){
+ if(!clockPos){clockEl.style.left='';clockEl.style.top='';clockEl.style.bottom='';return}
+ var r=stage.getBoundingClientRect(),cw=clockEl.offsetWidth,ch=clockEl.offsetHeight;
+ var x=Math.min(Math.max(0,clockPos.x/100*r.width),Math.max(0,r.width-cw));
+ var y=Math.min(Math.max(0,clockPos.y/100*r.height),Math.max(0,r.height-ch));
+ clockEl.style.left=x+'px';clockEl.style.top=y+'px';clockEl.style.bottom='auto';
+}
+function resetClockPos(){clockPos=null;try{localStorage.removeItem('weatherWindowClockPos')}catch(e){}applyClockPos()}
+var clockDrag=null,lastClockTap=0;
+clockEl.addEventListener('pointerdown',function(e){
+ e.stopPropagation();e.preventDefault();
+ var r=stage.getBoundingClientRect(),cr=clockEl.getBoundingClientRect();
+ clockDrag={dx:e.clientX-cr.left,dy:e.clientY-cr.top,moved:false,sx:e.clientX,sy:e.clientY};
+ try{clockEl.setPointerCapture(e.pointerId)}catch(err){}
+});
+clockEl.addEventListener('pointermove',function(e){
+ if(!clockDrag)return;e.stopPropagation();
+ if(Math.abs(e.clientX-clockDrag.sx)>5||Math.abs(e.clientY-clockDrag.sy)>5)clockDrag.moved=true;
+ if(!clockDrag.moved)return;
+ var r=stage.getBoundingClientRect();
+ var x=Math.min(Math.max(0,e.clientX-r.left-clockDrag.dx),Math.max(0,r.width-clockEl.offsetWidth));
+ var y=Math.min(Math.max(0,e.clientY-r.top-clockDrag.dy),Math.max(0,r.height-clockEl.offsetHeight));
+ clockPos={x:r.width?x/r.width*100:0,y:r.height?y/r.height*100:0};
+ applyClockPos();
+});
+function clockUp(e){
+ if(!clockDrag)return;e.stopPropagation();window.__wwSuppressClickUntil=Date.now()+450;
+ try{clockEl.releasePointerCapture(e.pointerId)}catch(err){}
+ var wasMoved=clockDrag.moved;clockDrag=null;
+ if(wasMoved){try{localStorage.setItem('weatherWindowClockPos',JSON.stringify(clockPos))}catch(err){}return}
+ var now=Date.now();
+ if(now-lastClockTap<400){lastClockTap=0;resetClockPos()}else lastClockTap=now;
+}
+clockEl.addEventListener('pointerup',clockUp);
+clockEl.addEventListener('pointercancel',function(e){e.stopPropagation();clockDrag=null;try{clockEl.releasePointerCapture(e.pointerId)}catch(err){}});
+clockEl.addEventListener('click',function(e){e.stopPropagation()});
+clockEl.addEventListener('dblclick',function(e){e.stopPropagation();resetClockPos()});
+addEventListener('resize',applyClockPos);
+applyClockPos();
+/* Auto-update (Gary Dec 23): at Now (default on load) the clock,
+   temperature, condition and painting advance every minute to the
+   city's local time, crossing the hour included. A manual scrub
+   stops following and stays where the visitor put it; tapping Now
+   resumes. Check every 5s, re-render only when the minute changes. */
+var lastNowMinute=null;
+setInterval(function(){
+ if(!state.following){lastNowMinute=null;return}
+ var h=cityNowHour(),m=Math.floor(h*60);
+ if(m!==lastNowMinute){lastNowMinute=m;state.hour=h;state.target=h;render()}
+},5000);
+var springRaf=null;
+function springTo(t){t=clampHour(t);state.target=t;
+ if(reduced){state.hour=t;render();return}
+ if(springRaf)return;
+ var vel=0,last=performance.now();
+ function step(now){var dt=Math.min(50,now-last);last=now;
+  var k=0.012,c=0.22; /* critically-damped-ish spring, printed-animation feel */
+  vel+=(state.target-state.hour)*k*dt-vel*c*(dt/16);
+  state.hour=clampHour(state.hour+vel*(dt/16));
+  if(Math.abs(state.target-state.hour)<0.01&&Math.abs(vel)<0.01){state.hour=state.target;render();springRaf=null;return}
+  render();springRaf=requestAnimationFrame(step)}
+ springRaf=requestAnimationFrame(step)}
+/* Pop out widget (Gary Dec 24, like the portable watchlist): the small
+   window pops OUT of the page. Chrome desktop: Document Picture-in-
+   Picture, always on top. Elsewhere: small popup window. Phone: new
+   tab. All open this same page ?popout=1 carrying city, scene, hour
+   and Now-following, so the little window tells the same truth. */
+function popoutURL(){
+ var q=new URLSearchParams();
+ q.set('popout','1');q.set('widget','1');q.set('scene',state.scene);q.set('look',state.look);q.set('lang',LANG);
+ q.set('hour',state.hour.toFixed(2));q.set('following',state.following?'1':'0');
+ if(state.name&&state.lat!==null){q.set('city',state.name);q.set('lat',state.lat);q.set('lon',state.lon)}
+ return location.pathname+'?'+q.toString();
+}
+function popOut(){
+ var url=popoutURL();
+ if(window.documentPictureInPicture&&documentPictureInPicture.requestWindow){
+  documentPictureInPicture.requestWindow({width:380,height:360}).then(function(pip){
+   pip.document.title='Living Weather Window';
+   pip.document.body.style.cssText='margin:0;padding:0;overflow:hidden;background:#f7efe0';
+   var f=pip.document.createElement('iframe');
+   f.src=new URL(url,location.href).href;
+   f.style.cssText='border:0;width:100vw;height:100vh;display:block';
+   f.title='Living Weather Window widget';
+   pip.document.body.appendChild(f);
+  }).catch(function(){window.open(url,'wwpop','width=380,height=360,popup=yes,resizable=yes,scrollbars=no')});
+ }else{
+  window.open(url,'wwpop','width=380,height=360,popup=yes,resizable=yes,scrollbars=no');
+ }
+}
+$('popBtn').addEventListener('click',popOut);
+/* boot */
+(function(){var pre=['morning','noon','golden','dusk','rain'];var load=function(){['positano','mountain'].forEach(function(sc){pre.forEach(function(k){var i=new Image();i.src=(sc==='mountain'?'mountain-':'')+k+'.webp?v=wwscene1223'})})};if('requestIdleCallback' in window)requestIdleCallback(load,{timeout:2500});else setTimeout(load,1200)})();
+/* Phone home-screen widget (Gary Dec 24): installable PWA.
+   Home-screen icon opens ?popout=1 standalone — small window,
+   time/temp/slider. iPhone: Share > Add to Home Screen hint.
+   Android: real install prompt button when Chrome offers it.
+   Hidden when already installed/standalone, in pop-out, on desktop. */
+(function(){
+ if('serviceWorker' in navigator){window.addEventListener('load',function(){Promise.resolve('sw.js').catch(function(){})})}
+ var hint=$('installHint'),btn=$('installBtn');if(!hint||POPOUT)return;
+ var standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ if(standalone)return;
+ var ua=navigator.userAgent||'';
+ var isIOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+ var isPhone=matchMedia('(max-width: 820px)').matches||isIOS;
+ if(!isPhone)return;
+ var deferred=null;
+ window.addEventListener('beforeinstallprompt',function(e){
+  if(isIOS)return; /* Safari: Share > Add to Home Screen hint stays */
+  e.preventDefault();deferred=e;
+  if(btn)btn.style.display='inline-block';
+  var tx=$('installText');if(tx)tx.textContent='';
+  hint.classList.add('show');
+ });
+ if(btn)btn.addEventListener('click',function(){
+  if(!deferred)return;
+  deferred.prompt();
+  deferred.userChoice.then(function(){deferred=null;hint.classList.remove('show')}).catch(function(){});
+ });
+ window.addEventListener('appinstalled',function(){hint.classList.remove('show')});
+ if(isIOS)hint.classList.add('show');
+})();
+/* Share free (Gary Dec 24): native share sheet, copy-link fallback.
+   Free window traffic — no prices or personalize on this piece. */
+$('shareBtn').addEventListener('click',function(){
+ var _q=new URLSearchParams();_q.set('scene',state.scene);_q.set('look',state.look);_q.set('lang',LANG);var url='https://geemondc.github.io/weather-window/?'+_q.toString();
+ var data={title:T().title,text:T().shareText||T().title,url:url};
+ if(navigator.share){navigator.share(data).catch(function(){})}
+ else if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(url).then(function(){var b=$('shareBtn');b.textContent=T().copied;setTimeout(function(){b.textContent=T().share},2200)}).catch(function(){window.prompt('Copy this link:',url)});
+ }else window.prompt('Copy this link:',url);
+});
+$('langSel').addEventListener('change',function(e){LANG=I18N[e.target.value]?e.target.value:'en';try{localStorage.setItem('weatherWindowLang',LANG)}catch(err){}applyLang();var u=tempUnit();if(u!==state.unit){state.unit=u;if(state.lat!==null)loadWeather()}render()});
+applyLang();
+setLook(state.look);
+setScene(state.scene,false);markScenes();
+buildBars();state.hour=cityNowHour();state.target=state.hour;render();
+var saved=null;try{saved=JSON.parse(localStorage.getItem('weatherWindowCity')||'null')}catch(e){}
+var qCity=QS.get('city'),qLat=parseFloat(QS.get('lat')),qLon=parseFloat(QS.get('lon'));
+if(qCity&&isFinite(qLat)&&isFinite(qLon)){
+ setCity(qCity,qLat,qLon,false);
+ if(QS.get('following')==='0'){state.following=false;var qh=parseFloat(QS.get('hour'));if(isFinite(qh)){state.hour=clampHour(qh);state.target=state.hour}render()}
+}
+else if(saved&&saved.name){setCity(saved.name,saved.lat,saved.lon,false);
+ if(QS.get('following')==='0'){state.following=false;var qh2=parseFloat(QS.get('hour'));if(isFinite(qh2)){state.hour=clampHour(qh2);state.target=state.hour}render()}
+}
+else{setCity('Hollywood',26.0112,-80.1495,false,{population:140000,elevation:3})}
+markSizes();sizeFx();render();
+window.__weatherWindow={state:state,placeSky:placeSky,getSkyPos:function(){return skyPos},getClockPos:function(){return clockPos},resetClockPos:resetClockPos,applyClockPos:applyClockPos,setCity:setCity,setScene:setScene,setLook:setLook,setSize:setSize,render:render,refreshWeather:refreshWeather,loadWeather:loadWeather,popOut:popOut,popoutURL:popoutURL,POPOUT:POPOUT,getLang:function(){return LANG},setLang:function(l){if(I18N[l]){LANG=l;applyLang();render()}}};
+})();
+</script><!-- v10 portrait phone (tall stage fills phone height, focal cover crop, clock wraps inside never clipped, WIDGET small on phone, pop-out portrait tall, main page all options); v9: installable PWA home-screen widget (manifest standalone opens main page ./ with all options (not popout), icons, service worker, Add to Home Screen hint phone-only); v8: bigger movable clock (drag anywhere, double-tap resets, remembered), no language picker in pop-out; v7 pop out widget (Document PiP always-on-top / popup / ?popout=1 pin) carrying city+scene+hour; Widget | Normal | Full screen sizes, remembered; on-screen clock date/day/time on the picture; tap picture full size / Back to normal size button; scenes Positano + Mountain Lake; rain only when report says so (prob>=50); v11 slider past midnight into tomorrow morning (forecast_days=2, 0-29.99h, 30 bars, Fri 1 AM label, tomorrow date/clock, rain prob>=50, weather auto-refresh 20min/Now/visibility; retrigger Pages v11; v12 phone app/pop-out shows ALL main options portrait (WIDGET/Choose/Share/language/ecosystem, no install hint), clock two clean lines date then time no AM orphan, duplicate hour label removed, manifest start/id ?v=wwapp1224, SW cache v12; v13 Perplexity audit (no-city hint+city box open, search above Sit in + results scroll, Now current temp, rain chance label prob>=50 picture, slider under picture labeled + bars tappable, Tomorrow mark, fullscreen Back popstate, Safari share-icon install wording, phone WIDGET portrait honest, share scene link, es-US/Celsius non-US, fullscreen hides language, See more free windows, Emerald free card footer, preload current-hour painting); v14 picture-drag fix (touch-action:none + pointer capture, drag ON painting scrubs hours 1:1 with slider underneath, bars drag-scrub, clean tap still full screen, drag never toggles); v15 sun/moon arc (Gary liked Perplexity rise/fall: sun travels city sunrise->sunset, moon sunset->next sunrise, tied to slider hour incl. tomorrow morning, calm .45s glide, fades at horizon and in rain/cloud, no words/arc line, paintings unchanged, SW cache v15); v23 widget one-screen no-scroll + on-photo timeline scroller restored v7/v8 form; v22 widget/scroller revert to v7/v8 ease (380x360 pop-out, overlay/clock/bars on picture in widget, native slider) keeping scenery/AC/free/privacy/full/OG; v21 sell-first merge (Perplexity stranger audit: free/share line under picture, Not-in-Hollywood pick-city, real full screen picture-only, share carries no city/location, simple Tonight AC + hour line only while sliding, clear-night by sunrise/sunset, OG card, city-painting honesty); v20 v4 cold/mild tonight AC bands (low<55F cold windows shut, 73-76F mild, all languages; rest-after timing kept cool); v19 judge merge words below; v18 merged Pixel+Artsy City/Beach/Lake/Positano auto/manual, hourly AC + tonight-low Gary rule, words below Artsy; v16 hourly temp big on dial + tonight low/AC readout under slider, snow/fog/storm/cloud overlays by code+prob>=50 (storm lightning, drifting clouds by cloud cover), city auto-scenery hint Positano coast vs Mountain Lake, SW cache v16 --><script>(function(){var q=function(i){return document.getElementById(i)};
+ if(document.body.classList.contains('widgetpop')){var st=q('stage');['.overlay','#clock','.timeline'].forEach(function(sel){var el=document.querySelector(sel);if(el&&el.parentNode!==st)st.appendChild(el)});}
+ q('myCity').onclick=function(){q('cityBtn').click();q('search').scrollIntoView({block:'center'});q('q').focus()};
+ setInterval(function(){var chosen=false;try{chosen=!!localStorage.getItem('weatherWindowCity')||new URLSearchParams(location.search).has('city')}catch(e){}
+  q('myCity').hidden=chosen||!/HOLLYWOOD/i.test(q('city').textContent)},500);
+})();</script>
+<style id="ww-one">
+/* v27 test: one screen, nothing moved off the window */
+body:not(.widgetpop):not(.full){height:100svh;height:100dvh;min-height:0;display:flex;flex-direction:column}
+body:not(.widgetpop):not(.full) .card{flex:1 1 0;min-height:290px;margin-top:0;display:block}
+body:not(.widgetpop):not(.full) .stage{height:100%!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important}
+body:not(.widgetpop) .bar{flex:0 0 auto;padding:2px 8px 0}
+body:not(.widgetpop) .screenclock{bottom:112px}
+body:not(.widgetpop) .sliderLab,body:not(.widgetpop) .hr-big,body:not(.widgetpop) .sceneHint,body:not(.widgetpop) .title,body:not(.widgetpop) .sub,body:not(.widgetpop) .poprow,body:not(.widgetpop) #chooseBelow{display:none!important}
+body:not(.widgetpop) .sliderWrap{margin:0}
+body:not(.widgetpop) input[type=range]{height:28px;margin:0}
+body:not(.widgetpop) .hourRead{min-height:44px;display:flex;flex-direction:column;justify-content:center;margin:0 auto}
+body:not(.widgetpop) .hourRead .hr-low{font-size:14px}
+body:not(.widgetpop) .hourRead .hr-ac{font-size:15px;line-height:1.25}
+body:not(.widgetpop) .hourRead:has(#hrHourAc:not(:empty)) .hr-low{display:none}
+body:not(.widgetpop) .hourRead .hr-ac:empty{display:none}
+body:not(.widgetpop) .scenes{margin-top:4px;gap:5px}
+body:not(.widgetpop) button.sceneBtn{font-size:14px;padding:6px 11px}
+body:not(.widgetpop) button.sceneBtn{opacity:1!important}
+body:not(.widgetpop) button.sceneBtn:not(.on):not(.active):not([aria-pressed=true]){color:#4a3816!important;border-color:#a98a3f!important}
+body:not(.widgetpop) .scenes .lab{display:none}
+body:not(.widgetpop) .controls{margin:6px 0 0;gap:5px}
+body:not(.widgetpop) .controls button,body:not(.widgetpop) .controls select{font-size:13.5px;padding:6px 11px;margin:0;border-radius:999px}
+body:not(.widgetpop) #shareBtn{background:#6b5320;color:#fff8ea;border-color:#6b5320;font-weight:700}
+body:not(.widgetpop) #popBtn{font-size:13.5px}
+body:not(.widgetpop) #myCity:not([hidden])~#cityBtn{display:none}
+body:not(.widgetpop) #myCity{border:2px solid #6b5320;font-weight:700}
+body:not(.widgetpop) .foot{padding:5px 8px 7px;font-size:11px;line-height:1.5}
+body:not(.widgetpop) .foot .brand,body:not(.widgetpop) .foot>div:not(.links):last-child{display:none}
+body:not(.widgetpop) .foot #langSel{font-size:12px!important;padding:2px 6px!important;margin:0 6px 0 0!important;width:auto!important;min-height:0!important;height:auto!important;border-radius:999px}
+body:not(.widgetpop) .foot>div{display:inline}
+body:not(.widgetpop) .foot .links{display:flex!important;gap:16px;justify-content:center;flex-wrap:wrap;margin-bottom:3px}
+body:not(.widgetpop) .foot a#returnLink,body:not(.widgetpop) .foot a#emeraldLink{font-size:13px}
+body.full .foot{display:none!important}
+.installHint.show{display:none}
+.installHint.show.open{display:block;position:fixed;left:10px;right:10px;bottom:10px;max-width:none;z-index:45;background:#fffdf6;color:#3b2f23;border:2px solid #d9b96a;border-radius:14px;padding:14px;font-size:15px}
+#installLink{display:none;background:none;border:0;padding:0;margin:0;font:inherit;color:#6b5320;text-decoration:underline}
+.search.show{position:fixed;top:0;left:0;right:0;max-height:70svh;overflow-y:auto;z-index:40;background:#f7efe0;padding:14px 10px;box-shadow:0 8px 30px rgba(0,0,0,.35);margin:0;align-content:flex-start}
+#closeSearch{padding:8px 14px;flex:0 0 auto}
+.search.show{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.search.show input{flex:1 1 0!important;min-width:0!important;width:auto!important;margin:0}
+.search.show #results{flex:1 0 100%;order:9}
+body:not(.widgetpop) .longname{font-size:13px!important;letter-spacing:0!important}
+#wwToast{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:50;background:#3b2f23;color:#fff8ea;border-radius:999px;padding:8px 16px;font-size:14px;white-space:nowrap;display:none}
+@media(max-width:360px){body:not(.widgetpop) .ov-city{font-size:15px;letter-spacing:.04em}body:not(.widgetpop) .ov-left{max-width:58%}body:not(.widgetpop) .ov-temp:not(.loading){font-size:54px}
+ body:not(.widgetpop) button.sceneBtn{font-size:12.5px;padding:5px 7px}body:not(.widgetpop) .controls button,body:not(.widgetpop) .controls select{font-size:12.5px;padding:5px 8px}}
+@media(max-height:500px){body:not(.widgetpop) .foot .brand{display:none}body:not(.widgetpop):not(.full) .card{min-height:220px}}
+@media(max-width:400px){body:not(.widgetpop) button.sceneBtn{font-size:13px;padding:5px 9px}body:not(.widgetpop) .controls button{font-size:13px;padding:6px 9px}
+ body:not(.widgetpop) .foot a#returnLink,body:not(.widgetpop) .foot a#emeraldLink{font-size:12px}}
+@media(max-width:360px){body:not(.widgetpop) button.sceneBtn{font-size:12px;padding:5px 6px}body:not(.widgetpop) .scenes{gap:3px}body:not(.widgetpop) .controls button{font-size:12px;padding:5px 7px}}
+@media(max-height:700px) and (orientation:portrait){
+ body:not(.widgetpop):not(.full) .card{min-height:200px}
+ body:not(.widgetpop) .screenclock{bottom:96px;font-size:15px;line-height:1.2}
+ body:not(.widgetpop) .screenclock .ck-date,body:not(.widgetpop) .screenclock .ck-time{display:inline;font-size:15px}
+ body:not(.widgetpop) .screenclock .ck-sep{display:inline}
+ body:not(.widgetpop) .timeline{padding-top:16px}
+ body:not(.widgetpop) .bars{height:30px;margin-top:6px}
+ body:not(.widgetpop) .marker{bottom:18px}
+ body:not(.widgetpop) .hourlab{bottom:60px;font-size:15px}
+ body:not(.widgetpop) .scenes{flex-wrap:wrap;gap:3px}
+ body:not(.widgetpop) button.sceneBtn{white-space:nowrap;flex:0 0 auto}
+ body:not(.widgetpop) .hourRead{min-height:38px}
+ body:not(.widgetpop) .hourRead .hr-low{font-size:13px}body:not(.widgetpop) .hourRead .hr-ac{font-size:13.5px}
+ body:not(.widgetpop) .foot{font-size:10px;line-height:1.35;padding:3px 6px 4px}
+ body:not(.widgetpop) .foot .links{gap:2px 12px;margin-bottom:1px}
+ body:not(.widgetpop) .foot a#returnLink,body:not(.widgetpop) .foot a#emeraldLink{font-size:11.5px}
+ body:not(.widgetpop) .controls{margin-top:4px;gap:4px}
+ body:not(.widgetpop) .controls button{padding-top:5px;padding-bottom:5px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ body:not(.widgetpop):not(.full){display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:minmax(0,1fr) auto;justify-content:stretch;align-items:stretch}
+ body:not(.widgetpop):not(.full) .card{grid-column:1;grid-row:1/3;width:auto;min-height:0;margin:6px}
+ body:not(.widgetpop):not(.full) .bar{grid-column:2;grid-row:1;width:320px;align-self:center;min-height:0;padding:0 6px}
+ body:not(.widgetpop) .foot{grid-column:2;grid-row:2;font-size:10px;line-height:1.3;padding:2px 4px 3px}
+ body:not(.widgetpop) .foot a#returnLink,body:not(.widgetpop) .foot a#emeraldLink{font-size:11px}
+ body:not(.widgetpop) .foot .links{gap:2px 10px}
+ body:not(.widgetpop) input[type=range]{height:24px}
+ body:not(.widgetpop) .hourRead{min-height:34px}body:not(.widgetpop) .hourRead .hr-low{font-size:12px}body:not(.widgetpop) .hourRead .hr-ac{font-size:12.5px}
+ body:not(.widgetpop) button.sceneBtn,body:not(.widgetpop) .controls button{font-size:12px;padding:4px 7px}
+ body:not(.widgetpop) .scenes,body:not(.widgetpop) .controls{gap:3px;margin-top:3px}
+ body:not(.widgetpop) .screenclock{bottom:110px;font-size:15px}body:not(.widgetpop) .screenclock .ck-date,body:not(.widgetpop) .screenclock .ck-time{display:inline;font-size:15px}
+ body:not(.widgetpop) .screenclock .ck-sep{display:inline}
+ body:not(.widgetpop) .ov-temp{font-size:58px}body.full .foot{display:none}}
+</style>
+<script>(function(){var d=document,q=function(i){return d.getElementById(i)};
+ if(d.body.classList.contains('widgetpop'))return;
+ var ctr=d.querySelector('.controls');ctr.appendChild(q('popBtn'));
+ var foot=d.querySelector('.foot'),links=d.createElement('div');links.className='links';
+ links.appendChild(q('returnLink'));links.appendChild(q('emeraldLink'));
+ var ib=d.createElement('button');ib.type='button';ib.id='installLink';links.appendChild(ib);foot.insertBefore(links,foot.firstChild);links.parentNode.insertBefore(q('langSel'),links.nextSibling);
+ var hint=q('installHint');ib.onclick=function(e){e.stopPropagation();hint.classList.toggle('open')};hint.onclick=function(e){if(e.target.id!=='installBtn')hint.classList.remove('open')};
+ var x=d.createElement('button');x.type='button';x.id='closeSearch';x.textContent='✕';x.setAttribute('aria-label','Close');q('search').insertBefore(x,q('results'));
+ function close(){q('search').classList.remove('show');q('results').innerHTML='';q('q').value='';q('q').blur()}x.onclick=close;
+ d.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+ var toast=d.createElement('div');toast.id='wwToast';toast.setAttribute('role','status');d.body.appendChild(toast);var tt;
+ q('sceneCity').addEventListener('click',function(){var w=window.__weatherWindow;if(!w||/new york/i.test(w.state.name||''))return;
+  toast.textContent={en:'City painting, not your skyline.',es:'Pintura de ciudad, no tu horizonte.',fr:'Ville peinte, pas la vôtre.',de:'Gemalte Stadt, nicht deine Skyline.',it:'Città dipinta, non la tua.',pt:'Cidade pintada, não a sua.'}[w.getLang()];
+  toast.style.display='block';clearTimeout(tt);tt=setTimeout(function(){toast.style.display='none'},2600)});
+ function label(){var l=q('langSel').value;ib.textContent={en:'Add to Home Screen',es:'Añadir a inicio',fr:'Sur l’écran d’accueil',de:'Zum Home-Bildschirm',it:'Aggiungi a Home',pt:'Adicionar ao ecrã'}[l]||'Add to Home Screen';ib.style.display=hint.classList.contains('show')?'inline':'none'}
+ function longName(){var c=q('city');c.classList.toggle('longname',c.textContent.length>18)}
+ label();longName();setInterval(function(){label();longName()},600);
+ if(window.ResizeObserver){var last='';new ResizeObserver(function(){var r=q('stage').getBoundingClientRect(),k=Math.round(r.width)+'x'+Math.round(r.height);if(k!==last){last=k;dispatchEvent(new Event('resize'))}}).observe(q('stage'))}
+})();</script>
+</body></html>
