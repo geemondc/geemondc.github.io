@@ -1,7 +1,7 @@
-/* Living Weather Window service worker v25 (Dec 24 2026).
+/* Living Weather Window service worker v26 (Dec 24 2026).
    Cache the shell + paintings so the home-screen icon opens instantly.
    Weather itself is always fetched live — never cached. */
-var CACHE = 'weather-window-v25';
+var CACHE = 'weather-window-v26';
 var SHELL = [
   './',
   './index.html',
