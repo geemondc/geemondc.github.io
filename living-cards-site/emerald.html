@@ -1373,6 +1373,24 @@ html,body{height:auto;min-height:0;overflow:visible;overscroll-behavior:auto}
 .em-door-wrap{margin-top:46px}
 .em-door{font-size:15px;letter-spacing:.14em;color:#7c5f1e;text-decoration:none;border-bottom:1.5px solid #c9a227;padding-bottom:3px}
 .em-door-row{display:flex;justify-content:center;gap:12px 36px;flex-wrap:wrap;margin-top:20px}
+/* livepreview1225: see the card as you type (Gary Dec 25) */
+.em-preview-wrap{margin:18px 0 4px;text-align:left}
+.em-preview-label{font-weight:700;font-size:16px;color:#0b4330;margin:0 0 4px}
+.em-preview-hint{font-size:14.5px;line-height:1.45;color:var(--ink2);margin:0 0 10px}
+.em-preview{background:linear-gradient(165deg,#0d4d36,#083420 70%);border:2px solid #c9a227;border-radius:16px;padding:26px 22px 22px;text-align:center;color:#f7ead0;box-shadow:0 14px 30px rgba(8,52,32,.28);min-height:190px;box-sizing:border-box}
+.em-preview.stationery{background:linear-gradient(158deg,#fdfaf1,#f3ead6);color:#14231b}
+.em-preview.stationery.paper-gold{background:linear-gradient(158deg,#fff8e2,#f3e3b3)}
+.em-preview.stationery.paper-white{background:#fff}
+#emPvFor{font-style:italic;font-size:17px;margin:0 0 6px;min-height:22px;color:#e9cf8f}
+.em-preview.stationery #emPvFor{color:#0b4330}
+#emPvHead{font-family:'Cormorant Garamond',Georgia,serif;font-size:38px;line-height:1.1;margin:0 0 10px;color:#f3d98b}
+.em-preview.stationery #emPvHead{color:#0b4330}
+#emPvMsg{font-size:18px;line-height:1.55;margin:0 auto 16px;max-width:460px;overflow-wrap:break-word}
+#emPvClose{font-style:italic;font-size:16px;margin:0}
+#emPvName{font-size:20px;font-weight:700;margin:2px 0 0;min-height:26px;color:#f3d98b}
+.em-preview.stationery #emPvName{color:#0b4330}
+.em-preview.stationery #emPvMsg,.em-preview.stationery #emPvClose{font-size:23px;line-height:1.35}
+#emPvWarn{font-size:14.5px;font-weight:700;color:#8a5a00;margin:10px 2px 0;display:none}
 </style>
 <section id="emSend">
   <div class="em-col">
@@ -1385,6 +1403,18 @@ html,body{height:auto;min-height:0;overflow:visible;overscroll-behavior:auto}
       <input id="lcFrom" type="text" maxlength="60" autocomplete="off"></label>
     <label class="lc-field"><span data-i18n="emMsg">Your message</span>
       <input id="lcLine" type="text" maxlength="140" autocomplete="off"></label>
+    <div class="em-preview-wrap" id="emLivePreview">
+      <p class="em-preview-label" data-i18n="emPvLabel">See your card as you type</p>
+      <p class="em-preview-hint" data-i18n="emPvHint">This is exactly what they will see. “Thank You” and “With love,” are already on the card — you don’t need to type them, or your name, again in your message.</p>
+      <div class="em-preview" id="emPreview" aria-live="polite">
+        <p id="emPvFor"></p>
+        <h3 id="emPvHead">Thank You</h3>
+        <p id="emPvMsg">Your kindness meant more than you know. Thank you for being there.</p>
+        <p id="emPvClose">With love,</p>
+        <p id="emPvName"></p>
+      </div>
+      <p id="emPvWarn" role="status"></p>
+    </div>
     <div class="lc-stn" id="lcStn">
       <div class="lc-step"><span class="lc-step-num">✦</span> <span data-i18n="stnH">The inside — make it stationery</span></div>
       <p class="em-taste" data-i18n="emTaste">Try the First Class treatment: choose your stationery, your font, and your ink.</p>
@@ -1468,7 +1498,7 @@ html,body{height:auto;min-height:0;overflow:visible;overscroll-behavior:auto}
     var std = $('stnModeStd'), stn = $('stnModeStn');
     std.classList.toggle('on', m === 'standard'); std.setAttribute('aria-pressed', m === 'standard');
     stn.classList.toggle('on', m === 'stationery'); stn.setAttribute('aria-pressed', m === 'stationery');
-    more.hidden = m !== 'stationery';
+    more.hidden = m !== 'stationery'; if(typeof syncPreview==='function') syncPreview();
   }
   function pickTiles(sel, attr, val){
     var tiles = block.querySelectorAll(sel);
@@ -1477,16 +1507,35 @@ html,body{height:auto;min-height:0;overflow:visible;overscroll-behavior:auto}
   $('stnModeStd').addEventListener('click', function(){ setMode('standard'); });
   $('stnModeStn').addEventListener('click', function(){ setMode('stationery'); });
   var papers = block.querySelectorAll('.lc-stn-tile.paper'), fonts = block.querySelectorAll('.lc-stn-tile.font'), j;
-  for (j = 0; j < papers.length; j++) papers[j].addEventListener('click', function(){ st.paper = this.getAttribute('data-paper'); pickTiles('.lc-stn-tile.paper', 'data-paper', st.paper); });
-  for (j = 0; j < fonts.length; j++) fonts[j].addEventListener('click', function(){ st.font = this.getAttribute('data-font'); pickTiles('.lc-stn-tile.font', 'data-font', st.font); paintEcho(); });
+  for (j = 0; j < papers.length; j++) papers[j].addEventListener('click', function(){ st.paper = this.getAttribute('data-paper'); pickTiles('.lc-stn-tile.paper', 'data-paper', st.paper); syncPreview(); });
+  for (j = 0; j < fonts.length; j++) fonts[j].addEventListener('click', function(){ st.font = this.getAttribute('data-font'); pickTiles('.lc-stn-tile.font', 'data-font', st.font); paintEcho(); syncPreview(); });
   if (lineInput) lineInput.addEventListener('input', paintEcho);
-  var toInput = $('lcTo');
-  if (toInput) toInput.addEventListener('input', function(){
-    var f = $('tcFor'); if (!f) return;
-    var v = toInput.value.trim();
-    f.textContent = v ? 'For ' + v : ''; f.style.display = v ? '' : 'none';
-  });
-  paintMinis(); paintEcho();
+  /* livepreview1225: mirror recipient card exactly as typed */
+  function syncPreview(){
+    var to=val('lcTo'), from=val('lcFrom'), line=val('lcLine');
+    var def='Your kindness meant more than you know. Thank you for being there.';
+    var es=document.documentElement.lang==='es';
+    if($('emPvFor')) $('emPvFor').textContent=to?((es?'Para ':'For ')+to):'';
+    if($('emPvHead')) $('emPvHead').textContent=es?'Gracias':'Thank You';
+    if($('emPvMsg')) $('emPvMsg').textContent=line||def;
+    if($('emPvClose')) $('emPvClose').textContent=es?'Con cariño,':'With love,';
+    if($('emPvName')) $('emPvName').textContent=from;
+    var pv=$('emPreview');
+    if(pv){ pv.className='em-preview'+(st.mode==='stationery'?' stationery paper-'+st.paper:'');
+      var hand=st.mode==='stationery'?('f-'+st.font):'';
+      ['emPvMsg','emPvClose'].forEach(function(id){ if($(id)) $(id).className=hand; }); }
+    /* keep top showcase card in sync too */
+    var f=$('tcFor'); if(f){ f.textContent=to?('For '+to):''; f.style.display=to?'':'none'; }
+    if($('tcMsg')) $('tcMsg').textContent=line||def;
+    if($('tcName')) $('tcName').textContent=from||'Gary';
+    var warn=$('emPvWarn'), msgs=[];
+    if(/^thank you\b/i.test(line)) msgs.push(es?'“Gracias” ya está en la tarjeta.':'“Thank You” is already at the top of the card.');
+    if(from && new RegExp('\\b'+from.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*[.!]?$','i').test(line)) msgs.push(es?'Tu nombre ya aparece abajo.':'Your name already appears at the bottom.');
+    if(warn){ warn.textContent=msgs.join(' '); warn.style.display=msgs.length?'block':'none'; }
+  }
+  ['lcTo','lcFrom','lcLine'].forEach(function(id){ if($(id)) $(id).addEventListener('input',syncPreview); });
+  new MutationObserver(syncPreview).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  paintMinis(); paintEcho(); if(typeof syncPreview==='function') syncPreview();
   function val(id){ var el = $(id); return el ? el.value.trim() : ''; }
   $('lcMake').addEventListener('click', function(){
     var to = val('lcTo'), from = val('lcFrom'), line = val('lcLine'), ok = true;
@@ -1521,7 +1570,7 @@ html,body{height:auto;min-height:0;overflow:visible;overscroll-behavior:auto}
     emH:'Envía la Emerald — gratis',
     emFree:'Tu primera tarjeta es gratis — la Emerald, la mejor de todas.',
     emHonest:'Las tarjetas First Class cuestan $1.50 cada una — no se venden en paquetes. Esta va por la casa.',
-    emWrite:'Escribe tu tarjeta', emMsg:'Tu mensaje', emMake:'Haz mi tarjeta gratis',
+    emWrite:'Escribe tu tarjeta', emPvLabel:'Mira tu tarjeta mientras escribes', emPvHint:'Esto es exactamente lo que verán. “Gracias” y “Con cariño,” ya están en la tarjeta — no necesitas escribirlos, ni tu nombre, otra vez en tu mensaje.', emMsg:'Tu mensaje', emMake:'Haz mi tarjeta gratis',
     emReady:'Tu tarjeta está lista:',
     emKeep:'Envíalo a ellos, y guarda una copia para ti — se abre cuando quieras.',
     emDoor:'Mira las 10 tarjetas First Class →',
