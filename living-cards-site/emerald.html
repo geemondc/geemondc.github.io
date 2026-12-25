@@ -1396,13 +1396,15 @@ html,body{height:auto;min-height:0;overflow:visible;overscroll-behavior:auto}
       <input id="lcTo" type="text" maxlength="60" autocomplete="off"></label>
     <label class="lc-field"><span data-i18n="mkFrom">Your name (needed)</span>
       <input id="lcFrom" type="text" maxlength="60" autocomplete="off"></label>
+    <label class="lc-field"><span data-i18n="emOpen">Opening (optional)</span>
+      <input id="lcOpen" type="text" maxlength="40" autocomplete="off" placeholder="Dear"></label>
     <label class="lc-field"><span data-i18n="emMsg">Your message (optional)</span>
       <input id="lcLine" type="text" maxlength="140" autocomplete="off"></label>
     <label class="lc-field"><span data-i18n="emClose">Closing</span>
       <input id="lcClose" type="text" maxlength="40" autocomplete="off" value="With love,"></label>
     <div class="em-preview-wrap" id="emLivePreview">
       <p class="em-preview-label" data-i18n="emPvLabel">See your card as you type</p>
-      <p class="em-preview-hint" data-i18n="emPvHint">This is exactly what they will see. “Thank You” is already on the card — you don’t need to type it, or your name, again in your message. Change the closing to any words you want.</p>
+      <p class="em-preview-hint" data-i18n="emPvHint">This is exactly what they will see. “Thank You” is already on the card — you don’t need to type it, or your name, again in your message. Leave Opening blank for just their name, or type Dear or For. Change the closing to any words you want.</p>
       <div class="em-preview" id="emPreview" aria-live="polite">
         <p id="emPvFor"></p>
         <h3 id="emPvHead">Thank You</h3>
@@ -1510,10 +1512,10 @@ html,body{height:auto;min-height:0;overflow:visible;overscroll-behavior:auto}
   if (lineInput) lineInput.addEventListener('input', paintEcho);
   /* livepreview1225: mirror recipient card exactly as typed */
   function syncPreview(){
-    var to=val('lcTo'), from=val('lcFrom'), line=val('lcLine'), close=val('lcClose');
+    var to=val('lcTo'), from=val('lcFrom'), line=val('lcLine'), close=val('lcClose'), open=val('lcOpen');
     var def='Your kindness meant more than you know. Thank you for being there.';
     var es=document.documentElement.lang==='es';
-    if($('emPvFor')) $('emPvFor').textContent=to?((es?'Para ':'For ')+to):'';
+    if($('emPvFor')) $('emPvFor').textContent=to?((open?open+' ':'')+to):'';
     if($('emPvHead')) $('emPvHead').textContent=es?'Gracias':'Thank You';
     if($('emPvMsg')) $('emPvMsg').textContent=line||def;
     if($('emPvClose')){ $('emPvClose').textContent=close; $('emPvClose').style.display=close?'':'none'; }
@@ -1523,7 +1525,7 @@ html,body{height:auto;min-height:0;overflow:visible;overscroll-behavior:auto}
       var hand=st.mode==='stationery'?('f-'+st.font):'';
       ['emPvMsg','emPvClose'].forEach(function(id){ if($(id)) $(id).className=hand; }); }
     /* keep top showcase card in sync too */
-    var f=$('tcFor'); if(f){ f.textContent=to?('For '+to):''; f.style.display=to?'':'none'; }
+    var f=$('tcFor'); if(f){ f.textContent=to?((open?open+' ':'')+to):''; f.style.display=to?'':'none'; }
     if($('tcMsg')) $('tcMsg').textContent=line||def;
     if($('tcClose')){ $('tcClose').textContent=close; $('tcClose').style.display=close?'':'none'; }
     if($('tcName')) $('tcName').textContent=from||'Gary';
@@ -1532,12 +1534,12 @@ html,body{height:auto;min-height:0;overflow:visible;overscroll-behavior:auto}
     if(from && new RegExp('\\b'+from.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*[.!]?$','i').test(line)) msgs.push(es?'Tu nombre ya aparece abajo.':'Your name already appears at the bottom.');
     if(warn){ warn.textContent=msgs.join(' '); warn.style.display=msgs.length?'block':'none'; }
   }
-  ['lcTo','lcFrom','lcLine','lcClose'].forEach(function(id){ if($(id)) $(id).addEventListener('input',syncPreview); });
+  ['lcTo','lcFrom','lcOpen','lcLine','lcClose'].forEach(function(id){ if($(id)) $(id).addEventListener('input',syncPreview); });
   new MutationObserver(syncPreview).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   paintMinis(); paintEcho(); if(typeof syncPreview==='function') syncPreview();
   function val(id){ var el = $(id); return el ? el.value.trim() : ''; }
   $('lcMake').addEventListener('click', function(){
-    var to = val('lcTo'), from = val('lcFrom'), line = val('lcLine'), close = val('lcClose'), ok = true;
+    var to = val('lcTo'), from = val('lcFrom'), line = val('lcLine'), close = val('lcClose'), open = val('lcOpen'), ok = true;
     [['lcTo', to], ['lcFrom', from]].forEach(function(pair){
       var f = $(pair[0]).closest('.lc-field');
       if (f){ if (!pair[1]){ f.classList.add('bad'); ok = false; } else { f.classList.remove('bad'); } }
@@ -1545,7 +1547,7 @@ html,body{height:auto;min-height:0;overflow:visible;overscroll-behavior:auto}
     var nn=$('lcNeedNames'); if(nn){ nn.textContent=(document.documentElement.lang==='es')?'Agrega ambos nombres arriba.':'Add both names above.'; nn.style.display=ok?'none':'block'; }
     if (!ok){ var bad=document.querySelector('.lc-field.bad input'); if(bad) bad.focus({preventScroll:false}); return; }
     var url = CARD + '?to=' + encodeURIComponent(to) + '&from=' + encodeURIComponent(from) +
-      (line ? '&line=' + encodeURIComponent(line) : '') + (close === 'With love,' ? '' : '&signoff=' + encodeURIComponent(close)) + '&scene=luxemerald';
+      '&opening=' + encodeURIComponent(open) + (line ? '&line=' + encodeURIComponent(line) : '') + (close === 'With love,' ? '' : '&signoff=' + encodeURIComponent(close)) + '&scene=luxemerald';
     if (st.mode === 'stationery') url += '&paper=' + st.paper + '&font=' + st.font;
     var res = $('lcResult');
     res.hidden = false;
@@ -1570,7 +1572,7 @@ html,body{height:auto;min-height:0;overflow:visible;overscroll-behavior:auto}
     emH:'Envía la Emerald — gratis',
     emFree:'Tu primera tarjeta es gratis — la Emerald, la mejor de todas.',
     emHonest:'Las tarjetas First Class cuestan $1.50 cada una — no se venden en paquetes. Esta va por la casa.',
-    emWrite:'Escribe tu tarjeta', emPvLabel:'Mira tu tarjeta mientras escribes', emPvHint:'Esto es exactamente lo que verán. “Gracias” ya está en la tarjeta — no necesitas escribirlo, ni tu nombre, otra vez en tu mensaje. Cambia la despedida por las palabras que quieras.', emMsg:'Tu mensaje (opcional)', emClose:'Despedida', emMake:'Haz mi tarjeta gratis',
+    emWrite:'Escribe tu tarjeta', emPvLabel:'Mira tu tarjeta mientras escribes', emPvHint:'Esto es exactamente lo que verán. “Gracias” ya está en la tarjeta — no necesitas escribirlo, ni tu nombre, otra vez en tu mensaje. Deja la apertura en blanco para solo su nombre, o escribe Querido o Para. Cambia la despedida por las palabras que quieras.', emMsg:'Tu mensaje (opcional)', emOpen:'Apertura (opcional)', emClose:'Despedida', emMake:'Haz mi tarjeta gratis',
     emReady:'Tu tarjeta está lista:',
     emKeep:'Envíalo a ellos, y guarda una copia para ti — se abre cuando quieras.',
     emDoor:'Mira las 10 tarjetas First Class →',
