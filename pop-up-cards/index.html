@@ -712,13 +712,7 @@ document.querySelectorAll('a.cta[href^="mailto:"]').forEach(function(a){
     ev.preventDefault();
     var sec=a.closest('.piece'),ifr=sec?sec.querySelector('iframe'):null;
     var url=ifr?ifr.src:'https://geemondc.github.io/pop-up-cards/';
-    if(!ticked[piece]&&funded&&window.PackGate){
-      ticked[piece]=true;
-      PackGate.tick(funded,PackGate.newCardId(),'popup:'+piece).then(function(){
-        setTimeout(function(){refreshBalance(false);},600);
-      }).catch(function(){ticked[piece]=false;});
-    }
-    window.__popPaid=true;if(window.__popOpenForm)window.__popOpenForm(piece,url);
+    window.__popPaid=true;window.__popFunded=funded;window.__popTicked=ticked;window.__popRefresh=refreshBalance;if(window.__popOpenForm)window.__popOpenForm(piece,url);
   });
 });
 })();
@@ -751,6 +745,13 @@ document.getElementById('popClose').addEventListener('click',function(){form.hid
 form.addEventListener('click',function(e){if(e.target===form)form.hidden=true;});
 document.getElementById('popMake').addEventListener('click',function(){
  if(!cur.piece||!window.__popPaid){var d0=document.getElementById('popDone');d0.innerHTML='Pick a card and pay $1 first.';d0.hidden=false;return;}
+ /* Paid Doors Audit: spend only when Make my card tapped, not form open. */
+ if(window.__popTicked&&!window.__popTicked[cur.piece]&&window.__popFunded&&window.PackGate){
+   window.__popTicked[cur.piece]=true;
+   PackGate.tick(window.__popFunded,PackGate.newCardId(),'popup:'+cur.piece).then(function(){
+     if(window.__popRefresh)setTimeout(function(){window.__popRefresh(false);},600);
+   }).catch(function(){window.__popTicked[cur.piece]=false;});
+ }
  var to=document.getElementById('popTo').value.trim(),from=document.getElementById('popFrom').value.trim(),msg=document.getElementById('popMsg').value.trim();
  madeUrl=cur.url+'?to='+encodeURIComponent(to)+'&from='+encodeURIComponent(from)+'&msg='+encodeURIComponent(msg);
  var done=document.getElementById('popDone');
