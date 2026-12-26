@@ -1044,5 +1044,116 @@ function init(){addHandle(document.getElementById('stationery'));addHandle(docum
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();</script>
 <!-- /rightbig1226 -->
+
+<!-- tinyurl1226 Gary: every created card link gets a short TinyURL named
+     for the card before sending; full link is the fallback, always works -->
+<script id="tinyurl1226-js">(function(){
+var cache={};
+function slug(s){return (s||'').toLowerCase().replace(/&[^;]+;/g,' ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,26).replace(/-+$/,'')}
+function cardName(long){
+  try{var u=new URL(long),sc=u.searchParams.get('scene')||u.searchParams.get('s');
+    if(sc)return slug(sc.replace(/^lux/,'')+' card');}catch(e){}
+  var t=document.title.split(/[|—–-]/)[0];
+  var s=slug(t);
+  if(!s||/living|pop-up shelf|card maker|envelope/.test(s)){
+    var p=location.pathname.split('/').filter(Boolean).pop()||'card';
+    s=slug(p.replace(/^paperfold-/,'')+' card');
+  }
+  return s||'living-card';
+}
+function suffix(){var c='abcdefghjkmnpqrstuvwxyz23456789',r='';
+  try{var a=new Uint32Array(6);crypto.getRandomValues(a);
+    for(var i=0;i<6;i++)r+=c[a[i]%c.length];}
+  catch(e){for(var i=0;i<6;i++)r+=c[Math.floor(Math.random()*c.length)];}
+  return r;}
+function valid(t){return /^https:\/\/tinyurl\.com\/[A-Za-z0-9_-]+$/.test((t||'').trim())}
+function attempt(long,alias){
+  var api='https://tinyurl.com/api-create.php?url='+encodeURIComponent(long)+
+    (alias?'&alias='+encodeURIComponent(alias):'');
+  var ctl=('AbortController' in window)?new AbortController():null;
+  var timer=ctl?setTimeout(function(){ctl.abort()},4500):null;
+  return fetch(api,ctl?{signal:ctl.signal}:undefined)
+    .then(function(r){return r.text()})
+    .then(function(t){if(timer)clearTimeout(timer);t=(t||'').trim();
+      if(!valid(t))throw new Error('tinyurl refused');return t;})
+    .catch(function(e){if(timer)clearTimeout(timer);throw e;});
+}
+function shorten(long){
+  if(!long||long.length<60||/^https:\/\/tinyurl\.com\//.test(long))
+    return Promise.resolve(long);
+  if(cache[long])return cache[long];
+  var alias=cardName(long)+'-'+suffix();
+  cache[long]=attempt(long,alias)
+    .catch(function(){return attempt(long,null)})
+    .catch(function(){return long});
+  return cache[long];
+}
+window.__tinyShorten=shorten;
+function copy(t){try{if(navigator.clipboard)navigator.clipboard.writeText(t).catch(function(){})}catch(e){}}
+/* Pop-Up done panel: note reads "Link copied: <long>" */
+function processPanel(){
+  var p=document.getElementById('baPanel');if(!p)return;
+  var note=null,long=null;
+  p.querySelectorAll('p').forEach(function(el){
+    var m=el.textContent.match(/Link copied:\s*(https?:\/\/\S+)/);
+    if(m){note=el;long=m[1];}});
+  if(!note||!long||p.dataset.tiny===long)return;
+  p.dataset.tiny=long;
+  note.textContent='Making your short link…';
+  shorten(long).then(function(short){
+    if(!document.body.contains(p))return;
+    if(short===long){
+      note.textContent='Link copied: '+long+
+        ' (Short link unavailable right now — your full link still works.)';
+      return;
+    }
+    copy(short);
+    note.innerHTML='Your short link: <a href="'+short+'">'+short+'</a>'+
+      '<br>Link copied — share it yourself. Anyone with the link can read the card.';
+    var btns=p.querySelector('.baBtns');
+    if(btns&&!p.querySelector('.tinyShare')){
+      var b=document.createElement('button');b.type='button';
+      b.className='baPay tinyShare';
+      b.style.cssText='border:0;cursor:pointer;font-family:inherit;background:#0f766e;color:#fff;border-radius:14px;padding:15px;font-weight:bold;font-size:17px;text-align:center';
+      b.textContent=navigator.share?'Share the short link':'Copy the short link';
+      b.onclick=function(){
+        if(navigator.share)navigator.share({title:document.title,
+          text:'I made this for you — tap to open it.',url:short}).catch(function(){});
+        else{copy(short);b.textContent='Copied ✓';}};
+      btns.insertBefore(b,btns.firstChild);
+    }
+  });
+}
+/* Emerald + card maker result: #lcLink long link, sms/wa/mail beside it */
+function processLc(){
+  var link=document.getElementById('lcLink'),res=document.getElementById('lcResult');
+  if(!link||!res||res.hidden)return;
+  var long=link.href;
+  if(!long||long.length<60||/^https:\/\/tinyurl\.com\//.test(long))return;
+  if(link.dataset.tiny===long)return;
+  link.dataset.tiny=long;
+  var note=document.getElementById('tinyNote');
+  if(!note){note=document.createElement('p');note.id='tinyNote';
+    note.style.cssText='font-size:14px;opacity:.85;margin:6px 0 0';
+    res.appendChild(note);}
+  note.textContent='Making your short link…';
+  shorten(long).then(function(short){
+    if(link.dataset.tiny!==long)return;
+    if(short===long){
+      note.textContent='Short link unavailable right now — your full link above still works.';
+      return;
+    }
+    link.href=short;link.textContent=short;
+    var box=document.getElementById('lcLinkBox');if(box)box.value=short;
+    ['lcSms','lcWa','lcMail'].forEach(function(id){
+      var a=document.getElementById(id);
+      if(a)a.href=a.href.split(encodeURIComponent(long)).join(encodeURIComponent(short));});
+    note.textContent='Short link ready — copy it, text it, or email it. Anyone with the link can read the card.';
+  });
+}
+function tick(){try{processPanel()}catch(e){}try{processLc()}catch(e){}}
+setInterval(tick,500);tick();
+})();</script>
+<!-- /tinyurl1226 -->
 </body>
 </html>
