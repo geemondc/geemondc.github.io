@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pop-Up Card</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -417,4 +417,90 @@ else{update(0);renderer.render(scene,cam);if(Q.has('shelf'))setTimeout(toggle,40
 if(!Q.has('manual')){let last=performance.now();const small=Q.has('shelf');let idle=0;const loop=n=>{requestAnimationFrame(loop);if(small&&n-last<32)return;const dt=Math.max(0,Math.min(.1,(n-last)/1000));last=n;
   const still=!scrub&&!open&&T===0&&coverS.atRest&&springs.every(o=>o.s.atRest)&&alive<.01;idle=still?idle+dt:0;if(idle>.6)return;update(dt);renderer.render(scene,cam)};requestAnimationFrame(loop)}
 window.__ready=true;
-</script></body></html>
+</script><!-- STATIONERY1226: editable stationery card inside every new Pop-Up (Gary 2026-12-26) -->
+<style>
+#words,#make{display:none!important}
+#stationery{position:fixed;left:50%;bottom:3.2%;transform:translate(-50%,130%) rotate(-1.2deg);width:min(92vw,430px);z-index:8;background:linear-gradient(175deg,#fffdf4,#fdf3dc);color:#241a12;border:1px solid #d9b96a;border-radius:6px;box-shadow:0 18px 40px rgba(80,50,10,.35),inset 0 0 0 6px #fffdf4,inset 0 0 0 7px rgba(201,162,77,.55);padding:20px 26px 16px;font-family:Georgia,'Times New Roman',serif;text-align:left;opacity:0;pointer-events:none;transition:transform 1.1s cubic-bezier(.22,1.2,.36,1),opacity .7s}
+#stationery.show{transform:translate(-50%,0) rotate(-1.2deg);opacity:1;pointer-events:auto}
+#stationery .st-open{font-size:19px;font-style:italic;color:#5b4326}
+#stationery .st-msg{margin-top:8px;font-size:17.5px;line-height:1.55;min-height:27px;white-space:pre-wrap;word-break:break-word;background:repeating-linear-gradient(transparent,transparent 26px,rgba(201,162,77,.22) 27px)}
+#stationery .st-sign{margin-top:10px;font-size:16.5px;font-style:italic;color:#5b4326;text-align:right}
+#stationery [contenteditable]{outline:none;border-radius:4px;padding:0 3px}
+#stationery [contenteditable]:focus{background:rgba(201,162,77,.16);box-shadow:0 0 0 1.5px #c9a24d}
+#stationery [contenteditable]:empty:before{content:attr(data-ph);color:#b39b6d;font-style:italic}
+#stBar{position:fixed;left:0;right:0;bottom:0;z-index:9;background:rgba(255,251,240,.97);border-top:1px solid rgba(160,120,60,.5);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:none;text-align:center;font-family:Georgia,serif}
+#stBar p{margin:0 0 10px;color:#5b4326;font-size:15.5px}
+#stBar button{min-height:50px;padding:0 28px;border:0;border-radius:14px;background:#14655e;color:#fdf6e3;font:700 17px Georgia,serif;cursor:pointer}
+#stDone{display:none;margin-top:10px;color:#14655e;font-size:15.5px;line-height:1.5;word-break:break-all}
+#stWrite{position:fixed;left:50%;bottom:1.2%;transform:translateX(-50%);z-index:8;display:none;background:rgba(255,250,238,.92);border:1px solid rgba(160,120,60,.55);border-radius:999px;padding:7px 16px;color:#5b4326;font:13px Verdana,sans-serif;letter-spacing:.06em;text-decoration:none}
+@media(max-height:640px){#stationery{padding:14px 20px 12px}#stationery .st-msg{font-size:16px}}
+</style>
+<div id="stationery" aria-label="Stationery card with your words">
+<div class="st-open"><span data-f="opening"></span> <span data-f="to"></span></div>
+<div class="st-msg" data-f="msg"></div>
+<div class="st-sign"><span data-f="signoff"></span> <span data-f="from"></span></div>
+</div>
+<a id="stWrite" href="?make=1">&#9998; WRITE YOUR WORDS</a>
+<div id="stBar"><p>Tap the stationery card and type your words &mdash; this is exactly what they will see when it opens.</p>
+<button id="stGo" type="button">Make my card</button><div id="stDone"></div></div>
+<script>
+(function(){
+var q=new URLSearchParams(location.search);
+if(q.has('shelf'))return;
+var maker=q.has('make');
+var demo=!(q.get('to')||q.get('msg'));
+var D={opening:'Dear',to:'Taylor',msg:'Thinking of you today.',signoff:'With love,',from:'Casey'};
+var st=document.getElementById('stationery'),fields={};
+st.querySelectorAll('[data-f]').forEach(function(el){
+ var k=el.dataset.f;fields[k]=el;
+ el.textContent=(q.get(k)||'').trim().slice(0,k==='msg'?320:48)||(demo?D[k]:'');
+});
+function isOpen(){
+ try{
+  if(window.__card&&window.__card.state){var s=window.__card.state();return s.open&&s.T>0.7}
+  var h=window.__teacup||window.__soup||window.__crane;
+  if(h&&h.isOpen){var lid=h.stack?h.stack().lid:1;return h.isOpen()&&lid>0.55}
+ }catch(e){}
+ var pill=document.getElementById('pill');
+ return pill&&pill.style.opacity==='0';
+}
+function forceOpen(){
+ try{
+  if(window.__card){if(!window.__card.state().open)window.__card.toggle();return}
+  var h=window.__teacup||window.__soup||window.__crane;
+  if(h&&h.toggle&&!h.isOpen())h.toggle();
+ }catch(e){}
+}
+if(maker){
+ var ph={opening:'Dear',to:'their name',msg:'Your words here…',signoff:'With love,',from:'your name'};
+ Object.keys(fields).forEach(function(k){
+  var el=fields[k];el.contentEditable='true';el.dataset.ph=ph[k];
+  el.setAttribute('role','textbox');el.setAttribute('aria-label',k);
+  if(demo&&(k==='to'||k==='msg'||k==='from'))el.textContent='';
+ });
+ var bar=document.getElementById('stBar');bar.style.display='block';
+ function lift(){st.style.bottom=(bar.offsetHeight+14)+'px'}lift();
+ setTimeout(forceOpen,500);
+ st.classList.add('show');
+ ['pointerdown','click','touchstart'].forEach(function(ev){
+  st.addEventListener(ev,function(e){e.stopPropagation()});
+  document.getElementById('stBar').addEventListener(ev,function(e){e.stopPropagation()});
+ });
+ document.getElementById('stGo').onclick=function(){
+  var v={};Object.keys(fields).forEach(function(k){v[k]=fields[k].textContent.trim().slice(0,k==='msg'?320:48)});
+  var done=document.getElementById('stDone');done.style.display='block';
+  if(!v.to||!v.msg){done.textContent='Add who it is for and your words on the stationery first.';fields[!v.to?'to':'msg'].focus();return}
+  var url=location.origin+location.pathname+'?sent=1&opening='+encodeURIComponent(v.opening)+'&to='+encodeURIComponent(v.to)+'&msg='+encodeURIComponent(v.msg)+'&signoff='+encodeURIComponent(v.signoff)+'&from='+encodeURIComponent(v.from);
+  done.innerHTML='&#10003; <b>Your card is ready.</b> <a href="'+url+'">See it open</a> &mdash; then share the link.';lift();
+  if(navigator.share){var b=document.createElement('button');b.textContent='Share it';b.style.marginLeft='10px';
+   b.onclick=function(){navigator.share({title:document.title,text:'I made this for you — tap to open it.',url:url}).catch(function(){})};done.appendChild(b)}
+ };
+}else{
+ if(demo){document.getElementById('stWrite').style.display='block';st.style.bottom='54px'}
+ setInterval(function(){st.classList.toggle('show',!!isOpen())},250);
+}
+window.__stationery={show:function(){st.classList.add('show')},el:st};
+})();
+</script>
+<!-- /STATIONERY1226 -->
+</body></html>
