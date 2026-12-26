@@ -19,7 +19,7 @@ body{background:radial-gradient(ellipse 120% 90% at 50% 42%,#fdf3e3 0%,#f6e3c8 4
 .paper-piece{position:absolute;transform-origin:50% 100%;will-change:transform}
 .paper-img{position:absolute;inset:0;width:100%;height:100%;max-width:none;pointer-events:none}
 .paper-piece-shade,.paper-piece-back{position:absolute;inset:0;background:rgba(122,84,40,.55);mask-size:100% 100%;-webkit-mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;pointer-events:none}
-.paper-piece-back{background:linear-gradient(160deg,#fff6e0,#f3dfba)}
+.paper-piece-back{background-color:transparent;background-size:100% 100%;transform:scaleX(-1);filter:brightness(1.04) saturate(.92)}
 .paper-cast{position:absolute;max-width:none;pointer-events:none;will-change:transform,opacity}
 .paper-crease{position:absolute;inset:0;pointer-events:none}
 .paper-crease-floor{background:linear-gradient(to bottom,oklch(.2 .03 60/.3),transparent 16%)}
@@ -78,7 +78,7 @@ function stepStack(s,goal,dt){
   if(goal===false){
    /* Gary 1226 physics: fold WITH the cover like a real pop-up / Lovable drag —
       lid drives pieces down in reverse stagger, no grey flat-first phase */
-   var a=spring(lid,lidV,0,52,13.5,h);lid=Math.max(0,a.x);lidV=a.v;
+   var a=spring(lid,lidV,0,30,9.5,h);lid=Math.max(0,a.x);lidV=a.v;
    for(var j2=0;j2<n;j2++){var sp2=ART.pieces[j2].spring;var tg2=clamp01((lid-sp2.start)/(sp2.full-sp2.start));var r3=spring(pop[j2],popV[j2],tg2,sp2.k,sp2.c,h);pop[j2]=Math.max(0,r3.x);popV[j2]=r3.v}
   }else{
    var a2=goal===true?spring(lid,lidV,1,74,10.5,h):spring(lid,lidV,clamp01(goal),260,30,h);lid=a2.x;lidV=a2.v;
@@ -122,7 +122,7 @@ stage.innerHTML='<div class="paper-scene" id="scene" data-settled="false"><div c
 +'<div class="pop-shade" id="floorShade" style="opacity:'+init.floorShade+'"></div></div>'
 +ART.pieces.map(function(p,i){return '<div class="paper-piece" data-piece style="left:'+u(p.x-p.w/2)+';top:'+u(-p.h)+';width:'+u(p.w)+';height:'+u(p.h)+';transform:'+init.pieces[i].piece+'">'
 +'<img class="paper-img'+(p.sway?' paper-sway':'')+'" src="'+p.src+'" alt="" draggable="false">'
-+'<div class="paper-piece-back" data-back style="mask-image:url('+p.src+');-webkit-mask-image:url('+p.src+');opacity:'+init.pieces[i].back+'"></div>'
++'<div class="paper-piece-back" data-back style="background-image:url('+p.src+');opacity:'+init.pieces[i].back+'"></div>'
 +'<div class="paper-piece-shade" data-shade style="mask-image:url('+p.src+');-webkit-mask-image:url('+p.src+');opacity:'+init.pieces[i].shade+'"></div></div>'}).join('')
 +'<div class="paper-wall" id="wall" style="left:'+u(-half)+';top:'+u(-PANEL_D)+';width:'+u(PANEL_W)+';height:'+u(PANEL_D)+';transform:'+init.wall+'">'
 +'<div class="paper-face"><img class="paper-img" src="'+ART.wall+'" alt="" draggable="false"><div class="paper-crease paper-crease-wall"></div>'
@@ -196,7 +196,9 @@ document.getElementById('mGo').addEventListener('click',function(){
  if(navigator.share){var b=document.createElement('button');b.textContent='Share it';b.onclick=function(){navigator.share({title:'Teacup Thank You',text:'I made this for you — tap to open it.',url:url}).catch(function(){})};done.appendChild(b)}
  else if(navigator.clipboard)navigator.clipboard.writeText(url).catch(function(){});});
 /* spotlight auto-open once, like Lovable */
-if(calm())jump(true);
+if(q.has('pose')){var pv=clamp01(parseFloat(q.get('pose'))||0);touched=true;open=pv>.5;want=open;goal=open;
+ stack={lid:pv,lidV:0,pop:ART.pieces.map(function(pc){return clamp01((pv-pc.spring.start)/(pc.spring.full-pc.spring.start))}),popV:ART.pieces.map(function(){return 0})};paint(stack);}
+else if(calm())jump(true);
 else{var srcs=[ART.cover,ART.wall,ART.floor];ART.pieces.forEach(function(p){srcs.push(p.src,p.shadow)});
  Promise.all(srcs.map(function(s){return new Promise(function(d){var im=new Image();im.onload=im.onerror=d;im.src=s})}))
  .then(function(){setTimeout(function(){if(touched)return;
@@ -235,7 +237,7 @@ var q=new URLSearchParams(location.search);
 if(q.has('shelf'))return;
 var maker=q.has('make');
 var demo=!(q.get('to')||q.get('msg'));
-var D={opening:'Dear',to:'Avery',msg:'Thinking of you today.',signoff:'With love,',from:'Dr. Gee & Future Ready'};
+var D={opening:'Dear',to:'Avery',msg:'Thank you for showing up for me. It meant the world.',signoff:'With love,',from:'Dr. Gee & Future Ready'};
 var st=document.getElementById('stationery'),fields={};
 st.querySelectorAll('[data-f]').forEach(function(el){
  var k=el.dataset.f;fields[k]=el;
@@ -305,4 +307,26 @@ body:has(#stationery.show) canvas{transform:translateY(-9%) scale(.84);transform
 @media(max-height:700px){#stationery{min-height:168px;padding:18px 22px 16px!important}#stationery .st-msg{min-height:42px!important}}
 </style>
 <script id="stationery-space1226-js">(function(){function fix(){var f=document.querySelector('#words .from');if(f&&f.textContent.indexOf(', ')>=0&&f.textContent.indexOf('\n')<0){f.textContent=f.textContent.replace(', ',',\n\n');}}fix();new MutationObserver(fix).observe(document.body,{childList:true,subtree:true,characterData:true});})();</script>
+<!-- CRANE-STANDARD1226 printed backs, stationery space, sender Dr. Gee & Future Ready --><style id="crane-standard1226-css">body:has(#stationery.show) #pill,body:has(#words.show) #pill{display:none!important}
+body:has(#stationery.show) #stWrite{bottom:calc(1.6% + 214px)!important;z-index:9}
+@media(max-height:700px){body:has(#stationery.show) #stWrite{bottom:calc(1.6% + 186px)!important}}</style><!-- TEACUP-STATIONERY1226B Gary: stationery like Crane underneath, space, sender below -->
+<style id="teacup-stationery1226b">
+#stWrite{white-space:nowrap;width:max-content;max-width:94vw}
+body:has(#stationery.show) #stWrite{bottom:calc(1.6% + 228px)!important}
+#stationery .st-sign [data-f="from"]{margin-top:18px!important}
+@media(max-height:700px){body:has(#stationery.show) #stWrite{bottom:calc(1.6% + 198px)!important}}
+</style>
+<script id="teacup-stationery1226b-js">(function(){
+var q=new URLSearchParams(location.search);if(q.has('shelf'))return;
+var st=document.getElementById('stationery');if(!st)return;
+function field(k){return st.querySelector('[data-f="'+k+'"]')}
+var sign=field('signoff'),from=field('from');
+if(sign&&!sign.textContent.trim())sign.textContent='With love,';
+if(from&&!from.textContent.trim())from.textContent='Dr. Gee & Future Ready';
+if(q.has('make')){
+ var bar=document.getElementById('stBar');
+ function lift(){if(bar)st.style.setProperty('bottom',(bar.offsetHeight+12)+'px','important')}
+ lift();setTimeout(lift,300);addEventListener('resize',lift);
+}
+})();</script>
 </body></html>
