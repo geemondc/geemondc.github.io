@@ -11,7 +11,7 @@ body{background:radial-gradient(ellipse 120% 90% at 50% 42%,#fffdf7 0%,#faf1de 5
 @media(min-aspect-ratio:900/1300){.stage{height:100dvh;width:auto}}
 .paper-scene{position:absolute;top:0;left:0;width:300%;height:300%;transform:scale(.33333);transform-origin:0 0;container-type:inline-size}
 .paper-view{position:absolute;inset:0;perspective:300cqw;perspective-origin:50% 42%}
-.paper-rig{position:absolute;left:52%;width:0;height:0;transform-style:preserve-3d;transform:rotateZ(-2.5deg) rotateX(-36deg) rotateY(-11deg) scale3d(1.22,1.22,1.22)}
+.paper-rig{position:absolute;left:52%;width:0;height:0;transform-style:preserve-3d;transform:rotateZ(-2.5deg) rotateX(-36deg) rotateY(-11deg) scale3d(1.1,1.1,1.1)}
 .paper-panel,.paper-face{position:absolute;overflow:hidden}
 .paper-face{inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .paper-face-back{transform:rotateX(180deg)}
@@ -19,7 +19,7 @@ body{background:radial-gradient(ellipse 120% 90% at 50% 42%,#fffdf7 0%,#faf1de 5
 .paper-piece{position:absolute;transform-origin:50% 100%;will-change:transform}
 .paper-img{position:absolute;inset:0;width:100%;height:100%;max-width:none;pointer-events:none}
 .paper-piece-shade,.paper-piece-back{position:absolute;inset:0;background:oklch(.12 .02 280);mask-size:100% 100%;-webkit-mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;pointer-events:none}
-.paper-piece-back{background:linear-gradient(160deg,oklch(.95 .03 85),oklch(.86 .03 85));filter:drop-shadow(0 .25cqw .5cqw oklch(.2 .03 60/.5))}
+.paper-piece-back{background-size:100% 100%;transform:scaleX(-1);filter:brightness(1.04) saturate(.92)}
 .paper-cast{position:absolute;max-width:none;pointer-events:none;will-change:transform,opacity}
 .paper-crease{position:absolute;inset:0;pointer-events:none}
 .paper-crease-floor{background:linear-gradient(to bottom,oklch(.2 .03 60/.3),transparent 16%)}
@@ -102,7 +102,7 @@ function poseOf(s){
    var deg=pop>1?(pop-1)*80:-PIECE_FLAT*(1-pop);
    var depth=p.z+(1-rise)*p.h*.6;
    return{piece:"translateZ("+u(p.z)+") rotateX("+deg.toFixed(2)+"deg)",
-    back:deg<CAMERA_PITCH-90?"1":"0",shade:(.18*(1-raised)+.12*(1-up)).toFixed(3),
+    back:deg<CAMERA_PITCH-90?"1":"0",shade:(.07*(1-raised)+.05*(1-up)).toFixed(3),
     floor:"matrix(1,0,"+(-(LIGHT_X/LIGHT_Y)*rise).toFixed(4)+","+(rise/LIGHT_Y).toFixed(4)+",0,0)",
     floorO:(.36*raised*up).toFixed(3),
     wall:"translate("+u(LIGHT_X*depth)+","+u(LIGHT_Y*depth)+") scaleY("+Math.max(.02,rise).toFixed(4)+")",
@@ -121,7 +121,7 @@ stage.innerHTML='<div class="paper-scene" id="scene" data-settled="false"><div c
 +'<div class="pop-shade" id="floorShade" style="opacity:'+init.floorShade+'"></div></div>'
 +ART.pieces.map(function(p,i){return '<div class="paper-piece" data-piece style="left:'+u(p.x-p.w/2)+';top:'+u(-p.h)+';width:'+u(p.w)+';height:'+u(p.h)+';transform:'+init.pieces[i].piece+'">'
 +'<img class="paper-img'+(p.sway?' paper-sway':'')+'" src="'+p.src+'" alt="" draggable="false">'
-+'<div class="paper-piece-back" data-back style="mask-image:url('+p.src+');-webkit-mask-image:url('+p.src+');opacity:'+init.pieces[i].back+'"></div>'
++'<div class="paper-piece-back" data-back style="background-image:url('+p.src+');opacity:'+init.pieces[i].back+'"></div>'
 +'<div class="paper-piece-shade" data-shade style="mask-image:url('+p.src+');-webkit-mask-image:url('+p.src+');opacity:'+init.pieces[i].shade+'"></div></div>'}).join('')
 +'<div class="paper-wall" id="wall" style="left:'+u(-half)+';top:'+u(-PANEL_D)+';width:'+u(PANEL_W)+';height:'+u(PANEL_D)+';transform:'+init.wall+'">'
 +'<div class="paper-face"><img class="paper-img" src="'+ART.wall+'" alt="" draggable="false"><div class="paper-crease paper-crease-wall"></div>'
@@ -136,7 +136,7 @@ var els={scene:document.getElementById('scene'),wall:document.getElementById('wa
  shades:[].slice.call(stage.querySelectorAll('[data-shade]')),casts:[].slice.call(stage.querySelectorAll('[data-cast]'))};
 var btn=document.getElementById('card'),pill=document.getElementById('pill');
 var stack=stackAt(false),goal=false,want=false,raf=0,touched=false,drag=null,hold=0,skipClick=false,open=false;
-function paint(s){var pose=poseOf(s);els.wall.style.transform=pose.wall;els.wallShade.style.opacity=pose.wallShade;
+function paint(s){var pose=poseOf(s);var wEl=document.getElementById('words');if(s.lid>.82){wEl.style.display='block';wEl.classList.add('show')}else if(s.lid<.5){wEl.classList.remove('show');wEl.style.display='none'}els.wall.style.transform=pose.wall;els.wallShade.style.opacity=pose.wallShade;
  els.coverShade.style.opacity=pose.coverShade;els.floorShade.style.opacity=pose.floorShade;
  pose.pieces.forEach(function(p,i){els.pieces[i].style.transform=p.piece;els.backs[i].style.opacity=p.back;els.shades[i].style.opacity=p.shade;
   els.casts[i].style.transform=p.floor;els.casts[i].style.opacity=p.floorO;
@@ -197,20 +197,13 @@ document.getElementById('mGo').addEventListener('click',function(){
  if(navigator.share){var b=document.createElement('button');b.textContent='Share it';b.onclick=function(){navigator.share({title:'Paper Crane — Sympathy',text:'I made this for you — tap to open it.',url:url}).catch(function(){})};done.appendChild(b)}
  else if(navigator.clipboard)navigator.clipboard.writeText(url).catch(function(){});});
 /* spotlight auto-open once, like Lovable */
-if(calm())jump(true);
+if(q.has('pose')){var pv=clamp01(parseFloat(q.get('pose'))||0);touched=true;open=pv>.5;want=open;goal=open;
+ stack={lid:pv,lidV:0,pop:ART.pieces.map(function(pc){return clamp01((pv-pc.spring.start)/(pc.spring.full-pc.spring.start))}),popV:ART.pieces.map(function(){return 0})};paint(stack);}
+else if(calm())jump(true);
 else{var srcs=[ART.cover,ART.wall,ART.floor];ART.pieces.forEach(function(p){srcs.push(p.src,p.shadow)});
  Promise.all(srcs.map(function(s){return new Promise(function(d){var im=new Image();im.onload=im.onerror=d;im.src=s})}))
  .then(function(){setTimeout(function(){if(touched)return;
   var box=btn.getBoundingClientRect();var seen=box.bottom>0&&box.top<innerHeight;
   if(seen)moveTo(true);else jump(true);},AUTO_OPEN_MS)});}
 window.__crane={toggle:function(){moveTo(!want)},isOpen:function(){return open},stack:function(){return stack}};
-</script><style id="drgee-brand1226-css">
-#drgeeBrand1226{position:fixed;left:0;right:0;bottom:0;height:32px;z-index:60;display:flex;align-items:center;justify-content:center;gap:6px;background:linear-gradient(180deg,rgba(253,243,227,.0),rgba(253,243,227,.96) 35%);color:#7a5a24;font:600 12px/1 Georgia,serif;letter-spacing:.16em;text-transform:uppercase;pointer-events:none;padding-bottom:env(safe-area-inset-bottom)}
-#drgeeBrand1226 a{color:inherit;text-decoration:none;pointer-events:auto}
-body.drgee-brand1226{padding-bottom:36px!important;box-sizing:border-box!important}
-body.drgee-brand1226 .stage{max-height:calc(100dvh - 44px)!important}
-body.drgee-brand1226 #stWrite{bottom:40px!important}body.drgee-brand1226 #pill{bottom:calc(7% + 34px)!important}body.drgee-brand1226 #words{bottom:calc(4.5% + 34px)!important}body.drgee-brand1226 #stationery{bottom:calc(3.2% + 34px)!important}body.drgee-brand1226 #stBar{bottom:32px!important}
-</style>
-<div id="drgeeBrand1226" aria-label="Dr. Gee and Future Ready"><a href="https://thelivingphotos.com/">Dr. Gee &amp; Future Ready</a></div>
-<script id="drgee-brand1226-js">(function(){var q=new URLSearchParams(location.search);var b=document.getElementById('drgeeBrand1226');if(q.get('shelf')==='1'){if(b)b.remove();return;}document.body.classList.add('drgee-brand1226');})();</script>
-</body></html>
+</script></body></html>
