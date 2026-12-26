@@ -951,26 +951,32 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();</script>
 <!-- /rightbig1226 -->
 
-<!-- tinyurl1226 Gary: every created card link gets a short TinyURL named
-     for the card before sending; full link is the fallback, always works -->
+<!-- tinyurl1226 tinyshort1226 Gary: every created card link gets a
+     half-size TinyURL named for the card (teacup-xxx) before sending;
+     full link is the fallback, always works -->
 <script id="tinyurl1226-js">(function(){
 var cache={};
 function slug(s){return (s||'').toLowerCase().replace(/&[^;]+;/g,' ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,26).replace(/-+$/,'')}
+function shortName(s){
+  var stop={the:1,a:1,an:1,card:1,cards:1,pop:1,up:1,living:1};
+  var parts=slug(s).split('-').filter(function(w){return w&&!stop[w]});
+  return (parts[0]||'card').slice(0,11).replace(/-+$/,'')||'card';
+}
 function cardName(long){
   try{var u=new URL(long),sc=u.searchParams.get('scene')||u.searchParams.get('s');
-    if(sc)return slug(sc.replace(/^lux/,'')+' card');}catch(e){}
+    if(sc)return shortName(sc.replace(/^lux/,''));}catch(e){}
   var t=document.title.split(/[|—–-]/)[0];
   var s=slug(t);
   if(!s||/living|pop-up shelf|card maker|envelope/.test(s)){
     var p=location.pathname.split('/').filter(Boolean).pop()||'card';
-    s=slug(p.replace(/^paperfold-/,'')+' card');
+    return shortName(p.replace(/^paperfold-/,''));
   }
-  return s||'living-card';
+  return shortName(t);
 }
 function suffix(){var c='abcdefghjkmnpqrstuvwxyz23456789',r='';
-  try{var a=new Uint32Array(6);crypto.getRandomValues(a);
-    for(var i=0;i<6;i++)r+=c[a[i]%c.length];}
-  catch(e){for(var i=0;i<6;i++)r+=c[Math.floor(Math.random()*c.length)];}
+  try{var a=new Uint32Array(3);crypto.getRandomValues(a);
+    for(var i=0;i<3;i++)r+=c[a[i]%c.length];}
+  catch(e){for(var i=0;i<3;i++)r+=c[Math.floor(Math.random()*c.length)];}
   return r;}
 function valid(t){return /^https:\/\/tinyurl\.com\/[A-Za-z0-9_-]+$/.test((t||'').trim())}
 function attempt(long,alias){
@@ -988,8 +994,10 @@ function shorten(long){
   if(!long||long.length<60||/^https:\/\/tinyurl\.com\//.test(long))
     return Promise.resolve(long);
   if(cache[long])return cache[long];
-  var alias=cardName(long)+'-'+suffix();
-  cache[long]=attempt(long,alias)
+  var name=cardName(long);
+  function named(n){return attempt(long,name+'-'+suffix())
+    .catch(function(e){if(n>1)return named(n-1);throw e;});}
+  cache[long]=named(3)
     .catch(function(){return attempt(long,null)})
     .catch(function(){return long});
   return cache[long];
