@@ -4,12 +4,12 @@
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden}
-body{background:radial-gradient(ellipse 120% 90% at 50% 42%,#ffffff 0%,#fdf3e3 45%,#f3e2c6 100%);font-family:Georgia,serif;cursor:pointer;user-select:none;-webkit-user-select:none}
-canvas{display:block;width:100%;height:100%;touch-action:manipulation}
+body{background:radial-gradient(ellipse 120% 90% at 50% 42%,#fdf3e3 0%,#f6e3c8 48%,#e8cfa9 100%);font-family:Georgia,serif;cursor:pointer;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%;touch-action:pan-y}
 #pill{position:fixed;left:50%;bottom:7%;transform:translateX(-50%);white-space:nowrap;color:#fff4df;background:rgba(8,35,40,.75);border:1px solid rgba(255,214,150,.55);border-radius:999px;padding:8px 18px;font:12.5px Verdana,sans-serif;letter-spacing:.12em;pointer-events:none;transition:opacity .5s}
 #back{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:none;white-space:nowrap;background:#14655e;color:#fdf6e3;border:1px solid #f2d98c;border-radius:999px;padding:14px 26px;font:700 17px Georgia,serif;text-decoration:none}
 </style></head><body>
-<div id="pill">TAP TO OPEN</div><a id="back" href="../index.html?pick=bouquet" target="_top">Send one back</a>
+<div id="pill">TAP OR DRAG TO FOLD &amp; OPEN</div><a id="back" href="../index.html?pick=bouquet" target="_top">Send one back</a>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -54,7 +54,7 @@ class FlapSpring {
   }
 }
 const CFG={slug:'rose-box',title:'The Rose Box',to:'Taylor',msg:"These don't wilt. Happy Valentine's Day.",opening:'Dear',
- bg:'radial-gradient(ellipse 120% 90% at 50% 42%,#8a2c4a 0%,#4a1630 48%,#260a1a 78%,#14050e 100%)',
+ bg:'radial-gradient(ellipse 120% 90% at 50% 42%,#fdf3e3 0%,#f6e3c8 48%,#e8cfa9 100%)',
  base:['#6e2440','#4a1630'],under:0x2e0f1e,underCss:'#2e0f1e',ink:'#a12347',
  coverBg:'#4a1226',coverIn:'#fbe9ec',coverInk:'#8a1f3d',coverTitle:'The Rose Box',
  baseArt:(g,w,h)=>{ // velvet tabletop, scattered petals + gold dust
@@ -292,15 +292,15 @@ function bloomAt(kind){ /* shared flower head, 3 printed layers */
 const FLYERS=(typeof FLYER_DEF!=='undefined'?FLYER_DEF:[]).map(([x,y,z,col],i)=>{const G=new THREE.Group();const wing=s=>{const m=card(.36,.42,(g,w,h)=>{const X=u=>s>0?u:w-u;lay(g,col,ell(X(w*.5),h*.32,w*.42,h*.27,-.4*s));lay(g,col,ell(X(w*.4),h*.7,w*.3,h*.2,.5*s));lay(g,'#fff4d6',ell(X(w*.62),h*.28,11,11),{lip:false})});const P=new THREE.Group();m.position.set(s*.18,-.2,0);P.add(m);G.add(P);return P};const a=wing(1),b=wing(-1);scene.add(G);return{G,a,b,x,y,z,i}});
 const PETALS=(typeof PETAL_COLS!=='undefined'?PETAL_COLS:[]).map((col,i)=>{const m=card(.14,.11,(g,w,h)=>lay(g,col,leaf(2,h/2,w-4,h*.42,0),{sh:false}));scene.add(m);return{m,i}});
 pieces();
-const coverS=new FlapSpring({size:.7}); let T=0, open=false, time=0, alive=0;
+const coverS=new FlapSpring({size:.7}); let T=0, open=false, time=0, alive=0, scrub=null, suppressUntil=0;
 function update(dt){
-  time+=dt; T=open?Math.min(3,T+dt):Math.max(0,Math.min(T,2.05)-dt*1.7);
+  time+=dt; const sdt=scrub?dt*1.7:dt*.58; /* Gary 1226: slow pop up/down; drag scrubs at finger speed */ if(!scrub)T=open?Math.min(3,T+sdt):Math.max(0,Math.min(T,2.05)-sdt*1.7);
   let flat=true;
-  springs.forEach(o=>{o.s.set(open?(T>=o.at?1:0):(T>o.at*.95?1:0));const p=o.s.step(dt);o.f(p);if(p>.04)flat=false});
-  OFF.forEach(o=>{o.s.set(open?(T>=o.at?1:0):(T>.5?1:0));o.o.position.z=o.z0+(o.z1-o.z0)*o.s.step(dt)});
-  coverS.set(open||T>.15||!flat?1:0); const c=coverS.step(dt);
+  springs.forEach(o=>{o.s.set((open||scrub)?(T>=o.at?1:0):(T>o.at*.95?1:0));const p=o.s.step(sdt);o.f(p);if(p>.04)flat=false});
+  OFF.forEach(o=>{o.s.set(open?(T>=o.at?1:0):(T>.5?1:0));o.o.position.z=o.z0+(o.z1-o.z0)*o.s.step(sdt)});
+  coverS.set((open&&!scrub)||T>.15||!flat?1:0); const c=coverS.step(sdt);
   hinge.rotation.x=Math.PI/2+(-.10-Math.PI/2)*c;
-  alive+=((open&&T>1.8?1:0)-alive)*Math.min(1,dt*2.5);
+  alive+=((open&&T>1.8?1:0)-alive)*Math.min(1,sdt*2.5);
   SWAY.forEach((s,i)=>{s.o.rotation.z=(s.base||0)+Math.sin(time*(s.sp||.9)+i*1.7)*(s.amp||.035)*alive});
   FLYERS.forEach(f=>{f.G.visible=alive>.02;const out=(1-alive)*5*(f.i?1:-1);f.G.position.set(f.x+out+Math.sin(time*.7+f.i*3)*.28,f.y+Math.sin(time*1.3+f.i)*.2,f.z);const w=.25+Math.abs(Math.sin(time*7+f.i))*.9;f.a.rotation.y=-w;f.b.rotation.y=w});
   PETALS.forEach(({m,i})=>{m.visible=alive>.5;const u=(time*.16+i*.111)%1;m.position.set(-2.7+((i*1.37)%5.4)+Math.sin(time+i)*.2,4.4-u*4.35,1.2+((i*.83)%2.6));m.rotation.set(time+i,time*.7+i,i)});
@@ -319,15 +319,51 @@ const pill=document.getElementById('pill'), back=document.getElementById('back')
 back.href='../pop-up-cards/?pick='+CFG.slug;
 let backTimer;
 function toggle(){open=!open;pill.style.opacity=open?0:1;if(Q.has('sent')&&open&&!backTimer)backTimer=setTimeout(()=>back.style.display='block',5000);if(navigator.vibrate)try{navigator.vibrate(12)}catch(e){}}
-addEventListener('click',e=>{if(e.target!==back)toggle()});
+addEventListener('click',e=>{if(e.target!==back&&performance.now()>suppressUntil)toggle()});
+/* Gary 1226: Lovable click-drag scrub both ways at finger speed, release springs home.
+   Mouse drags immediately; touch holds 140ms first so shelf scrolling still works. */
+let drag=null,holdT=0;
+addEventListener('touchmove',e=>{if(drag&&drag.ready&&e.cancelable)e.preventDefault()},{passive:false});
+addEventListener('pointerdown',e=>{
+  if(e.target===back||(e.pointerType==='mouse'&&e.button!==0))return;
+  const mouse=e.pointerType==='mouse';
+  drag={id:e.pointerId,y:e.clientY,startT:Math.min(T,2.05),ready:mouse,moved:false,lastT:T,lastTime:e.timeStamp,vel:0};
+  clearTimeout(holdT);if(!mouse)holdT=setTimeout(()=>{if(drag)drag.ready=true},140);
+});
+addEventListener('pointermove',e=>{
+  const d=drag;if(!d||d.id!==e.pointerId)return;
+  const dy=d.y-e.clientY;
+  if(!d.ready){if(Math.abs(dy)>8){clearTimeout(holdT);drag=null}return}
+  if(!d.moved&&Math.abs(dy)<6)return;
+  d.moved=true;scrub=true;
+  const range=Math.max(180,innerHeight*.38);
+  T=Math.max(0,Math.min(2.05,d.startT+dy/range*2.05));
+  const dt=(e.timeStamp-d.lastTime)/1000;
+  if(dt>0)d.vel=d.vel*.4+((T-d.lastT)/dt)*.6;
+  d.lastT=T;d.lastTime=e.timeStamp;
+});
+function endDrag(e){
+  const d=drag;if(!d||d.id!==e.pointerId)return;
+  clearTimeout(holdT);drag=null;
+  if(!d.moved)return;
+  scrub=null;suppressUntil=performance.now()+400;
+  const stale=e.timeStamp-d.lastTime>120,vel=stale?0:d.vel;
+  open=vel>.9?true:vel<-.9?false:T>1.02;
+  pill.style.opacity=open?0:1;
+  if(Q.has('sent')&&open&&!backTimer)backTimer=setTimeout(()=>back.style.display='block',5000);
+  if(navigator.vibrate)try{navigator.vibrate(12)}catch(_){}
+}
+addEventListener('pointerup',endDrag);
+addEventListener('pointercancel',endDrag);
+
 addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle()}});
 function advance(s){for(let i=Math.round(s*60);i>0;i--)update(1/60);renderer.render(scene,cam)}
-if(LONG){const d=document.createElement('div');d.style.cssText='position:fixed;left:0;right:0;bottom:0;background:#fffdf6;color:#222;border-top:2px solid #c9a24d;padding:10px 16px calc(10px + env(safe-area-inset-bottom));text-align:center;font-size:15px;line-height:1.4;display:none';d.textContent=MSG;document.body.appendChild(d);addEventListener('click',()=>d.style.display=open?'block':'none')}
-window.__card={toggle,step:advance};
+if(LONG){const d=document.createElement('div');d.style.cssText='position:fixed;left:0;right:0;bottom:0;background:#fffdf6;color:#222;border-top:2px solid #c9a24d;padding:10px 16px calc(10px + env(safe-area-inset-bottom));text-align:center;font-size:15px;line-height:1.4;display:none';d.textContent=MSG;document.body.appendChild(d);addEventListener('click',()=>{if(performance.now()>suppressUntil)d.style.display=open?'block':'none'})}
+window.__card={toggle,step:advance,state:()=>({T,open,scrub:!!scrub})};
 if(Q.has('t')){open=true;advance(parseFloat(Q.get('t'))||0);pill.style.opacity=0}
 else if(location.hash==='#risen'||location.hash==='#open'){open=true;advance(5);pill.style.opacity=0}
 else{update(0);renderer.render(scene,cam);if(Q.has('shelf'))setTimeout(toggle,400)}
 if(!Q.has('manual')){let last=performance.now();const small=Q.has('shelf');let idle=0;const loop=n=>{requestAnimationFrame(loop);if(small&&n-last<32)return;const dt=Math.max(0,Math.min(.1,(n-last)/1000));last=n;
-  const still=!open&&T===0&&coverS.atRest&&springs.every(o=>o.s.atRest)&&alive<.01;idle=still?idle+dt:0;if(idle>.6)return;update(dt);renderer.render(scene,cam)};requestAnimationFrame(loop)}
+  const still=!scrub&&!open&&T===0&&coverS.atRest&&springs.every(o=>o.s.atRest)&&alive<.01;idle=still?idle+dt:0;if(idle>.6)return;update(dt);renderer.render(scene,cam)};requestAnimationFrame(loop)}
 window.__ready=true;
 </script></body></html>
