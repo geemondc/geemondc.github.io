@@ -97,8 +97,17 @@ function poseOf(s){
   pieces:ART.pieces.map(function(p,i){
    var pop=s.pop[i],raised=clamp01(pop),rise=Math.sin(raised*Math.PI/2);
    var deg=pop>1?(pop-1)*80:-PIECE_FLAT*(1-pop);
+   /* TUCK1226 Gary: fold INSIDE the cover like Lovable Teacup. Pieces taller
+      than the panel slide toward the hinge and scale to fit panel depth as
+      they flatten, so nothing peeks out beyond the closed cover. Open pose
+      (pop>=.6) is untouched. */
+   var over=p.z+p.h-(PANEL_D-16),tuck=0,fitS=1,zT=p.z;
+   if(over>0){var tt=1-clamp01((pop-.02)/.58);tuck=tt*tt*(3-2*tt);
+    fitS=Math.min(1,(PANEL_D-24)/p.h);
+    var zTgt=Math.max(8,Math.min(p.z,PANEL_D-16-p.h*fitS));zT=p.z+(zTgt-p.z)*tuck}
+   var pScale=(1-(1-fitS)*tuck).toFixed(4);
    var depth=p.z+(1-rise)*p.h*.6;
-   return{piece:"translateZ("+u(p.z)+") rotateX("+deg.toFixed(2)+"deg)",
+   return{piece:"translateZ("+u(zT)+") rotateX("+deg.toFixed(2)+"deg) scale("+pScale+")",op:clamp01(up/.05).toFixed(3),
     back:(deg<CAMERA_PITCH-90?Math.min(.85,(-54-deg)/36).toFixed(2):"0"),shade:(.05*(1-raised)+.03*(1-up)).toFixed(3),
     floor:"matrix(1,0,"+(-(LIGHT_X/LIGHT_Y)*rise).toFixed(4)+","+(rise/LIGHT_Y).toFixed(4)+",0,0)",
     floorO:(.22*raised*up).toFixed(3),
@@ -135,7 +144,7 @@ var btn=document.getElementById('card'),pill=document.getElementById('pill');
 var stack=stackAt(false),goal=false,want=false,raf=0,touched=false,drag=null,hold=0,skipClick=false,open=false;
 function paint(s){var pose=poseOf(s);els.wall.style.transform=pose.wall;els.wallShade.style.opacity=pose.wallShade;
  els.coverShade.style.opacity=pose.coverShade;els.floorShade.style.opacity=pose.floorShade;
- pose.pieces.forEach(function(p,i){els.pieces[i].style.transform=p.piece;els.backs[i].style.opacity=p.back;els.shades[i].style.opacity=p.shade;
+ pose.pieces.forEach(function(p,i){els.pieces[i].style.transform=p.piece;els.pieces[i].style.opacity=(p.op==null?1:p.op);els.backs[i].style.opacity=p.back;els.shades[i].style.opacity=p.shade;
   els.casts[i].style.transform=p.floor;els.casts[i].style.opacity=p.floorO;
   els.casts[i+ART.pieces.length].style.transform=p.wall;els.casts[i+ART.pieces.length].style.opacity=p.wallO;});}
 var calm=function(){return matchMedia('(prefers-reduced-motion: reduce)').matches};
