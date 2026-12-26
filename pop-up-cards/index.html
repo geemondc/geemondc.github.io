@@ -2562,6 +2562,160 @@ body.heroOpen1226 #spotlight>div:first-child{aspect-ratio:9/12!important}
   sync();
 })();
 </script>
+<!-- nosspot1226 Gary Dec 26: "i got lost searching and looking at
+     spotlight section so get rid of that. just make the boxes big
+     enough to be able to click and get to see card open and close
+     and drag just like teacup" + "too many buttons per square" +
+     "each square should just be the card" + Lovable setup guide.
+     NO spotlight. Title -> Teacup free box (actual card, tap/drag)
+     -> occasion chips -> search -> big clean squares: just the
+     closed card, name, occasion, ONE red Send button. Tap the card
+     and it plays RIGHT IN ITS BOX, big, open/close/drag like the
+     Teacup, stationery underneath. Nothing moves unless clicked. -->
+<style id="nosspot1226-css">
+#lovSpot,#intro1226,.occHead,.spotBtn{display:none!important}
+/* browse bar: chips, then search — Lovable order, nothing else */
+#nfBrowse .nfTop,#nfBrowse .nfView{display:none!important}
+#nfBrowse{margin-top:16px!important;padding:12px 14px 14px!important}
+#lovCount{margin-top:8px}
+/* big clean squares: just the card */
+main{max-width:1180px!important}
+#grid{gap:30px 22px!important;margin-top:18px!important}
+@media(max-width:759px){#grid{grid-template-columns:1fr!important}}
+@media(min-width:760px){#grid{grid-template-columns:1fr 1fr!important}}
+@media(min-width:1100px){#grid{grid-template-columns:repeat(3,1fr)!important}}
+body.cards-grid #grid{grid-template-columns:1fr 1fr!important}
+@media(min-width:760px){body.cards-grid #grid{grid-template-columns:repeat(3,1fr)!important}}
+#grid .piece{display:flex;flex-direction:column;background:rgba(255,253,246,.75);
+  border:1px solid rgba(160,120,60,.28);border-radius:22px;padding:14px 14px 16px!important;
+  box-shadow:0 12px 32px rgba(120,90,40,.14);content-visibility:visible}
+body.dark #grid .piece{background:rgba(43,32,24,.85)}
+#grid .piece .frame{order:1;aspect-ratio:8/5;border-radius:16px;overflow:hidden;position:relative;
+  transition:aspect-ratio .45s ease}
+#grid .piece.playing1226 .frame{aspect-ratio:4/5}
+#grid .piece .frame iframe{display:none!important;width:100%;height:100%;border:0}
+#grid .piece.playing1226 .frame iframe{display:block!important}
+#grid .piece.playing1226 .thumb1226{display:none!important}
+#grid .piece h2{order:2;font-size:21px!important;margin:14px 2px 0!important;cursor:default}
+#grid .piece .occ1226{order:3;font-size:13.5px;color:#8a6d3f;margin:3px 2px 0}
+body.dark #grid .piece .occ1226{color:#e8d9bd}
+#grid .piece .line,#grid .piece .price{display:none!important}
+#grid .piece .cta{order:4;width:100%;min-height:54px;margin-top:13px!important;
+  display:flex;align-items:center;justify-content:center;text-align:center;
+  background:#f04444!important;color:#fff!important;border:none!important;border-radius:14px!important;
+  font:700 17.5px Georgia,serif!important;text-decoration:none;padding:13px 10px!important}
+#grid .piece .cta:active{background:#d92f2f!important}
+/* write/full-screen only appear once the card is playing in its box */
+#grid .piece .full{display:none!important}
+#grid .piece.playing1226 .full{order:5;display:inline-flex!important;align-items:center;
+  justify-content:center;min-height:44px;margin-top:8px;padding:8px 12px;
+  border:1.5px solid #14655e;border-radius:12px;color:#14655e!important;
+  font:700 15px Georgia,serif;text-decoration:none;background:#fffdf6}
+#grid .piece.playing1226{outline:3px solid #f04444;outline-offset:2px}
+.thumb1226 .tbadge{font-size:14.5px;padding:9px 18px}
+/* Teacup box stays the warm mint hero, actual card inside */
+#spotlight{max-width:860px!important}
+.warmBrowse{display:none!important}
+</style>
+<script id="nosspot1226-js">
+(function(){
+  var grid=document.getElementById('grid');
+  if(!grid||document.getElementById('nosspot1226-done'))return;
+  var done=document.createElement('span');done.id='nosspot1226-done';done.hidden=true;
+  document.body.appendChild(done);
+
+  /* rescue the pay box out of the spotlight, park it after the grid */
+  var pay=document.getElementById('popNoCodePay');
+  var excl=document.querySelector('.exclusion');
+  if(pay&&excl&&pay.parentNode!==excl.parentNode)excl.parentNode.insertBefore(pay,excl);
+  else if(pay&&grid)grid.parentNode.insertBefore(pay,grid.nextSibling);
+
+  /* spotlight + intro demo machinery: gone */
+  ['lovSpot','intro1226'].forEach(function(id){
+    var el=document.getElementById(id);if(el)el.remove();
+  });
+  document.querySelectorAll('.occHead,.spotBtn').forEach(function(el){el.remove();});
+  document.body.classList.remove('nf-rows');
+  document.body.classList.add('nf-all');
+
+  /* count line says what actually happens now */
+  var count=document.getElementById('lovCount');
+  if(count&&count.children[1])
+    count.children[1].textContent='Tap a card to open it right here · drag to fold & open';
+
+  var OCC={thanks:'Thank you',birthday:'Birthday',love:'Love & wedding',
+    anniversary:'Anniversary',valentine:"Valentine's",mothers:"Mother's Day",
+    fathers:"Father's Day",getwell:'Get well',sympathy:'Sympathy',
+    congrats:'Congratulations',newhome:'New home',thinking:'Thinking of you',
+    retirement:'Retirement',new:'Baby & grad',luck:'Good luck',holiday:'Holidays',
+    sorry:'Sorry',farewell:'Farewell',encouragement:'Encouragement',
+    because:'Just because',friendship:'Friendship'};
+
+  var playing=null;
+  function stop(piece){
+    if(!piece)return;
+    var fr=piece.querySelector('.frame iframe');
+    if(fr)fr.removeAttribute('src');
+    piece.classList.remove('playing1226');
+    if(playing===piece)playing=null;
+  }
+  function play(piece){
+    if(playing&&playing!==piece)stop(playing);
+    var fr=piece.querySelector('.frame iframe');
+    var url=piece.dataset.spotUrl||
+      (fr&&(fr.getAttribute('data-src')||fr.getAttribute('src')))||'';
+    if(fr&&url&&fr.getAttribute('src')!==url)fr.src=url;
+    piece.classList.add('playing1226');
+    playing=piece;
+  }
+
+  grid.querySelectorAll('.piece').forEach(function(piece){
+    var name=(piece.querySelector('h2')||{}).textContent||'Pop-Up Card';
+    /* occasion label under the name, Lovable style */
+    if(!piece.querySelector('.occ1226')){
+      var occ=document.createElement('p');occ.className='occ1226';
+      occ.textContent=OCC[piece.dataset.cat]||'';
+      var h=piece.querySelector('h2');
+      if(h)h.parentNode.insertBefore(occ,h.nextSibling);else piece.appendChild(occ);
+    }
+    /* ONE red button per square */
+    var cta=piece.querySelector('a.cta');
+    if(cta){
+      if(piece.dataset.slug==='teacup')cta.textContent='Send this card free';
+      else if(piece.dataset.slug==='cube')cta.textContent='Make mine · $5';
+      else cta.textContent='Send this card · $1';
+      cta.removeAttribute('data-i18n');
+    }
+    /* tap the closed card -> it opens in its own big box, drag like Teacup */
+    var thumb=piece.querySelector('.thumb1226');
+    if(thumb){
+      thumb.setAttribute('aria-label','Tap to open '+name+' right here — drag to fold and open');
+      var badge=thumb.querySelector('.tbadge');
+      if(badge)badge.textContent='▶ Tap to open it';
+      thumb.onclick=function(){play(piece);};
+    }
+    var h2=piece.querySelector('h2');
+    if(h2){h2.title='Tap to open '+name;h2.onclick=function(){play(piece);};}
+  });
+
+  /* Make mine needs the card URL even if it was never played */
+  grid.addEventListener('click',function(e){
+    var a=e.target.closest&&e.target.closest('a.cta[href^="mailto:"]');
+    if(!a)return;
+    var piece=a.closest('.piece'),fr=piece&&piece.querySelector('.frame iframe');
+    if(fr&&piece.dataset.spotUrl&&!fr.getAttribute('src'))
+      fr.src=piece.dataset.spotUrl;
+  },true);
+
+  /* search/filter: stop a hidden playing card */
+  document.addEventListener('input',function(){
+    if(playing&&playing.hidden)stop(playing);
+  });
+  document.addEventListener('click',function(){
+    setTimeout(function(){if(playing&&playing.hidden)stop(playing);},0);
+  });
+})();
+</script>
 </body>
 </html>
 
