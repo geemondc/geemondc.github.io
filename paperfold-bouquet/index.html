@@ -54,7 +54,7 @@ class FlapSpring {
   }
 }
 const Q=new URLSearchParams(location.search), clean=(k,d)=>(Q.get(k)||'').trim().slice(0,k==='msg'?240:40)||d;
-const TO=clean('to','Reese'), FROM=clean('from','Dr. Gee & Future Ready'), MSG=clean('msg','You showed up for me. It meant the world.'), OPEN=clean('opening','Thank you,'), SIGN=clean('signoff',''), LONG=MSG.length>90;
+let TO=clean('to','Reese'), FROM=clean('from','Dr. Gee & Future Ready'), MSG=clean('msg','You showed up for me. It meant the world.'), OPEN=clean('opening','Thank you,'), SIGN=clean('signoff',''), LONG=MSG.length>90;
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
 document.body.appendChild(renderer.domElement);
@@ -80,7 +80,7 @@ function vein(g,x,y,len,a,col){g.strokeStyle=col;g.lineWidth=4;g.lineCap='round'
 function tex(c){const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
 function tint(src,col){const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const g=c.getContext('2d');g.drawImage(src,0,0);g.globalCompositeOperation='source-in';g.fillStyle=col;g.fillRect(0,0,c.width,c.height);return c}
 function outlined(src){const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const g=c.getContext('2d'),d=tint(src,'#4a2436');for(let i=0;i<8;i++)g.drawImage(d,Math.cos(i*Math.PI/4)*2.4,Math.sin(i*Math.PI/4)*2.4);g.drawImage(src,0,0);return c}
-const mat=(c,side)=>new THREE.MeshLambertMaterial({map:tex(c),alphaTest:.5,side,emissive:0xffffff,emissiveMap:tex(c),emissiveIntensity:.07});
+const mat=(c,side)=>{const t=tex(c);return new THREE.MeshLambertMaterial({map:t,alphaTest:.5,side,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.07})};
 /* a piece of card with thickness, hinged on its bottom edge */
 function card(w,h,draw,{back=null,print=true}={}){
   const c=canvas(w,h); draw(c.getContext('2d'),c.width,c.height); const art=print?outlined(c):c;
@@ -88,13 +88,13 @@ function card(w,h,draw,{back=null,print=true}={}){
   const grp=new THREE.Group();
   const f=new THREE.Mesh(geo,mat(art,THREE.FrontSide)), b=new THREE.Mesh(geo,mat(back?tint(art,back):art,THREE.BackSide)); if(!back)b.material.color.set(0xd9c3c3);
   const edge=new THREE.Mesh(geo,mat(tint(art,'#c9a98a'),THREE.DoubleSide)); edge.position.z=-.018; b.position.z=-.02;
-  f.castShadow=true; f.receiveShadow=true; edge.receiveShadow=true; grp.add(f,edge,b); return grp;
+  f.castShadow=true; f.receiveShadow=true; edge.receiveShadow=true; grp.add(f,edge,b); grp.userData={canvas:c,art,mats:[f.material,b.material,edge.material]}; return grp;
 }
 
 /* ---------- the card: base page, centre hinge, back page ---------- */
 const W=6, D=4.6, H=4.6, HY=.13;
 function wrapText(g,text,max){const out=[''];for(const w of text.split(/\s+/)){const t=(out[out.length-1]+' '+w).trim();if(g.measureText(t).width>max&&out[out.length-1])out.push(w);else out[out.length-1]=t}return out}
-const base=card(W,D,(g,w,h)=>{
+function drawBase(g,w,h){
   const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#f6c98d');gr.addColorStop(1,'#fbe3bd');g.fillStyle=gr;g.fillRect(0,0,w,h);
   /* table planks and a round doily, printed flat on the page */
   g.strokeStyle='rgba(160,96,52,.28)';g.lineWidth=4;for(let y=60;y<h*.66;y+=78){g.beginPath();g.moveTo(0,y);g.lineTo(w,y+6);g.stroke()}
@@ -102,10 +102,11 @@ const base=card(W,D,(g,w,h)=>{
   lay(g,'#fff6ea',ell(w/2,h*.40,312,172));
   lay(g,'#f7d9d0',ell(w/2,h*.40,270,146),{sh:false});
   lay(g,'#fffaf0',g=>g.roundRect(w*.07,h*.665,w*.86,h*.305,34));
-  g.textAlign='center';g.fillStyle='#8a2f4a';g.font='italic 700 76px Georgia,serif';g.fillText(OPEN+' '+TO+'.',w/2,h*.742,w*.8);
+  g.textAlign='center';g.fillStyle='#8a2f4a';g.font='italic 700 76px Georgia,serif';g.fillText((OPEN+' '+TO).trim()+(TO?'.':''),w/2,h*.742,w*.8);
   g.fillStyle='#4a2c36';g.font='52px Georgia,serif';wrapText(g,LONG?'My words are just below.':MSG,w*.76).slice(0,2).forEach((l,i)=>g.fillText(l,w/2,h*.808+i*56,w*.8));
-  g.fillStyle='#8a2f4a';g.font='italic 54px Georgia,serif';g.fillText((SIGN||'—')+' '+FROM,w/2,h*.95,w*.7);
-},{print:false});
+  g.fillStyle='#8a2f4a';g.font='italic 54px Georgia,serif';g.fillText(FROM?((SIGN||'—')+' '+FROM):(SIGN||''),w/2,h*.95,w*.7);
+}
+const base=card(W,D,drawBase,{print:false});
 base.rotation.x=Math.PI/2; base.children.forEach(m=>{m.castShadow=false});
 /* plane faces down after +90 about x, so flip it to face up with text readable */
 base.rotation.x=-Math.PI/2; base.position.z=D; scene.add(base);
@@ -133,17 +134,37 @@ const inside=card(W,H,(g,w,h)=>{
 },{back:'#9a3558',print:false});
 hinge.add(inside);
 /* cover art on the outside face (drawn upside down so it reads when shut) */
-const cov=canvas(W,H);{const g=cov.getContext('2d'),w=cov.width,h=cov.height;g.translate(0,h);g.scale(1,-1);
+const cov=canvas(W,H);function drawCover(){const g=cov.getContext('2d'),w=cov.width,h=cov.height;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);g.translate(0,h);g.scale(1,-1);
   g.fillStyle='#8f2f52';g.fillRect(0,0,w,h);
   lay(g,'#f2d98c',gc=>gc.roundRect(34,34,w-68,h-68,40),{lip:false});lay(g,'#a93c60',gc=>gc.roundRect(46,46,w-92,h-92,32),{lip:false,sh:false});
-  g.textAlign='center';g.fillStyle='#fff1cf';g.font='italic 700 112px Georgia,serif';g.fillText('Thank you',w/2,h*.22);g.font='italic 66px Georgia,serif';g.fillText('for '+TO,w/2,h*.31,w*.8);
+  g.textAlign='center';g.fillStyle='#fff1cf';g.font='italic 700 112px Georgia,serif';g.fillText('Thank you',w/2,h*.22);g.font='italic 66px Georgia,serif';g.fillText(TO?'for '+TO:'',w/2,h*.31,w*.8);
   [[-.9,200],[-2.25,200],[-.35,150],[-2.8,150],[-1.57,230]].forEach(([a,l],i)=>lay(g,i%2?'#3f8f62':'#5fae74',leaf(w/2,h*.66,l,52,a)));
   const fl=(x,y,r,c1,c2)=>{for(let i=0;i<8;i++){const a=i/8*Math.PI*2;lay(g,c1,ell(x+Math.cos(a)*r*.62,y+Math.sin(a)*r*.62,r*.5,r*.34,a))}lay(g,c2,ell(x,y,r*.4,r*.4))};
   fl(w*.5,h*.47,92,'#ffd7c2','#ffb23e');fl(w*.35,h*.55,74,'#ffc247','#8a4a22');fl(w*.65,h*.55,74,'#c9a5f0','#ffe9a8');
   lay(g,'#f0bd7e',poly([[w*.36,h*.62],[w*.64,h*.62],[w*.53,h*.84],[w*.47,h*.84]]));
   lay(g,'#2f9d96',ell(w*.43,h*.66,66,32,.3));lay(g,'#2f9d96',ell(w*.57,h*.66,66,32,-.3));lay(g,'#54c2b8',ell(w*.5,h*.66,26,26));
 }
-const cover=new THREE.Mesh(new THREE.PlaneGeometry(W,H).translate(0,H/2,0),new THREE.MeshLambertMaterial({map:tex(cov),side:THREE.BackSide,emissive:0xffffff,emissiveMap:tex(cov),emissiveIntensity:.12}));
+drawCover();
+const covTex=tex(cov);
+const cover=new THREE.Mesh(new THREE.PlaneGeometry(W,H).translate(0,H/2,0),new THREE.MeshLambertMaterial({map:covTex,side:THREE.BackSide,emissive:0xffffff,emissiveMap:covTex,emissiveIntensity:.12}));
+/* livepreview1226: redraw printed plaque + cover as the maker types */
+window.__liveWords=function(v){
+ try{
+  OPEN=(v.opening||'Dear').slice(0,40);TO=(v.to||'').slice(0,40);
+  MSG=(v.msg||'').slice(0,240);SIGN=(v.signoff||'').slice(0,40);
+  FROM=(v.from||'').slice(0,40);LONG=MSG.length>90;
+  var bc=base.userData.canvas,bg=bc.getContext('2d');
+  bg.setTransform(1,0,0,1,0,0);bg.clearRect(0,0,bc.width,bc.height);
+  drawBase(bg,bc.width,bc.height);
+  base.userData.mats.forEach(function(m){
+   if(m.map)m.map.needsUpdate=true;
+   if(m.emissiveMap)m.emissiveMap.needsUpdate=true;
+  });
+  drawCover();covTex.needsUpdate=true;
+  renderer.render(scene,cam);
+ }catch(e){}
+};
+
 cover.position.z=-.03; cover.castShadow=true; cover.scale.set(1.012,1.035,1); hinge.add(cover);
 /* curtains and sill pots stand off the back page as it rises */
 function curtain(sign){return card(1.35,3.35,(g,w,h)=>{const X=x=>sign<0?x:w-x;
@@ -245,13 +266,13 @@ addEventListener('resize',()=>{size();update(0);renderer.render(scene,cam)});siz
 const pill=document.getElementById('pill'), back=document.getElementById('back');
 let backTimer;
 function toggle(){open=!open;pill.style.opacity=open?0:1;if(Q.has('sent')&&open&&!backTimer)backTimer=setTimeout(()=>back.style.display='block',5000);if(navigator.vibrate)try{navigator.vibrate(12)}catch(e){}}
-addEventListener('click',e=>{if(e.target!==back&&performance.now()>suppressUntil)toggle()});
+addEventListener('click',e=>{if(e.target!==back&&performance.now()>suppressUntil&&!(e.target.closest&&e.target.closest('#baPanel,#stationery,#stBar,#stWrite,button,a,input,textarea,[contenteditable]')))toggle()});
 /* Gary 1226: Lovable click-drag scrub both ways at finger speed, release springs home.
    Mouse drags immediately; touch holds 140ms first so shelf scrolling still works. */
 let drag=null,holdT=0;
 addEventListener('touchmove',e=>{if(drag&&drag.ready&&e.cancelable)e.preventDefault()},{passive:false});
 addEventListener('pointerdown',e=>{
-  if(e.target===back||(e.pointerType==='mouse'&&e.button!==0))return;
+  if(e.target===back||(e.pointerType==='mouse'&&e.button!==0)||(e.target.closest&&e.target.closest('#baPanel,#stationery,#stBar,#stWrite,button,a,input,textarea,[contenteditable]')))return;
   const mouse=e.pointerType==='mouse';
   drag={id:e.pointerId,y:e.clientY,startT:Math.min(T,2.05),ready:mouse,moved:false,lastT:T,lastTime:e.timeStamp,vel:0};
   clearTimeout(holdT);if(!mouse)holdT=setTimeout(()=>{if(drag)drag.ready=true},140);
@@ -282,7 +303,7 @@ function endDrag(e){
 addEventListener('pointerup',endDrag);
 addEventListener('pointercancel',endDrag);
 
-addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle()}});
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,[contenteditable]'))return;if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle()}});
 function advance(s){for(let i=Math.round(s*60);i>0;i--)update(1/60);renderer.render(scene,cam)}
 if(LONG){const d=document.createElement('div');d.style.cssText='position:fixed;left:0;right:0;bottom:0;background:#fffdf6;color:#222;border-top:2px solid #c9a24d;padding:10px 16px calc(10px + env(safe-area-inset-bottom));text-align:center;font-size:15px;line-height:1.4;display:none';d.textContent=MSG;document.body.appendChild(d);addEventListener('click',()=>{if(performance.now()>suppressUntil)d.style.display=open?'block':'none'})}
 window.__card={toggle,step:advance,state:()=>({T,open,scrub:!!scrub})};
@@ -555,4 +576,70 @@ html.showcase1226-maker .cardwords,html.showcase1226-maker .line,html.showcase12
 }
 </style>
 <!-- /leftmargin1226 -->
+<!-- livepreview1226 Gary: writing changes on the card as you type (Emerald standard); whole card, no crop/overlap -->
+<style id="livepreview1226-css">
+@media(min-width:900px){
+ html body:has(#stationery.show) canvas,html body:has(#words.show) canvas{transform:translateX(-22.5vw) scale(.66)!important;transform-origin:50% 50%!important}
+}
+@media(min-width:1400px){
+ html body:has(#stationery.show) canvas,html body:has(#words.show) canvas{transform:translateX(-18vw) scale(.68)!important}
+}
+@media(min-width:1800px){
+ html body:has(#stationery.show) canvas,html body:has(#words.show) canvas{transform:translateX(-15vw) scale(.74)!important}
+}
+@media(max-width:899px){
+ html body:has(#stationery.show) canvas,html body:has(#words.show) canvas{transform:translateY(-24vh) scale(.68)!important;transform-origin:50% 50%!important}
+}
+/* closed cover projects wider than the open scene: smaller, whole, clear of panel */
+canvas{transition:transform .7s ease}
+@media(min-width:900px){
+ html.lp-closed body:has(#stationery.show) canvas,html.lp-closed body:has(#words.show) canvas{transform:translateX(-22.5vw) scale(.54)!important}
+}
+@media(min-width:1400px){
+ html.lp-closed body:has(#stationery.show) canvas,html.lp-closed body:has(#words.show) canvas{transform:translateX(-18vw) scale(.54)!important}
+}
+@media(min-width:1800px){
+ html.lp-closed body:has(#stationery.show) canvas,html.lp-closed body:has(#words.show) canvas{transform:translateX(-15vw) scale(.58)!important}
+}
+</style>
+<script id="livepreview1226-js">(function(){
+/* panel clicks must never fold/open the card behind them */
+['click','pointerdown','touchstart'].forEach(function(ev){
+ document.addEventListener(ev,function(e){
+  if(e.target&&e.target.closest&&e.target.closest('#baPanel'))e.stopPropagation();
+ });
+});
+var q=new URLSearchParams(location.search);
+if(!q.has('make'))return;
+function sync(){
+ if(!window.__liveWords)return;
+ var v={opening:'Dear',to:'',msg:'',signoff:'With love,',from:''};
+ var st=document.getElementById('stationery');
+ if(st&&st.querySelector('[data-f]')){
+  st.querySelectorAll('[data-f]').forEach(function(el){v[el.dataset.f]=el.textContent.trim()});
+ }else{
+  var t=document.getElementById('mTo'),m=document.getElementById('mMsg'),f=document.getElementById('mFrom');
+  if(t)v.to=t.value.trim();if(m)v.msg=m.value.trim();if(f)v.from=f.value.trim();
+ }
+ window.__liveWords(v);
+}
+var timer=0;
+function soon(){clearTimeout(timer);timer=setTimeout(sync,90)}
+document.addEventListener('input',soon,true);
+var st=document.getElementById('stationery');
+if(st)new MutationObserver(soon).observe(st,{childList:true,subtree:true,characterData:true});
+/* module scripts run after this; wait for the engine, then first sync */
+var tries=0,iv=setInterval(function(){
+ if(window.__liveWords||++tries>60){clearInterval(iv);sync()}
+},150);
+/* closed cover gets its own smaller framing (see lp-closed CSS) */
+setInterval(function(){
+ try{
+  var s=window.__card&&window.__card.state();
+  document.documentElement.classList.toggle('lp-closed',!!s&&(!s.open||s.T<0.35));
+ }catch(e){}
+},200);
+})();
+</script>
+<!-- /livepreview1226 -->
 </body></html>
