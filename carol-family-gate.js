@@ -1,4 +1,4 @@
-/* Carol family gate v2 — encrypted content (Dec 25, 2026).
+/* Carol family gate v2.1 single-unlock — encrypted content (Dec 25, 2026).
    Private page content ships as AES-256-GCM ciphertext. The family code
    derives the key in the browser (PBKDF2-HMAC-SHA256, 310k rounds);
    wrong code cannot decrypt. After one correct entry the derived key is
