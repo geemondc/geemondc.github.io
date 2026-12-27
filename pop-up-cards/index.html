@@ -880,4 +880,102 @@ var dOff=document.getElementById('drawerOff');if(dOff)dOff.addEventListener('cli
  .sub{font-size:15.5px!important;line-height:1.45!important;margin:0 auto 10px!important}
 }
 </style>
+
+<style id="sidecollapse1227-css">/*sidecollapse1227 Gary: left shelf scrolls, Categories+Explore collapsible, Off stays visible*/
+/* desktop sidebar: bounded height + own scroll (was overflow:hidden, bottom unreachable) */
+.catSide{max-height:calc(100vh - 92px);max-height:calc(100dvh - 92px);overflow-y:auto!important;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#d9c08a transparent}
+.catSide::-webkit-scrollbar,#drawer::-webkit-scrollbar{width:8px}
+.catSide::-webkit-scrollbar-thumb,#drawer::-webkit-scrollbar-thumb{background:#d9c08a;border-radius:99px}
+/* phone drawer: full-height own scroll */
+#drawer{height:100vh;height:100dvh;max-height:100dvh;overflow-y:auto!important;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#d9c08a transparent;box-sizing:border-box;padding-bottom:34px}
+/* Off buttons stick while shelf scrolls */
+#drawerOff{position:sticky!important;top:0;float:right;z-index:5}
+#sideOff{position:sticky!important;top:0;float:right;z-index:5}
+/* collapsible section heads */
+.collapseHead{display:flex;align-items:center;justify-content:space-between;width:100%;background:transparent;border:0;cursor:pointer;text-align:left;padding:8px 8px 8px 8px;font:inherit;color:#43331f;border-radius:10px}
+.collapseHead:hover{background:#fdf6e3}
+.collapseHead .chev{font-size:15px;color:#8a6d43;transition:transform .25s ease;margin-left:10px}
+.collapseHead[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+#drawer .collapseHead{font-size:19px;margin-top:14px}
+.catSide .collapseHead{font-size:21px}
+.collapsedBody{display:none!important}
+/* scroll hint, sticks at shelf bottom until near end */
+.scrollHint{position:sticky;bottom:6px;display:block;width:fit-content;margin:8px 0 0 auto;text-align:center;font-size:13px;color:#8a6d43;background:#fff8ea;border:1px solid #ecd9ae;border-radius:999px;padding:5px 12px;pointer-events:none;box-shadow:0 4px 14px rgba(90,60,20,.18)}
+.catSide .scrollHint{background:#fffdf6}
+.scrollHint.hide{display:none}
+/* restore must be obvious when shelf is off */
+#restoreSide{display:none;position:fixed;left:10px;top:76px;z-index:35;border:1px solid #d9c08a;background:#fffdf6;color:#43331f;border-radius:999px;padding:10px 16px;font-size:15px;box-shadow:0 8px 24px rgba(90,60,20,.25);cursor:pointer}
+body.sideOff #restoreSide{display:block}
+body.sideOff #menuBtn{background:#e63946;color:#fff;border-color:#e63946}
+.collapseHead .showHint{display:none;font-size:12px;color:#b07d2b;margin-left:8px}
+.collapseHead[aria-expanded="false"] .showHint{display:inline}
+</style>
+<script id="sidecollapse1227-js">/*sidecollapse1227*/
+(function(){
+ function makeCollapsible(head,body,label){
+  if(!head||!body||head.dataset.collapseDone)return;
+  head.dataset.collapseDone="1";
+  var btn=document.createElement("button");
+  btn.type="button";btn.className="collapseHead";btn.setAttribute("aria-expanded","true");
+  btn.setAttribute("aria-label",label+" — tap to collapse or expand");
+  btn.innerHTML="<span>"+label+"<span class=\"showHint\">tap to show</span></span><span class=\"chev\" aria-hidden=\"true\">▾</span>";
+  head.parentNode.replaceChild(btn,head);
+  btn.addEventListener("click",function(e){
+   e.stopPropagation(); /* collapsing must not close the phone drawer */
+   var open=btn.getAttribute("aria-expanded")==="true";
+   btn.setAttribute("aria-expanded",String(!open));
+   body.classList.toggle("collapsedBody",open);
+   updateHints();
+  });
+ }
+ function setup(root){
+  if(!root)return;
+  /* Categories: heading + .catList */
+  var catList=root.querySelector(".catList");
+  var catHead=null;
+  root.querySelectorAll("h2,h3").forEach(function(h){if(h.textContent.trim()==="Categories")catHead=h});
+  makeCollapsible(catHead,catList,"Categories");
+  /* Explore: .siteLinks h2 + links wrapped for toggling */
+  var sl=root.querySelector(".siteLinks");
+  if(sl){
+   var eh=null;sl.querySelectorAll("h2,h3").forEach(function(h){if(h.textContent.trim()==="Explore")eh=h});
+   var wrap=document.createElement("div");wrap.className="exploreLinks";
+   Array.prototype.slice.call(sl.querySelectorAll("a")).forEach(function(a){wrap.appendChild(a)});
+   sl.appendChild(wrap);
+   makeCollapsible(eh,wrap,"Explore");
+  }
+  /* scroll hint */
+  if(!root.querySelector(".scrollHint")){
+   var hint=document.createElement("span");hint.className="scrollHint";hint.textContent="↓ scroll for more";
+   root.appendChild(hint);
+   root.addEventListener("scroll",updateHints,{passive:true});
+  }
+ }
+ function updateHints(){
+  document.querySelectorAll("#drawer,.catSide").forEach(function(root){
+   var hint=root.querySelector(".scrollHint");if(!hint)return;
+   var canScroll=root.scrollHeight>root.clientHeight+8;
+   var nearEnd=root.scrollTop+root.clientHeight>=root.scrollHeight-24;
+   hint.classList.toggle("hide",!canScroll||nearEnd);
+  });
+ }
+ /* floating restore + header label, so Off is never a dead end */
+ var restore=document.createElement("button");restore.id="restoreSide";restore.type="button";
+ restore.textContent="☰ Show Categories & Explore";restore.setAttribute("aria-label","Show sidebar with Categories and Explore");
+ document.body.appendChild(restore);
+ var menuBtn=document.getElementById("menuBtn");
+ function syncRestore(){
+  var off=document.body.classList.contains("sideOff");
+  if(menuBtn)menuBtn.textContent=off?"☰ Show sidebar":"☰ Sidebar";
+ }
+ restore.addEventListener("click",function(){if(menuBtn)menuBtn.click();syncRestore();});
+ new MutationObserver(syncRestore).observe(document.body,{attributes:true,attributeFilter:["class"]});
+ syncRestore();
+ setup(document.getElementById("drawer"));
+ setup(document.querySelector(".catSide"));
+ updateHints();
+ window.addEventListener("resize",updateHints);
+ setTimeout(updateHints,600);
+})();
+</script>
 </body></html>
