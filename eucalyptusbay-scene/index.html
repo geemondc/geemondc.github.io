@@ -17,6 +17,8 @@
     background:rgba(10,22,27,.55);color:#fff3d9;font-family:Georgia,'Times New Roman',serif;font-size:clamp(11px,2.9vw,15px);letter-spacing:2.5px;
     padding:7px 16px;border-radius:999px;border:1px solid rgba(255,243,217,.35);pointer-events:none;}
   body.wall #caption{display:none;}
+  #eucSound{position:absolute;right:12px;top:12px;z-index:6;border:1px solid rgba(255,243,217,.5);background:rgba(10,22,27,.62);color:#fff3d9;font:700 14px ui-sans-serif,system-ui;padding:10px 16px;border-radius:999px;cursor:pointer;backdrop-filter:blur(4px)}
+  body.wall #eucSound{display:none}
 </style>
 <script>if(self!==top||/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embedded')</script><style id="toys1224-emb">.embedded .lp-pagenav,.embedded #topBar,.embedded .topbar,.embedded header.topbar,.embedded .nxbrand,.embedded .foot,.embedded footer,.embedded .footer,.embedded #envOverlay,.embedded #sendCard,.embedded .gift,.embedded a[href*="envelopes.html?pick="],.embedded a[href*="theater.html"],.embedded #caption,.embedded .cap{display:none!important}html.embedded,html.embedded body{overflow-x:hidden!important}</style></head>
 <body>
@@ -25,10 +27,63 @@
   <div id="frame" role="img" aria-label="A living window: a timber meditation retreat above the Australian coast at sunset, a floor cushion and water bowl, lanterns lit, waves below.">
     <video id="film" src="/stillwater-retreat/sunset.mp4" poster="/stillwater-retreat/poster.svg" autoplay muted loop playsinline preload="auto"></video>
     <div id="caption">EUCALYPTUS BAY</div>
+    <button id="eucSound" aria-pressed="false">♪ Tap for chimes &amp; waves</button>
   </div>
 </div>
 <script>
   if (/(^|[#&])wall(?:nb)?([&#]|$)/.test(location.hash || '')) document.body.classList.add('wall');
+</script>
+
+<script>
+/* Eucalyptus Bay: chimes + waves, sound on, mute option (Gary Dec 27) */
+(function(){
+var btn=document.getElementById('eucSound'); if(!btn) return;
+var ctx=null,master=null,muted=false,started=false,timer=null;
+function label(){btn.textContent=muted?'🔇 Muted — tap for sound':(started&&ctx&&ctx.state==='running'?'♪ Chimes & waves · Mute':'♪ Tap for chimes & waves');btn.setAttribute('aria-pressed',muted?'true':'false')}
+function chime(){
+ if(!ctx||muted) return;
+ var notes=[523.25,587.33,659.25,783.99,880,1046.5];
+ var n=notes[Math.floor(Math.random()*notes.length)],t=ctx.currentTime;
+ [[n,.055],[n*2.76,.014],[n*5.4,.005]].forEach(function(p){
+  var o=ctx.createOscillator(),g=ctx.createGain(),pan=ctx.createStereoPanner?ctx.createStereoPanner():null;
+  o.type='sine';o.frequency.value=p[0];
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(p[1],t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+3.4);
+  o.connect(g); if(pan){pan.pan.value=Math.random()*1.4-.7;g.connect(pan);pan.connect(master)}else g.connect(master);
+  o.start(t);o.stop(t+3.6);
+ });
+ timer=setTimeout(chime,2200+Math.random()*3800);
+}
+function start(){
+ if(started){if(ctx&&ctx.state==='suspended')ctx.resume().then(label);return}
+ try{
+  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  master=ctx.createGain();master.gain.value=muted?0:.9;master.connect(ctx.destination);
+  // Waves: soft filtered noise swelling in and out
+  var len=ctx.sampleRate*4,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0),last=0;
+  for(var i=0;i<len;i++){var w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.2}
+  var src=ctx.createBufferSource();src.buffer=buf;src.loop=true;
+  var lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=520;
+  var wg=ctx.createGain();wg.gain.value=.16;
+  var lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.value=.075;lg.gain.value=.085;
+  lfo.connect(lg);lg.connect(wg.gain);
+  var lfo2=ctx.createOscillator(),lg2=ctx.createGain();lfo2.frequency.value=.13;lg2.gain.value=140;
+  lfo2.connect(lg2);lg2.connect(lp.frequency);
+  src.connect(lp);lp.connect(wg);wg.connect(master);src.start();lfo.start();lfo2.start();
+  started=true;ctx.resume().then(label);chime();label();
+ }catch(e){}
+}
+btn.addEventListener('click',function(e){
+ e.stopPropagation();
+ if(!started){muted=false;start();return}
+ muted=!muted;
+ if(master)master.gain.linearRampToValueAtTime(muted?0:.9,ctx.currentTime+.4);
+ if(!muted&&ctx.state==='suspended')ctx.resume();
+ label();
+});
+document.addEventListener('pointerdown',function(e){if(!muted&&e.target!==btn)start()},{passive:true});
+start();label();
+window.__eucSound=function(){return{started:started,muted:muted,state:ctx?ctx.state:'none',gain:master?master.gain.value:null}};
+})();
 </script>
 </body>
 </html>

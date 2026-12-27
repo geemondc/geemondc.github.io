@@ -17,6 +17,7 @@ h1{text-align:center;font-size:clamp(36px,7vw,62px);line-height:1.02;margin:22px
 .sub{text-align:center;font-size:clamp(18px,3vw,23px);color:#4c5a60;margin:0 0 20px}
 .hero{border:6px solid #fff;border-radius:24px;overflow:hidden;box-shadow:0 18px 50px rgba(60,40,0,.22);background:#000;aspect-ratio:4/3}
 .hero video{width:100%;height:100%;border:0;display:block;object-fit:cover}
+#eucSound{display:block;margin:8px auto 0;border:1px solid #146b5d;background:#fffdf7;color:#146b5d;font:800 15px system-ui;padding:10px 20px;border-radius:999px;cursor:pointer}
 .cap{text-align:center;font-style:italic;color:#7a6a4f;margin:10px 0 4px}
 .cta{text-align:center;margin:16px 0 8px}
 .btn{display:inline-block;font:800 17px system-ui;background:#146b5d;color:#fff;padding:14px 26px;border-radius:999px}
@@ -42,6 +43,7 @@ footer{text-align:center;color:#7a6a4f;font-style:italic;padding:30px 16px 8px}
 
 <div class="hero"><video src="../stillwater-retreat/sunset.mp4" poster="../stillwater-retreat/poster.jpg" autoplay muted loop playsinline preload="auto"></video></div>
 <p class="cap">Eucalyptus Bay — living, right here.</p>
+<button id="eucSound" aria-pressed="false">♪ Tap for chimes &amp; waves</button>
 <div class="cta"><a class="btn" href="../eucalyptusbay-scene/">Open it free →</a>
 <div class="free">Watching is free · Personalize a card for $1</div></div>
 
@@ -78,6 +80,58 @@ footer{text-align:center;color:#7a6a4f;font-style:italic;padding:30px 16px 8px}
 var io=new IntersectionObserver(function(es){es.forEach(function(e){var v=e.target;if(e.isIntersecting){v.play&&v.play().catch(function(){})}else{v.pause&&v.pause()}})},{threshold:.25});
 document.querySelectorAll('video').forEach(function(v){io.observe(v)});
 </script>
+
+<script>
+/* Eucalyptus Bay: chimes + waves, sound on, mute option (Gary Dec 27) */
+(function(){
+var btn=document.getElementById('eucSound'); if(!btn) return;
+var ctx=null,master=null,muted=false,started=false,timer=null;
+function label(){btn.textContent=muted?'🔇 Muted — tap for sound':(started&&ctx&&ctx.state==='running'?'♪ Chimes & waves · Mute':'♪ Tap for chimes & waves');btn.setAttribute('aria-pressed',muted?'true':'false')}
+function chime(){
+ if(!ctx||muted) return;
+ var notes=[523.25,587.33,659.25,783.99,880,1046.5];
+ var n=notes[Math.floor(Math.random()*notes.length)],t=ctx.currentTime;
+ [[n,.055],[n*2.76,.014],[n*5.4,.005]].forEach(function(p){
+  var o=ctx.createOscillator(),g=ctx.createGain(),pan=ctx.createStereoPanner?ctx.createStereoPanner():null;
+  o.type='sine';o.frequency.value=p[0];
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(p[1],t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+3.4);
+  o.connect(g); if(pan){pan.pan.value=Math.random()*1.4-.7;g.connect(pan);pan.connect(master)}else g.connect(master);
+  o.start(t);o.stop(t+3.6);
+ });
+ timer=setTimeout(chime,2200+Math.random()*3800);
+}
+function start(){
+ if(started){if(ctx&&ctx.state==='suspended')ctx.resume().then(label);return}
+ try{
+  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  master=ctx.createGain();master.gain.value=muted?0:.9;master.connect(ctx.destination);
+  // Waves: soft filtered noise swelling in and out
+  var len=ctx.sampleRate*4,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0),last=0;
+  for(var i=0;i<len;i++){var w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.2}
+  var src=ctx.createBufferSource();src.buffer=buf;src.loop=true;
+  var lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=520;
+  var wg=ctx.createGain();wg.gain.value=.16;
+  var lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.value=.075;lg.gain.value=.085;
+  lfo.connect(lg);lg.connect(wg.gain);
+  var lfo2=ctx.createOscillator(),lg2=ctx.createGain();lfo2.frequency.value=.13;lg2.gain.value=140;
+  lfo2.connect(lg2);lg2.connect(lp.frequency);
+  src.connect(lp);lp.connect(wg);wg.connect(master);src.start();lfo.start();lfo2.start();
+  started=true;ctx.resume().then(label);chime();label();
+ }catch(e){}
+}
+btn.addEventListener('click',function(e){
+ e.stopPropagation();
+ if(!started){muted=false;start();return}
+ muted=!muted;
+ if(master)master.gain.linearRampToValueAtTime(muted?0:.9,ctx.currentTime+.4);
+ if(!muted&&ctx.state==='suspended')ctx.resume();
+ label();
+});
+document.addEventListener('pointerdown',function(e){if(!muted&&e.target!==btn)start()},{passive:true});
+start();label();
+window.__eucSound=function(){return{started:started,muted:muted,state:ctx?ctx.state:'none',gain:master?master.gain.value:null}};
+})();
+</script>
 </body></html>
 
-<!-- living1227 -->
+<!-- living1227 eucsound1227 -->
