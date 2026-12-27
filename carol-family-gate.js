@@ -19,7 +19,18 @@
 
   function b64d(s){var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
   function b64e(a){var s="";for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s);}
-  function stored(k){try{return localStorage.getItem(k)||"";}catch(e){return "";}}
+  function stored(k){
+    try{var v=localStorage.getItem(k); if(v)return v;}catch(e){}
+    try{return sessionStorage.getItem(k)||"";}catch(e){return "";}
+  }
+  function storeBoth(k,v){
+    try{localStorage.setItem(k,v);}catch(e){}
+    try{sessionStorage.setItem(k,v);}catch(e){}
+  }
+  function clearBoth(k){
+    try{localStorage.removeItem(k);}catch(e){}
+    try{sessionStorage.removeItem(k);}catch(e){}
+  }
   function derive(code){
     return crypto.subtle.importKey("raw",new TextEncoder().encode(code),"PBKDF2",false,["deriveKey"])
     .then(function(km){return crypto.subtle.deriveKey(
@@ -32,8 +43,16 @@
   }
   function saveKey(key){
     return crypto.subtle.exportKey("raw",key).then(function(raw){
-      try{localStorage.setItem(KEY_STORE,b64e(new Uint8Array(raw)));}catch(e){}
+      storeBoth(KEY_STORE,b64e(new Uint8Array(raw)));
     });
+  }
+  /* Verify first, save second, reveal last: by the time any link on the
+     revealed page (e.g. Wedding Album) can be tapped, the shared key is
+     already stored, so the next page opens without asking again. */
+  function verifySaveReveal(key){
+    return decryptWith(key,VERIFIER)
+      .then(function(){return saveKey(key);})
+      .then(function(){return reveal(key);});
   }
   function loadKey(){
     var s=stored(KEY_STORE); if(!s) return Promise.resolve(null);
@@ -54,7 +73,7 @@
 
   window.CarolFamilyGate = {
     lock: function(){
-      try{localStorage.removeItem(KEY_STORE);localStorage.removeItem("carolFamilyUnlockedV1");}catch(e){}
+      clearBoth(KEY_STORE); clearBoth("carolFamilyUnlockedV1");
       location.reload();
     },
     changeCode: function(){
@@ -153,10 +172,10 @@
       var code=input.value.replace(/\D/g,"");
       error.textContent="Opening…";
       derive(code).then(function(key){
-        return reveal(key).then(function(){return saveKey(key);});
+        return verifySaveReveal(key);
       }).catch(function(){
         return tryWrapped(code).then(function(key){
-          return reveal(key).then(function(){return saveKey(key);});
+          return verifySaveReveal(key);
         });
       }).catch(function(){
         error.textContent="That code did not work. Please try again.";
@@ -172,10 +191,10 @@
 
   function start(){
     loadKey().then(function(key){
-      if(key) return reveal(key);
+      if(key) return saveKey(key).then(function(){return reveal(key);});
       show();
     }).catch(function(){
-      try{localStorage.removeItem(KEY_STORE);}catch(e){}
+      clearBoth(KEY_STORE);
       show();
     });
   }
