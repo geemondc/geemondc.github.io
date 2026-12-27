@@ -369,12 +369,16 @@ if(demo)document.documentElement.classList.add('calm-demo');
 function calm(){try{document.getAnimations().forEach(function(a){try{var t=a.effect&&a.effect.getTiming?a.effect.getTiming():{};var kf=a.effect&&a.effect.getKeyframes?a.effect.getKeyframes():[];var hasT=kf.some(function(k){return k.transform});if(hasT&&(t.iterations===Infinity||/sway|bob|idle|orbit|wing|burst|fall|drift|flutter|wander|motes|pollen|confetti|petal|snow|ember|spark|leaf|bat|gull|bee/i.test(a.animationName||'')))a.cancel()}catch(e){}})}catch(e){}
  if(demo){['stationery','words'].forEach(function(id){var p=document.getElementById(id);if(p)p.classList.remove('show')})}}
 calm();document.addEventListener('DOMContentLoaded',calm);setInterval(calm,150);
-/* freeze JS scene loops 3.2s after a tap (boat sailing etc); next tap restores */
-var raf=window.requestAnimationFrame.bind(window),frozen=false,timer=null;
+/* closefix1227: freeze JS scene loops 6.5s after a tap (boat sailing etc) so the
+   card settles still; queued frames revive on the next tap/drag so click and
+   drag always fold/open the card (calm1226 dropped the loop forever). */
+var raf=window.requestAnimationFrame.bind(window),caf=window.cancelAnimationFrame.bind(window),frozen=false,timer=null,pending={},nextId=1;
 function freeze(){frozen=true}
-window.requestAnimationFrame=function(cb){if(frozen)return 0;return raf(cb)};
-function arm(){frozen=false;clearTimeout(timer);timer=setTimeout(freeze,3200)}
-document.addEventListener('pointerdown',arm,true);document.addEventListener('click',arm,true);
+window.requestAnimationFrame=function(cb){if(!frozen)return raf(cb);var id=nextId++;pending[id]=cb;return id};
+window.cancelAnimationFrame=function(id){if(pending[id])delete pending[id];else caf(id)};
+function arm(){var was=frozen;frozen=false;clearTimeout(timer);timer=setTimeout(freeze,6500);
+ if(was){var q=pending;pending={};Object.keys(q).forEach(function(k){raf(q[k])})}}
+document.addEventListener('pointerdown',arm,true);document.addEventListener('pointermove',arm,true);document.addEventListener('click',arm,true);
 arm();
 })();
 </script></head>
