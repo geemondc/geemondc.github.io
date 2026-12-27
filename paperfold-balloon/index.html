@@ -1198,5 +1198,101 @@ function fix(){
 fix();setTimeout(fix,500);setTimeout(fix,1500);setInterval(fix,2000);
 }catch(e){}})();
 </script>
-</body>
-</html>
+<!-- pplx1227 maker audit fixes: straight/no-angle, button never covers signature,
+     checkout-intent token, paid=1 alone grants nothing, no sample sender,
+     TinyURL/words-in-link disclosure. Append-only; scene code untouched. -->
+<style id="pplx1227-css">
+/* Gary Dec 27: ALL STRAIGHT, NO ANGLE — no rotate tilt on card or stationery
+   in maker/demo. (The paper-rig rotateX fold is the pop-up physics, kept.) */
+#stationery,#words,#card,#fit,main#stage,body>.stage{rotate:none!important}
+#stationery,#words{animation:none!important}
+[class*="sway"]{animation:none!important}
+html.playfloat #stationery{transform:translate(-50%,130%)!important}
+html.playfloat #stationery.show{transform:translate(-50%,0)!important}
+@media(max-width:899px){
+ #stationery{transform:translateY(130%)!important}
+ #stationery.show{transform:none!important}
+ #words{transform:none!important}
+}
+@media(min-width:900px){
+ #stationery{transform:translate(130%,-50%)!important}
+ #stationery.show{transform:translate(0,-50%)!important}
+ #words{transform:translateY(-50%)!important}
+}
+/* Create button in normal flow AFTER the signature — it can never cover it,
+   on phone or desktop, in any maker. */
+#stationery #stBar,#stationery #csBar,#words #stBar,#words #csBar{
+ position:static!important;left:auto!important;right:auto!important;
+ bottom:auto!important;transform:none!important;margin:18px 0 4px!important;
+ width:auto!important;justify-content:center}
+#stationery .st-sign,#words .sign{margin-bottom:4px!important}
+@media(max-width:899px){
+ html body #stationery.show,html body #words.show{padding-bottom:30px!important}
+}
+@media(min-width:900px){
+ #stationery,#words{padding-bottom:34px!important}
+}
+/* placeholders for cleared sample fields */
+#stationery [data-f]:empty:before{content:attr(data-ph);opacity:.45;font-style:italic}
+.pplxNote1227{font-size:13.5px;line-height:1.5;opacity:.85;margin:10px 0 0}
+</style>
+<script id="pplx1227-js">(function(){try{
+var q=new URLSearchParams(location.search);
+var FREE=/paperfold-teacup/.test(location.pathname);
+function credits(){try{return parseInt(localStorage.getItem('popup_credits_v1')||'0',10)||0}catch(e){return 0}}
+/* (1) checkout intent: clicking a Stripe checkout link arms a one-time,
+   amount-matched token the shelf honors on return. Typed URLs grant 0.
+   Client-side mitigation only — server verification is the real lock. */
+var LINKS={'eVq9AT8gvcDJ0eT3Xcbsc0c':1,'bJe00jgN1gTZd1FdxMbsc0d':5,'7sYeVdaoDfPV9PtgJYbsc0e':10};
+document.addEventListener('click',function(e){
+ var a=e.target.closest&&e.target.closest('a[href*="buy.stripe.com/"]');if(!a)return;
+ var id=(a.href.split('buy.stripe.com/')[1]||'').split(/[/?#]/)[0];
+ var n=LINKS[id];if(!n)return;
+ try{var tok='';try{var u=new Uint32Array(4);crypto.getRandomValues(u);tok=Array.prototype.join.call(u,'-')}catch(_){tok=String(Math.random())}
+ localStorage.setItem('popup_checkout_intent_v1',JSON.stringify({n:n,t:Date.now(),tok:tok}))}catch(_){}
+},true);
+/* hand-typed paid=1 creates nothing by itself: strip it, and if there is no
+   credit (and this is not the free Teacup) say so plainly. */
+if(q.has('paid')){
+ q.delete('paid');
+ history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash);
+ if(!FREE&&credits()<=0){
+  var note=document.createElement('div');
+  note.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:130;background:#fffdf6;border:2px solid #c9a24d;border-radius:16px;padding:16px 18px;font-family:Georgia,serif;color:#3a2c22;max-width:520px;margin:auto;box-shadow:0 18px 50px rgba(60,40,10,.35)';
+  note.innerHTML='<p style="margin:0 0 8px;line-height:1.5">Checkout is not confirmed on this browser yet, so no finished link was made. Preview is free — write your words, then continue to checkout and you will return here to create your link.</p><button type="button" style="background:none;border:0;color:#7a5a24;text-decoration:underline;font-size:15px;cursor:pointer;padding:0">Back to my card</button>';
+  note.querySelector('button').onclick=function(){note.remove()};
+  document.body.appendChild(note);
+ }
+}
+/* (5) maker defaults: no sample/Gary/Dr. Gee sender, placeholders instead */
+if(q.has('make')){
+ var PH={to:'Their name',msg:'Your message…',from:'Your name'};
+ function clearSamples(){
+  var draft=null;try{draft=JSON.parse(localStorage.getItem('popup_draft_v1')||'null')}catch(e){}
+  var hasDraft=draft&&draft.path===location.pathname;
+  var hasWords=q.get('to')||q.get('msg')||q.get('from');
+  document.querySelectorAll('#stationery [data-f]').forEach(function(el){
+   var k=el.dataset.f;if(PH[k])el.setAttribute('data-ph',PH[k]);
+   if(!hasDraft&&!hasWords&&PH[k])el.textContent='';
+   else if(k==='from'&&/^(dr\.?\s*gee|gary|sample)/i.test(el.textContent.trim()))el.textContent='';
+  });
+  [['mTo','Their name'],['mMsg','Your message…'],['mFrom','Your name']].forEach(function(pair){
+   var el=document.getElementById(pair[0]);if(!el)return;
+   el.placeholder=pair[1];
+   if(/^(dr\.?\s*gee|gary|sample)/i.test((el.value||'').trim()))el.value='';
+  });
+ }
+ setTimeout(clearSamples,650);setTimeout(clearSamples,1800);
+}
+/* (3) TinyURL / words-in-link disclosure in the maker done area */
+function disclose(){
+ var p=document.getElementById('baPanel');if(!p||p.querySelector('.pplxNote1227'))return;
+ if(!/ready|link/i.test(p.textContent))return;
+ var n=document.createElement('p');n.className='pplxNote1227';
+ n.textContent='Your words travel inside the link itself, so anyone with the link can read the card. We shorten it with TinyURL for you — copy it and share it yourself.';
+ p.appendChild(n);
+}
+setInterval(disclose,600);disclose();
+}catch(e){}})();</script>
+<!-- /pplx1227 -->
+</body></html>
