@@ -1632,4 +1632,147 @@ function init(){if(!document.getElementById('rcNoteBtn'))document.body.appendChi
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 }catch(e){}})();</script>
 <!-- /rc1228 -->
+<!-- mb1228 Gary Dec 28: MOBILE send + receive. Written card is a bottom
+     sheet: one bottom button makes it slide up / disappear (like the
+     sidebar, from the bottom). The pop-up card itself sits LOWER, centered,
+     and NEVER moves/jumps when the note appears, so tap + drag open/close
+     work freely with no skip. No SIZE slider over the card. Maker +/-
+     resize the NOTE sheet itself. Sheet scrolls inside; page does not. -->
+<style id="mb1228-css">
+@media(max-width:899px){
+ html.mb1228,html.mb1228 body{height:100dvh!important;overflow:hidden!important;
+  overscroll-behavior:none;max-width:100vw!important}
+ html.mb1228 body{position:fixed!important;inset:0!important;width:100%!important}
+ /* card lower + centered, fixed position in every state (note or not) */
+ html.mb1228.mb1228 body #card,html.mb1228.mb1228 body #fit,
+ html.mb1228.mb1228 body>main#stage,html.mb1228.mb1228 body>.stage,
+ html.mb1228.mb1228 body canvas,
+ html.mb1228.mb1228 body:has(#stationery.show) #card,
+ html.mb1228.mb1228 body:has(#words.show) #card,
+ html.mb1228.mb1228 body:has(#stationery.show) #fit,
+ html.mb1228.mb1228 body:has(#words.show) #fit,
+ html.mb1228.mb1228 body:has(#stationery.show)>main#stage,
+ html.mb1228.mb1228 body:has(#words.show)>main#stage,
+ html.mb1228.mb1228 body:has(#stationery.show)>.stage,
+ html.mb1228.mb1228 body:has(#words.show)>.stage,
+ html.mb1228.mb1228 body:has(#stationery.show) canvas,
+ html.mb1228.mb1228 body:has(#words.show) canvas{
+  transform:translateY(9vh) scale(.90)!important;transform-origin:50% 46%!important;
+  transition:none!important}
+ html.mb1228.mb1228 body #card canvas,html.mb1228.mb1228 body #fit canvas{
+  transform:none!important}
+ /* nothing over the card */
+ html.mb1228 #sizeCtl,html.mb1228 #csSize,html.mb1228 #pfWords,
+ html.mb1228 #stWrite{display:none!important}
+ html.mb1228 #back{position:fixed!important;left:10px!important;right:auto!important;
+  top:calc(10px + env(safe-area-inset-top))!important;transform:none!important;
+  padding:9px 14px!important;font-size:14px!important;z-index:9990!important;
+  max-width:52vw}
+ /* written card = bottom sheet, hidden below until the button calls it */
+ html.mb1228.mb1228 body #stationery,html.mb1228.mb1228 body #words{
+  position:fixed!important;left:8px!important;right:8px!important;top:auto!important;
+  bottom:calc(8px + env(safe-area-inset-bottom))!important;width:auto!important;
+  max-width:calc(100vw - 16px)!important;
+  margin:0!important;max-height:calc(48dvh*var(--mbScale,1))!important;
+  min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;
+  border-radius:18px!important;padding:16px 20px 84px!important;box-sizing:border-box!important;
+  opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+  transform:translateY(calc(100% + 28px))!important;
+  transition:transform .55s cubic-bezier(.22,.61,.36,1),opacity .35s ease,
+   visibility 0s linear .55s!important;z-index:9995!important}
+ html.mb1228.mb-note-on.mb1228 body #stationery,
+ html.mb1228.mb-note-on.mb1228 body #words{
+  opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+  transform:translateY(0)!important;
+  transition:transform .55s cubic-bezier(.22,.61,.36,1),opacity .35s ease!important}
+ /* readable note, no giant empty writing box on a received card */
+ html.mb1228.mb1228 body #stationery .st-msg,
+ html.mb1228.mb1228 body #words .msg{min-height:54px!important}
+ html.mb1228.mb-make.mb1228 body #stationery .st-msg,
+ html.mb1228.mb-make.mb1228 body #words .msg{min-height:120px!important}
+ html.mb1228.mb-make.mb1228 body #stationery textarea,
+ html.mb1228.mb-make.mb1228 body #words textarea,
+ html.mb1228.mb-make.mb1228 body #mMsg{min-height:140px!important}
+ /* maker handle: +/- resize the sheet itself; no drag-to-move on phone */
+ html.mb1228 .rbHandle{cursor:default!important;touch-action:pan-y!important}
+ html.mb1228 .rbHandle .rbDrag{font-size:12px}
+ /* the one bottom button: note appear / disappear */
+ #mbNoteBtn{position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(14px + env(safe-area-inset-bottom));z-index:9999;display:none;
+  min-height:52px;padding:0 30px;border:0;border-radius:999px;
+  background:#14655e;color:#fdf6e3;font:700 17px Georgia,serif;cursor:pointer;
+  box-shadow:0 10px 26px rgba(60,40,10,.38);white-space:nowrap;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+ html.mb1228.mb-ready #mbNoteBtn{display:block}
+ html.mb1228.mb-note-on #mbNoteBtn{background:#5b4326}
+ #mbNoteBtn:focus-visible{outline:3px solid #c9a24d;outline-offset:2px}
+ /* create/share panel stays above the sheet + button */
+ html.mb1228 #baPanel{z-index:10010!important;max-height:82dvh;overflow:auto}
+}
+@media(prefers-reduced-motion:reduce){
+ html.mb1228 body #stationery,html.mb1228 body #words{transition:none!important}}
+</style>
+<script id="mb1228-js">(function(){try{
+var q=new URLSearchParams(location.search);
+var sent=q.has('sent'),make=q.has('make');
+if(!sent&&!make)return;
+if((q.has('shelf')||q.has('demo')||q.has('hero'))&&!sent&&!make)return;
+var root=document.documentElement;
+root.classList.add('mb1228');if(make)root.classList.add('mb-make');
+var on=false,scale=1;
+var btn=document.createElement('button');btn.id='mbNoteBtn';btn.type='button';
+function label(){
+ btn.textContent=on?(make?'Hide writing':'Hide note')
+                   :(make?'✎ Write your words':'Read the note');
+ btn.setAttribute('aria-expanded',on?'true':'false');
+ btn.setAttribute('aria-label',btn.textContent);
+}
+function setOn(v){on=v;root.classList.toggle('mb-note-on',on);label();
+ if(on){var st=document.getElementById('stationery')||document.getElementById('words');
+  if(st)st.scrollTop=0;}}
+btn.addEventListener('click',function(e){
+ e.preventDefault();e.stopPropagation();setOn(!on);});
+['pointerdown','touchstart'].forEach(function(ev){
+ btn.addEventListener(ev,function(e){e.stopPropagation()},{passive:true});});
+/* maker +/- resize the NOTE sheet itself (not just the font) */
+document.addEventListener('click',function(e){
+ if(!make||innerWidth>899)return;
+ var b=e.target.closest&&e.target.closest('.rbHandle button');if(!b)return;
+ var t=(b.textContent||'').trim();
+ if(t==='+'||t==='−'||t==='-'){
+  e.preventDefault();e.stopImmediatePropagation();
+  scale=Math.min(1.45,Math.max(.7,scale+(t==='+'?.15:-.15)));
+  root.style.setProperty('--mbScale',scale.toFixed(2));
+  var pct=b.parentNode&&b.parentNode.querySelector('.rbPct');
+  if(pct)pct.textContent=Math.round(scale*100)+'%';
+ }
+},true);
+/* recipient: button appears once the card has opened, then stays;
+   the note itself never auto-pops over a drag */
+function tick(){
+ if(make){root.classList.add('mb-ready');return}
+ var st=document.getElementById('stationery'),w=document.getElementById('words');
+ if((st&&st.classList.contains('show'))||(w&&w.classList.contains('show')))
+  root.classList.add('mb-ready');
+}
+function init(){
+ if(!document.getElementById('mbNoteBtn'))document.body.appendChild(btn);
+ if(make&&innerWidth<=899)document.querySelectorAll('.rbHandle .rbDrag')
+  .forEach(function(el){el.textContent='Written card · note size'});
+ label();tick();setInterval(tick,200);
+ /* keyboard up: keep the sheet + button reachable */
+ if(window.visualViewport){
+  var vv=window.visualViewport;
+  vv.addEventListener('resize',function(){
+   if(innerWidth>899)return;
+   var kb=Math.max(0,innerHeight-vv.height-vv.offsetTop);
+   btn.style.bottom='calc('+(14+kb)+'px + env(safe-area-inset-bottom))';
+  });
+ }
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
+else init();
+}catch(e){}})();</script>
+<!-- /mb1228 -->
 </body></html>
