@@ -77,7 +77,7 @@ arm();
 <h1>Farewell Suitcase — $1</h1>
 <p>Add your words and preview it open, free. After checkout, create your finished card link and share that link with your recipient &mdash; we do not email it for you.</p>
 <label>Who is it for?<input id="mTo" autocomplete="off" placeholder="Their name"></label>
-<label>Your words<textarea id="mMsg" rows="7" placeholder="Your words…"></textarea></label>
+<label>Your words<textarea id="mMsg" maxlength="500" rows="7" placeholder="Your words…"></textarea></label>
 <label>From<input id="mFrom" autocomplete="off" placeholder="Your name"></label>
 <button id="mGo" type="button">Make my card</button>
 <div id="done"></div>
@@ -627,124 +627,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();</script>
 <!-- /rightbig1226 -->
 
-<!-- tinyurl1226 tinyshort1226 Gary: every created card link gets a
-     half-size TinyURL named for the card (teacup-xxx) before sending;
-     full link is the fallback, always works -->
+<!-- honestlink1228: browser shortening is blocked, so the full link IS the link.
+     No short-link promise. A server relay is needed later for short aliases. -->
 <script id="tinyurl1226-js">(function(){
-var cache={};
-function slug(s){return (s||'').toLowerCase().replace(/&[^;]+;/g,' ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,26).replace(/-+$/,'')}
-function shortName(s){
-  var stop={the:1,a:1,an:1,card:1,cards:1,pop:1,up:1,living:1};
-  var parts=slug(s).split('-').filter(function(w){return w&&!stop[w]});
-  return (parts[0]||'card').slice(0,11).replace(/-+$/,'')||'card';
-}
-function cardName(long){
-  try{var u=new URL(long),sc=u.searchParams.get('scene')||u.searchParams.get('s');
-    if(sc)return shortName(sc.replace(/^lux/,''));}catch(e){}
-  var t=document.title.split(/[|—–-]/)[0];
-  var s=slug(t);
-  if(!s||/living|pop-up shelf|card maker|envelope/.test(s)){
-    var p=location.pathname.split('/').filter(Boolean).pop()||'card';
-    return shortName(p.replace(/^paperfold-/,''));
-  }
-  return shortName(t);
-}
-function suffix(){var c='abcdefghjkmnpqrstuvwxyz23456789',r='';
-  try{var a=new Uint32Array(3);crypto.getRandomValues(a);
-    for(var i=0;i<3;i++)r+=c[a[i]%c.length];}
-  catch(e){for(var i=0;i<3;i++)r+=c[Math.floor(Math.random()*c.length)];}
-  return r;}
-function valid(t){return /^https:\/\/tinyurl\.com\/[A-Za-z0-9_-]+$/.test((t||'').trim())}
-function attempt(long,alias){
-  var api='https://tinyurl.com/api-create.php?url='+encodeURIComponent(long)+
-    (alias?'&alias='+encodeURIComponent(alias):'');
-  var ctl=('AbortController' in window)?new AbortController():null;
-  var timer=ctl?setTimeout(function(){ctl.abort()},4500):null;
-  return fetch(api,ctl?{signal:ctl.signal}:undefined)
-    .then(function(r){return r.text()})
-    .then(function(t){if(timer)clearTimeout(timer);t=(t||'').trim();
-      if(!valid(t))throw new Error('tinyurl refused');return t;})
-    .catch(function(e){if(timer)clearTimeout(timer);throw e;});
-}
-function shorten(long){
-  if(!long||long.length<60||/^https:\/\/tinyurl\.com\//.test(long))
-    return Promise.resolve(long);
-  if(cache[long])return cache[long];
-  var name=cardName(long);
-  function named(n){return attempt(long,name+'-'+suffix())
-    .catch(function(e){if(n>1)return named(n-1);throw e;});}
-  cache[long]=named(3)
-    .catch(function(){return attempt(long,null)})
-    .catch(function(){return long});
-  return cache[long];
-}
-window.__tinyShorten=shorten;
-function copy(t){try{if(navigator.clipboard)navigator.clipboard.writeText(t).catch(function(){})}catch(e){}}
-/* Pop-Up done panel: note reads "Link copied: <long>" */
-function processPanel(){
-  var p=document.getElementById('baPanel');if(!p)return;
-  var note=null,long=null;
-  p.querySelectorAll('p').forEach(function(el){
-    var m=el.textContent.match(/Link copied:\s*(https?:\/\/\S+)/);
-    if(m){note=el;long=m[1];}});
-  if(!note||!long||p.dataset.tiny===long)return;
-  p.dataset.tiny=long;
-  note.textContent='Making your short link…';
-  shorten(long).then(function(short){
-    if(!document.body.contains(p))return;
-    if(short===long){
-      note.textContent='Link copied: '+long+
-        ' (Short link unavailable right now — your full link still works.)';
-      return;
-    }
-    copy(short);
-    note.innerHTML='Your short link: <a href="'+short+'">'+short+'</a>'+
-      '<br>Link copied — share it yourself. Anyone with the link can read the card.';
-    var btns=p.querySelector('.baBtns');
-    if(btns&&!p.querySelector('.tinyShare')){
-      var b=document.createElement('button');b.type='button';
-      b.className='baPay tinyShare';
-      b.style.cssText='border:0;cursor:pointer;font-family:inherit;background:#0f766e;color:#fff;border-radius:14px;padding:15px;font-weight:bold;font-size:17px;text-align:center';
-      b.textContent=navigator.share?'Share the short link':'Copy the short link';
-      b.onclick=function(){
-        if(navigator.share)navigator.share({title:document.title,
-          text:'I made this for you — tap to open it.',url:short}).catch(function(){});
-        else{copy(short);b.textContent='Copied ✓';}};
-      btns.insertBefore(b,btns.firstChild);
-    }
-  });
-}
-/* Emerald + card maker result: #lcLink long link, sms/wa/mail beside it */
-function processLc(){
-  var link=document.getElementById('lcLink'),res=document.getElementById('lcResult');
-  if(!link||!res||res.hidden)return;
-  var long=link.href;
-  if(!long||long.length<60||/^https:\/\/tinyurl\.com\//.test(long))return;
-  if(link.dataset.tiny===long)return;
-  link.dataset.tiny=long;
-  var note=document.getElementById('tinyNote');
-  if(!note){note=document.createElement('p');note.id='tinyNote';
-    note.style.cssText='font-size:14px;opacity:.85;margin:6px 0 0';
-    res.appendChild(note);}
-  note.textContent='Making your short link…';
-  shorten(long).then(function(short){
-    if(link.dataset.tiny!==long)return;
-    if(short===long){
-      note.textContent='Short link unavailable right now — your full link above still works.';
-      return;
-    }
-    link.href=short;link.textContent=short;
-    var box=document.getElementById('lcLinkBox');if(box)box.value=short;
-    ['lcSms','lcWa','lcMail'].forEach(function(id){
-      var a=document.getElementById(id);
-      if(a)a.href=a.href.split(encodeURIComponent(long)).join(encodeURIComponent(short));});
-    note.textContent='Short link ready — copy it, text it, or email it. Anyone with the link can read the card.';
-  });
-}
-function tick(){try{processPanel()}catch(e){}try{processLc()}catch(e){}}
-setInterval(tick,500);tick();
+/* honestlink1228: keep the old hook name, but never claim or attempt shortening */
+window.__tinyShorten=function(long){return Promise.resolve(long)};
 })();</script>
-<!-- /tinyurl1226 -->
 <!-- phonebox1226 Gary: phone written panel below card, Make clear of sign-off -->
 <style id="phonebox1226-css">
 @media(max-width:899px){
@@ -943,7 +831,7 @@ function disclose(){
  var p=document.getElementById('baPanel');if(!p||p.querySelector('.pplxNote1227'))return;
  if(!/ready|link/i.test(p.textContent))return;
  var n=document.createElement('p');n.className='pplxNote1227';
- n.textContent='Your words travel inside the link itself, so anyone with the link can read the card. We shorten it with TinyURL for you — copy it and share it yourself.';
+ n.textContent='Your words travel inside the link itself, so anyone with the link can read the card. Copy it and share it yourself.';
  p.appendChild(n);
 }
 setInterval(disclose,600);disclose();
@@ -1582,4 +1470,59 @@ if(!q.has('sent'))return;
 document.documentElement.classList.add('br1228');
 }catch(e){}})();</script>
 <!-- /br1228 -->
+<!-- note500-1228 Gary/Perplexity: note stops at 500 in BOTH writing paths, counter under the note -->
+<style id="note500-1228-css">.note500Count{display:block;text-align:right;font:12px Verdana,sans-serif;color:#7a5a24;margin-top:4px;letter-spacing:.02em}#stationery .note500Count,#words .note500Count{margin:2px 0 0 auto;width:max-content;position:sticky;bottom:0;background:rgba(255,251,240,.96);padding:2px 4px;z-index:3;border-radius:6px}</style>
+<script id="note500-1228-js">(function(){
+var MAX=500;
+function len(el){return el.tagName==='TEXTAREA'?(el.value||'').length:(el.textContent||'').length}
+function counterFor(el){
+  var n=el.nextElementSibling;
+  if(n&&n.classList&&n.classList.contains('note500Count'))return n;
+  n=document.createElement('span');n.className='note500Count';n.setAttribute('aria-live','polite');
+  el.parentNode.insertBefore(n,el.nextSibling);return n;
+}
+function paint(el){
+  var n=counterFor(el),editable=el.tagName==='TEXTAREA'||el.isContentEditable;
+  n.style.display=editable?'block':'none';
+  n.textContent=len(el)+'/'+MAX;
+}
+function selLen(el){
+  try{var s=window.getSelection();if(s&&s.rangeCount&&el.contains(s.anchorNode))return s.toString().length}catch(e){}
+  return 0;
+}
+function insertText(t){if(t)document.execCommand('insertText',false,t)}
+function wire(el){
+  if(el.dataset.note500)return;el.dataset.note500='1';
+  if(el.tagName==='TEXTAREA')el.setAttribute('maxlength',String(MAX));
+  el.addEventListener('beforeinput',function(e){
+    if(el.tagName==='TEXTAREA')return; /* maxlength stops typing/paste at 500 */
+    if(!el.isContentEditable)return;
+    var data=e.data;
+    if(e.inputType==='insertParagraph'||e.inputType==='insertLineBreak')data='\n';
+    if(typeof data!=='string'||!data)return;
+    var room=MAX-len(el)+selLen(el);
+    if(data.length>room){e.preventDefault();if(room>0)insertText(data.slice(0,room));paint(el)}
+  });
+  el.addEventListener('paste',function(e){
+    if(el.tagName==='TEXTAREA')return; /* maxlength keeps only what fits */
+    if(!el.isContentEditable)return;
+    var t='';try{t=(e.clipboardData||window.clipboardData).getData('text')}catch(err){}
+    if(!t)return;
+    var room=MAX-len(el)+selLen(el);
+    if(t.length>room){e.preventDefault();if(room>0)insertText(t.slice(0,room));paint(el)}
+  });
+  el.addEventListener('input',function(){paint(el)});
+  paint(el);
+}
+function scan(){
+  var m=document.getElementById('mMsg');if(m)wire(m);
+  document.querySelectorAll('#stationery [data-f="msg"],#words .msg').forEach(function(el){
+    if(el.isContentEditable||el.closest('#stationery'))wire(el);
+    if(el.dataset.note500)paint(el);
+  });
+  if(m)paint(m);
+}
+scan();setInterval(scan,400);
+})();</script>
+<!-- /note500-1228 -->
 </body></html>
