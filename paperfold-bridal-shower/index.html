@@ -1055,7 +1055,7 @@ if(!sent&&!make)return;
 if((q.has('shelf')||q.has('demo')||q.has('hero'))&&!sent&&!make)return;
 var root=document.documentElement;
 root.classList.add('mb1228');if(make)root.classList.add('mb-make');
-var on=false,scale=1;
+var on=false,scale=1,userHid=false,wasShow=false; /* note1228: received note comes out by default */
 var btn=document.createElement('button');btn.id='mbNoteBtn';btn.type='button';
 function label(){
  btn.textContent=on?(make?'Hide writing':'Hide note')
@@ -1067,7 +1067,7 @@ function setOn(v){on=v;root.classList.toggle('mb-note-on',on);label();
  if(on){var st=document.getElementById('stationery')||document.getElementById('words');
   if(st)st.scrollTop=0;}}
 btn.addEventListener('click',function(e){
- e.preventDefault();e.stopPropagation();setOn(!on);});
+ e.preventDefault();e.stopPropagation();setOn(!on);if(sent)userHid=!on;});
 ['pointerdown','touchstart'].forEach(function(ev){
  btn.addEventListener(ev,function(e){e.stopPropagation()},{passive:true});});
 /* maker +/- resize the NOTE sheet itself (not just the font) */
@@ -1083,13 +1083,21 @@ document.addEventListener('click',function(e){
   if(pct)pct.textContent=Math.round(scale*100)+'%';
  }
 },true);
-/* recipient: button appears once the card has opened, then stays;
-   the note itself never auto-pops over a drag */
+/* recipient: Gary Dec 28 — written note comes out automatically when
+   the received card opens, so people see the sender's words without
+   tapping. Hide/Read still toggles; closing resets so the next open
+   shows it again. Card never moves (sheet only). Maker unchanged. */
 function tick(){
  if(make){root.classList.add('mb-ready');return}
  var st=document.getElementById('stationery'),w=document.getElementById('words');
- if((st&&st.classList.contains('show'))||(w&&w.classList.contains('show')))
+ var show=!!((st&&st.classList.contains('show'))||(w&&w.classList.contains('show')));
+ if(show){
   root.classList.add('mb-ready');
+  if(!wasShow&&!userHid&&!on)setOn(true);
+ }else if(wasShow){
+  userHid=false;if(on)setOn(false);
+ }
+ wasShow=show;
 }
 function init(){
  if(!document.getElementById('mbNoteBtn'))document.body.appendChild(btn);
