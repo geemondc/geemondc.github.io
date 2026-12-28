@@ -1200,7 +1200,7 @@ var root=document.documentElement;root.classList.add('rc1228');
 var wanted=true,shifted=false,wasShow=false,timer=null,pointerDown=false;
 var btn=document.createElement('button');btn.id='rcNoteBtn';btn.type='button';
 btn.textContent='Hide note';btn.setAttribute('aria-pressed','true');
-function label(){btn.textContent=wanted?'Hide note':'Note';btn.setAttribute('aria-pressed',wanted?'true':'false')}
+function label(){btn.textContent=wanted?'Hide note':'Read the note';btn.setAttribute('aria-pressed',wanted?'true':'false')}
 function setShift(on){shifted=on;root.classList.toggle('rc-shifted',on)}
 function schedule(){
  clearTimeout(timer);
@@ -1227,7 +1227,7 @@ function tick(){
  if(show!==wasShow){
   wasShow=show;root.classList.toggle('rc-open',show);
   if(show){if(wanted)schedule()}
-  else{clearTimeout(timer);setShift(false);wanted=true;label()}
+  else{clearTimeout(timer);setShift(false);label()} /* Gary: once Hide clicked, stays down */
  }
 }
 function init(){if(!document.getElementById('rcNoteBtn'))document.body.appendChild(btn);
@@ -1324,7 +1324,7 @@ if(!sent&&!make)return;
 if((q.has('shelf')||q.has('demo')||q.has('hero'))&&!sent&&!make)return;
 var root=document.documentElement;
 root.classList.add('mb1228');if(make)root.classList.add('mb-make');
-var on=false,scale=1;
+var on=false,scale=1,userHid=false,wasShow=false; /* note1228: received note comes out by default */
 var btn=document.createElement('button');btn.id='mbNoteBtn';btn.type='button';
 function label(){
  btn.textContent=on?(make?'Hide writing':'Hide note')
@@ -1336,7 +1336,7 @@ function setOn(v){on=v;root.classList.toggle('mb-note-on',on);label();
  if(on){var st=document.getElementById('stationery')||document.getElementById('words');
   if(st)st.scrollTop=0;}}
 btn.addEventListener('click',function(e){
- e.preventDefault();e.stopPropagation();setOn(!on);});
+ e.preventDefault();e.stopPropagation();setOn(!on);if(sent)userHid=!on;});
 ['pointerdown','touchstart'].forEach(function(ev){
  btn.addEventListener(ev,function(e){e.stopPropagation()},{passive:true});});
 /* maker +/- resize the NOTE sheet itself (not just the font) */
@@ -1352,13 +1352,21 @@ document.addEventListener('click',function(e){
   if(pct)pct.textContent=Math.round(scale*100)+'%';
  }
 },true);
-/* recipient: button appears once the card has opened, then stays;
-   the note itself never auto-pops over a drag */
+/* recipient: Gary Dec 28 — written note comes out automatically when
+   the received card opens, so people see the sender's words without
+   tapping. Hide/Read still toggles; closing resets so the next open
+   shows it again. Card never moves (sheet only). Maker unchanged. */
 function tick(){
  if(make){root.classList.add('mb-ready');return}
  var st=document.getElementById('stationery'),w=document.getElementById('words');
- if((st&&st.classList.contains('show'))||(w&&w.classList.contains('show')))
+ var show=!!((st&&st.classList.contains('show'))||(w&&w.classList.contains('show')));
+ if(show){
   root.classList.add('mb-ready');
+  if(!wasShow&&!userHid&&!on)setOn(true);
+ }else if(wasShow){
+  if(on)setOn(false); /* Gary: once they click Hide it stays down — userHid never resets */
+ }
+ wasShow=show;
 }
 function init(){
  if(!document.getElementById('mbNoteBtn'))document.body.appendChild(btn);
