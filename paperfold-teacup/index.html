@@ -1243,8 +1243,8 @@ document.addEventListener('click',function(e){
  var t=(b.textContent||'').trim();
  if(t==='+'||t==='−'||t==='-'){
   e.preventDefault();e.stopImmediatePropagation();
-  scale=Math.min(1.45,Math.max(.7,scale+(t==='+'?.15:-.15)));
-  root.style.setProperty('--mbScale',scale.toFixed(2));
+  scale=parseFloat(root.style.getPropertyValue('--szScale'))||scale;scale=Math.min(1.45,Math.max(.7,scale+(t==='+'?.15:-.15)));
+  root.style.setProperty('--mbScale',scale.toFixed(2));root.style.setProperty('--szScale',scale.toFixed(2));try{localStorage.setItem('sz1228scale',scale.toFixed(2))}catch(e){}var sp=document.getElementById('szPct');if(sp)sp.textContent=Math.round(scale*100)+'%';document.dispatchEvent(new CustomEvent('sz1228scale',{detail:scale}));root.style.setProperty('--szScale',scale.toFixed(2));try{localStorage.setItem('sz1228scale',scale.toFixed(2))}catch(e){}var sp=document.getElementById('szPct');if(sp)sp.textContent=Math.round(scale*100)+'%';
   var pct=b.parentNode&&b.parentNode.querySelector('.rbPct');
   if(pct)pct.textContent=Math.round(scale*100)+'%';
  }
@@ -1276,4 +1276,155 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else init();
 }catch(e){}})();</script>
 <!-- /mb1228 -->
+<!-- sz1228 Gary Dec 28: +/- sizing affects BOTH the pop-up card and the
+     typing/note (sheet height + words), and the card can MOVE around the
+     screen, not just drag open/close. Top-right pill: - % + Move.
+     Move on = drag anywhere on the card to reposition it (open/close drag
+     paused); Done = back to tap/drag open-close. Tap % resets size+place.
+     Maker sheet +/- drive the same size. Mobile sent+make only. -->
+<style id="sz1228-css">
+@media(max-width:899px){
+ /* card size + place from the pill (overrides mb1228 fixed transform) */
+ html.sz1228.sz1228.sz1228 body #card,html.sz1228.sz1228.sz1228 body #fit,
+ html.sz1228.sz1228.sz1228 body>main#stage,html.sz1228.sz1228.sz1228 body>.stage,
+ html.sz1228.sz1228.sz1228 body canvas,
+ html.sz1228.sz1228.sz1228 body:has(#stationery.show) #card,
+ html.sz1228.sz1228.sz1228 body:has(#words.show) #card,
+ html.sz1228.sz1228.sz1228 body:has(#stationery.show) #fit,
+ html.sz1228.sz1228.sz1228 body:has(#words.show) #fit,
+ html.sz1228.sz1228.sz1228 body:has(#stationery.show)>main#stage,
+ html.sz1228.sz1228.sz1228 body:has(#words.show)>main#stage,
+ html.sz1228.sz1228.sz1228 body:has(#stationery.show)>.stage,
+ html.sz1228.sz1228.sz1228 body:has(#words.show)>.stage,
+ html.sz1228.sz1228.sz1228 body:has(#stationery.show) canvas,
+ html.sz1228.sz1228.sz1228 body:has(#words.show) canvas{
+  transform:translate(var(--szX,0px),calc(9vh + var(--szY,0px)))
+   scale(calc(.90*var(--szScale,1)))!important;
+  transform-origin:50% 46%!important;transition:none!important}
+ html.sz1228.sz1228.sz1228 body #card canvas,
+ html.sz1228.sz1228.sz1228 body #fit canvas{transform:none!important}
+ /* note sheet + typing grow/shrink with the same +/- */
+ html.sz1228.sz1228.sz1228 body #stationery,
+ html.sz1228.sz1228.sz1228 body #words{
+  max-height:calc(48dvh*var(--szScale,1))!important}
+ html.sz1228 body #stationery .st-open{font-size:calc(19px*var(--szScale,1))!important}
+ html.sz1228 body #stationery .st-msg{font-size:calc(17.5px*var(--szScale,1))!important}
+ html.sz1228 body #stationery .st-sign{font-size:calc(16.5px*var(--szScale,1))!important}
+ html.sz1228 body #words .to{font-size:calc(20px*var(--szScale,1))!important}
+ html.sz1228 body #words .msg{font-size:calc(16px*var(--szScale,1))!important}
+ html.sz1228 body #words .from{font-size:calc(15px*var(--szScale,1))!important}
+ html.sz1228 body #stationery textarea,html.sz1228 body #words textarea,
+ html.sz1228 body #mMsg,html.sz1228 body #mTo,html.sz1228 body #mFrom{
+  font-size:calc(17px*var(--szScale,1))!important}
+ /* the pill, top-right, clear of Send-one-back (top-left) and the card */
+ #szCtl{position:fixed;right:10px;top:calc(10px + env(safe-area-inset-top));
+  z-index:9999;display:none;align-items:center;gap:2px;padding:4px;
+  background:rgba(253,246,227,.94);border:1px solid #c9a24d;border-radius:999px;
+  box-shadow:0 8px 22px rgba(60,40,10,.30);font-family:Georgia,serif;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none}
+ html.sz1228 #szCtl{display:flex}
+ #szCtl button{border:0;background:transparent;color:#5b4326;cursor:pointer;
+  min-width:36px;min-height:40px;border-radius:999px;font:700 19px Georgia,serif;
+  padding:0 6px;touch-action:manipulation}
+ #szCtl button:active{background:rgba(201,162,77,.28)}
+ #szPct{min-width:46px!important;font-size:13px!important}
+ #szMove{font-size:13px!important;padding:0 9px!important}
+ html.sz-move #szMove{background:#14655e;color:#fdf6e3}
+ #szCtl button:focus-visible{outline:3px solid #c9a24d;outline-offset:1px}
+ /* move mode: whole screen drags the card; note button still works */
+ html.sz-move body{cursor:grab}
+ #szHint{position:fixed;left:50%;transform:translateX(-50%);
+  top:calc(64px + env(safe-area-inset-top));z-index:9998;display:none;
+  background:rgba(20,101,94,.94);color:#fdf6e3;border-radius:999px;
+  padding:8px 18px;font:700 14px Georgia,serif;white-space:nowrap;
+  box-shadow:0 8px 22px rgba(60,40,10,.30);pointer-events:none}
+ html.sz-move #szHint{display:block}
+}
+</style>
+<script id="sz1228-js">(function(){try{
+var q=new URLSearchParams(location.search);
+var sent=q.has('sent'),make=q.has('make');
+if(!sent&&!make)return;
+if((q.has('shelf')||q.has('demo')||q.has('hero'))&&!sent&&!make)return;
+var root=document.documentElement;root.classList.add('sz1228');
+var scale=1,x=0,y=0,moving=false,drag=null;
+try{var s=parseFloat(localStorage.getItem('sz1228scale'));
+ if(s>=.7&&s<=1.45)scale=s}catch(e){}
+var ctl=document.createElement('div');ctl.id='szCtl';
+ctl.innerHTML='<button type="button" id="szMinus" aria-label="Smaller card and words">−</button>'+
+ '<button type="button" id="szPct" aria-label="Reset size and place">100%</button>'+
+ '<button type="button" id="szPlus" aria-label="Bigger card and words">+</button>'+
+ '<button type="button" id="szMove" aria-label="Move the card">✥ Move</button>';
+var hint=document.createElement('div');hint.id='szHint';
+hint.textContent='Drag the card to move it';
+function apply(){
+ root.style.setProperty('--szScale',scale.toFixed(2));
+ root.style.setProperty('--mbScale',scale.toFixed(2));
+ root.style.setProperty('--szX',x+'px');
+ root.style.setProperty('--szY',y+'px');
+ var p=document.getElementById('szPct');
+ if(p)p.textContent=Math.round(scale*100)+'%';
+ document.querySelectorAll('.rbHandle .rbPct').forEach(function(el){
+  el.textContent=Math.round(scale*100)+'%';});
+ try{localStorage.setItem('sz1228scale',scale.toFixed(2))}catch(e){}
+}
+function setScale(v){
+ scale=Math.min(1.45,Math.max(.7,Math.round(v*100)/100));apply();}
+function setMove(v){
+ moving=v;root.classList.toggle('sz-move',moving);
+ var b=document.getElementById('szMove');
+ if(b){b.textContent=moving?'✓ Done':'✥ Move';
+  b.setAttribute('aria-pressed',moving?'true':'false');}
+}
+ctl.addEventListener('click',function(e){
+ var b=e.target.closest&&e.target.closest('button');if(!b)return;
+ e.preventDefault();e.stopPropagation();
+ if(b.id==='szPlus')setScale(scale+.15);
+ else if(b.id==='szMinus')setScale(scale-.15);
+ else if(b.id==='szPct'){x=0;y=0;setScale(1);}
+ else if(b.id==='szMove')setMove(!moving);
+});
+['pointerdown','touchstart'].forEach(function(ev){
+ ctl.addEventListener(ev,function(e){e.stopPropagation()},{passive:true});});
+/* move mode: capture drags before the card's open/close drag sees them */
+function isCtl(t){
+ return t&&t.closest&&t.closest('#szCtl,#mbNoteBtn,#back,#stationery,#words,#baPanel,#csBar,#pill,input,textarea,[contenteditable]');
+}
+function pt(e){
+ if(e.touches&&e.touches[0])return{x:e.touches[0].clientX,y:e.touches[0].clientY};
+ return{x:e.clientX,y:e.clientY};
+}
+function down(e){
+ if(!moving||innerWidth>899||isCtl(e.target))return;
+ var p=pt(e);drag={x:p.x,y:p.y,ox:x,oy:y};
+ e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+}
+function move(e){
+ if(!moving||!drag)return;
+ var p=pt(e);
+ x=Math.max(-170,Math.min(170,drag.ox+(p.x-drag.x)));
+ y=Math.max(-260,Math.min(260,drag.oy+(p.y-drag.y)));
+ apply();
+ e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+}
+function up(e){
+ if(!moving||!drag)return;drag=null;
+ e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+}
+['pointerdown','touchstart'].forEach(function(ev){
+ document.addEventListener(ev,down,{capture:true,passive:false});});
+['pointermove','touchmove'].forEach(function(ev){
+ document.addEventListener(ev,move,{capture:true,passive:false});});
+['pointerup','pointercancel','touchend','touchcancel'].forEach(function(ev){
+ document.addEventListener(ev,up,{capture:true,passive:false});});
+document.addEventListener('sz1228scale',function(e){if(typeof e.detail==='number'){scale=e.detail;apply();}});
+function init(){
+ if(!document.getElementById('szCtl')){
+  document.body.appendChild(ctl);document.body.appendChild(hint);}
+ apply();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
+else init();
+}catch(e){}})();</script>
+<!-- /sz1228 -->
 </body></html>
