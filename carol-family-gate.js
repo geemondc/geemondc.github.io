@@ -1,8 +1,14 @@
-/* Carol family gate v2.1 single-unlock — encrypted content (Dec 25, 2026).
+/* Carol family gate v2.2 remember-device — encrypted content (Dec 25, 2026).
    Private page content ships as AES-256-GCM ciphertext. The family code
    derives the key in the browser (PBKDF2-HMAC-SHA256, 310k rounds);
    wrong code cannot decrypt. After one correct entry the derived key is
-   kept on Carol's tablet so she stays signed in; Lock removes it.
+   kept on that device so it stays signed in; Lock removes it.
+   v2.2 (Dec 28, 2026): Gary's computer kept re-asking the next day. The
+   key was saved only to localStorage, whose save fails silently when
+   this origin's storage is full (hundreds of games/tools share it),
+   leaving only the session copy that dies when the browser closes.
+   The key now also lives in IndexedDB (separate, far larger storage),
+   every save is verified, and a page error after unlock never wipes it.
    Honest limit: copies from before encryption remain in repo history. */
 (function () {
   "use strict";
@@ -23,13 +29,62 @@
     try{var v=localStorage.getItem(k); if(v)return v;}catch(e){}
     try{return sessionStorage.getItem(k)||"";}catch(e){return "";}
   }
-  function storeBoth(k,v){
-    try{localStorage.setItem(k,v);}catch(e){}
-    try{sessionStorage.setItem(k,v);}catch(e){}
+  /* IndexedDB: separate storage with a far larger quota than
+     localStorage, so a full localStorage cannot lose the key. */
+  function idb(mode,fn){
+    return new Promise(function(resolve){
+      var done=false;
+      function finish(v){if(!done){done=true;resolve(v);}}
+      try{
+        if(!window.indexedDB)return finish(null);
+        var req=indexedDB.open("carolFamilyGate",1);
+        req.onupgradeneeded=function(){req.result.createObjectStore("kv");};
+        req.onerror=function(){finish(null);};
+        req.onsuccess=function(){
+          try{
+            var tx=req.result.transaction("kv",mode);
+            var out=fn(tx.objectStore("kv"));
+            tx.oncomplete=function(){finish(out&&out._v!==undefined?out._v:true);};
+            tx.onerror=function(){finish(null);};
+            tx.onabort=function(){finish(null);};
+          }catch(e){finish(null);}
+        };
+        setTimeout(function(){finish(null);},4000);
+      }catch(e){finish(null);}
+    });
   }
-  function clearBoth(k){
+  function idbGet(k){
+    return idb("readonly",function(store){
+      var holder={_v:""};
+      var r=store.get(k);
+      r.onsuccess=function(){holder._v=r.result||"";};
+      return holder;
+    }).then(function(v){return typeof v==="string"?v:"";});
+  }
+  function idbSet(k,v){return idb("readwrite",function(store){store.put(v,k);});}
+  function idbDel(k){return idb("readwrite",function(store){store.delete(k);});}
+  /* Save everywhere; resolves true only if a durable store (local or
+     IndexedDB) actually kept it — verified, not assumed. */
+  function storeAll(k,v){
+    var localOk=false;
+    try{localStorage.setItem(k,v);localOk=localStorage.getItem(k)===v;}catch(e){}
+    try{sessionStorage.setItem(k,v);}catch(e){}
+    return idbSet(k,v).then(function(idbOk){
+      if(navigator.storage&&navigator.storage.persist){
+        try{navigator.storage.persist();}catch(e){}
+      }
+      return localOk||idbOk===true;
+    });
+  }
+  function clearAll(k){
     try{localStorage.removeItem(k);}catch(e){}
     try{sessionStorage.removeItem(k);}catch(e){}
+    return idbDel(k);
+  }
+  function loadStored(k){
+    var v=stored(k);
+    if(v)return Promise.resolve(v);
+    return idbGet(k);
   }
   function derive(code){
     return crypto.subtle.importKey("raw",new TextEncoder().encode(code),"PBKDF2",false,["deriveKey"])
@@ -41,27 +96,37 @@
     return crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(payload.iv)},key,b64d(payload.ct))
       .then(function(buf){return new TextDecoder().decode(buf);});
   }
+  var remembered=true;
   function saveKey(key){
     return crypto.subtle.exportKey("raw",key).then(function(raw){
-      storeBoth(KEY_STORE,b64e(new Uint8Array(raw)));
-    });
+      return storeAll(KEY_STORE,b64e(new Uint8Array(raw)));
+    }).then(function(durable){remembered=durable;return durable;});
   }
   /* Verify first, save second, reveal last: by the time any link on the
      revealed page (e.g. Wedding Album) can be tapped, the shared key is
      already stored, so the next page opens without asking again. */
   function verifySaveReveal(key){
+    var verified=false;
     return decryptWith(key,VERIFIER)
-      .then(function(){return saveKey(key);})
-      .then(function(){return reveal(key);});
+      .then(function(){verified=true;return saveKey(key);})
+      .then(function(){return reveal(key);})
+      .then(function(){if(!remembered)showRememberNote();})
+      .catch(function(err){
+        if(verified){err=err||new Error("reveal");err.afterVerify=true;}
+        throw err;
+      });
   }
   function loadKey(){
-    var s=stored(KEY_STORE); if(!s) return Promise.resolve(null);
-    return crypto.subtle.importKey("raw",b64d(s),{name:"AES-GCM",length:256},true,["encrypt","decrypt"])
-      .catch(function(){return null;});
+    return loadStored(KEY_STORE).then(function(s){
+      if(!s) return null;
+      return crypto.subtle.importKey("raw",b64d(s),{name:"AES-GCM",length:256},true,["encrypt","decrypt"])
+        .catch(function(){return null;});
+    });
   }
   /* Device-code wrap: a changed code on this tablet wraps the master key. */
   function tryWrapped(code){
-    var w=stored(WRAP_STORE); if(!w) return Promise.reject(new Error("no wrap"));
+    return loadStored(WRAP_STORE).then(function(w){
+    if(!w) throw new Error("no wrap");
     var wrap=JSON.parse(w);
     return crypto.subtle.importKey("raw",new TextEncoder().encode(code),"PBKDF2",false,["deriveKey"])
     .then(function(km){return crypto.subtle.deriveKey(
@@ -69,12 +134,13 @@
       km,{name:"AES-GCM",length:256},false,["decrypt"]);})
     .then(function(wk){return crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(wrap.iv)},wk,b64d(wrap.ct));})
     .then(function(raw){return crypto.subtle.importKey("raw",raw,{name:"AES-GCM",length:256},true,["encrypt","decrypt"]);});
+    });
   }
 
   window.CarolFamilyGate = {
     lock: function(){
-      clearBoth(KEY_STORE); clearBoth("carolFamilyUnlockedV1");
-      location.reload();
+      Promise.all([clearAll(KEY_STORE),clearAll("carolFamilyUnlockedV1")])
+        .then(function(){location.reload();});
     },
     changeCode: function(){
       var code=window.prompt("Type a new family code for this tablet (4 to 8 numbers). Gary: write it down.");
@@ -91,8 +157,9 @@
       .then(function(wk){return crypto.subtle.exportKey("raw",masterKey).then(function(raw){
         return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},wk,raw);});})
       .then(function(ct){
-        try{localStorage.setItem(WRAP_STORE,JSON.stringify(
-          {salt:b64e(salt),iv:b64e(iv),ct:b64e(new Uint8Array(ct))}));}catch(e){}
+        return storeAll(WRAP_STORE,JSON.stringify(
+          {salt:b64e(salt),iv:b64e(iv),ct:b64e(new Uint8Array(ct))}));
+      }).then(function(){
         window.alert("Family code changed on this tablet. It will stay signed in here.");
       }).catch(function(){window.alert("The code could not be changed. Please ask Gary for help.");});
     }
@@ -173,11 +240,13 @@
       error.textContent="Opening…";
       derive(code).then(function(key){
         return verifySaveReveal(key);
-      }).catch(function(){
+      }).catch(function(err){
+        if(err&&err.afterVerify)throw err;
         return tryWrapped(code).then(function(key){
           return verifySaveReveal(key);
         });
-      }).catch(function(){
+      }).catch(function(err){
+        if(err&&err.afterVerify){showRetry();return;}
         error.textContent="That code did not work. Please try again.";
         input.select();
       });
@@ -189,14 +258,51 @@
     setTimeout(function(){input.focus();},50);
   }
 
+  /* Code was right but the page itself hiccuped: keep the remembered
+     key, offer a plain retry — never re-ask the code for this. */
+  function showRetry(){
+    if(!document.body)return;
+    var old=document.getElementById("carolFamilyGate"); if(old)old.remove();
+    document.documentElement.classList.add("carol-family-locked");
+    var gate=document.createElement("div");
+    gate.id="carolFamilyGate";
+    gate.innerHTML=
+      '<div class="box" role="dialog" aria-modal="true">'+
+      '<h1>Family page</h1>'+
+      '<p>Your code worked. The page just needs another try.</p>'+
+      '<button type="button" onclick="location.reload()">Try again</button>'+
+      '<a class="emergency" href="tel:911">Emergency: Call 911</a>'+
+      '</div>';
+    document.body.appendChild(gate);
+  }
+  /* No durable store kept the key (private window, clear-on-close):
+     say so plainly instead of silently asking again tomorrow. */
+  function showRememberNote(){
+    if(!document.body||document.getElementById("carolRememberNote"))return;
+    var note=document.createElement("div");
+    note.id="carolRememberNote";
+    note.setAttribute("role","status");
+    note.style.cssText="position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483646;"+
+      "background:#FFF3CD;color:#22333B;border:3px solid #D9C98F;border-radius:16px;"+
+      "padding:14px 16px;font:600 18px/1.4 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;text-align:center";
+    note.innerHTML="This browser could not remember the family code, so it may ask again next time. "+
+      "A regular (not private) browser window remembers it. "+
+      '<button type="button" style="font:inherit;font-weight:800;margin-left:8px;padding:6px 14px;border-radius:10px;border:2px solid #0E6B6B;background:#fff;color:#0E6B6B;cursor:pointer">OK</button>';
+    note.querySelector("button").addEventListener("click",function(){note.remove();});
+    document.body.appendChild(note);
+  }
+
   function start(){
     loadKey().then(function(key){
-      if(key) return saveKey(key).then(function(){return reveal(key);});
-      show();
-    }).catch(function(){
-      clearBoth(KEY_STORE);
-      show();
-    });
+      if(!key){show();return;}
+      /* Only a key that fails the verifier is stale/wrong. A page or
+         network error after a good key must not wipe the memory. */
+      return decryptWith(key,VERIFIER).then(function(){
+        return saveKey(key).then(function(){return reveal(key);});
+      },function(){
+        return clearAll(KEY_STORE).then(function(){show();});
+      }).catch(function(){showRetry();});
+    }).catch(function(){show();});
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);
   else start();
