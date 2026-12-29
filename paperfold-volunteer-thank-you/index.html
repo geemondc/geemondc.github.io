@@ -27,7 +27,7 @@ body{background:radial-gradient(ellipse 120% 90% at 50% 42%,#fdf3e3 0%,#f6e3c8 4
 .paper-ground{position:absolute;background:radial-gradient(closest-side,oklch(.2 .04 40/.22),oklch(.2 .04 40/.1) 62%,transparent);pointer-events:none}
 .pop-shade{position:absolute;inset:0;background:#1a1208;pointer-events:none}
 @keyframes mf2-sway{0%,100%{transform:rotate(0)}25%{transform:rotate(-1.6deg)}75%{transform:rotate(1.8deg)}}
-@media(prefers-reduced-motion:no-preference){.paper-scene[data-settled="true"] .paper-sway{transform-origin:50% 100%;animation:mf2-sway 3.2s ease-in-out 3}}
+@media(prefers-reduced-motion:no-preference){html:not(.still1226) .paper-scene[data-settled="true"] .paper-sway{transform-origin:50% 100%;animation:mf2-sway 3.2s ease-in-out 3}}
 #pill{position:fixed;left:50%;bottom:5%;transform:translateX(-50%);white-space:nowrap;color:#5b4326;background:rgba(255,250,238,.85);border:1px solid rgba(160,120,60,.5);border-radius:999px;padding:8px 18px;font:12.5px Verdana,sans-serif;letter-spacing:.12em;pointer-events:none;transition:opacity .5s;z-index:5}
 #words{position:fixed;left:50%;bottom:4.5%;transform:translateX(-50%);width:min(92vw,440px);text-align:center;color:#4a3520;background:rgba(255,251,240,.92);border:1px solid rgba(160,120,60,.45);border-radius:16px;padding:14px 18px;display:none;z-index:5;box-shadow:0 10px 30px rgba(90,60,20,.25)}
 #words .to{font-size:20px;font-style:italic}#words .msg{margin-top:6px;font-size:16px;line-height:1.45}#words .from{margin-top:8px;font-size:15px;color:#7a5c33}
@@ -63,12 +63,45 @@ var raf=window.requestAnimationFrame.bind(window),caf=window.cancelAnimationFram
 function freeze(){frozen=true}
 window.requestAnimationFrame=function(cb){if(!frozen)return raf(cb);var id=nextId++;pending[id]=cb;return id};
 window.cancelAnimationFrame=function(id){if(pending[id])delete pending[id];else caf(id)};
-function arm(){var was=frozen;frozen=false;clearTimeout(timer);timer=setTimeout(freeze,6500);
+function arm(){var was=frozen;frozen=false;clearTimeout(timer);timer=setTimeout(freeze,20000) /* direct1229: never freeze mid-open = skipping */;
  if(was){var q=pending;pending={};Object.keys(q).forEach(function(k){raf(q[k])})}}
-document.addEventListener('pointerdown',arm,true);document.addEventListener('pointermove',arm,true);document.addEventListener('click',arm,true);
+document.addEventListener('pointerdown',arm,true);document.addEventListener('pointermove',arm,true);document.addEventListener('pointerup',arm,true);document.addEventListener('touchend',arm,true);document.addEventListener('click',arm,true);
 arm();
 })();
-</script></head><body>
+</script><style>/*straight1227 Gary: demo/hero/grid straight, no angle, whole with margin, closed until tap/drag*/
+html.straight1227 #tilt{transform:rotateX(54deg) rotateZ(0deg)!important}
+html.straight1227 #orbiter{animation:none!important;transform:none!important}
+html.straight1227 .world{transform:rotateX(20deg) rotateY(0deg)!important}
+html.straight1227.straight1227 .paper-rig{left:50%!important;transform:rotateX(-36deg) scale3d(1.08,1.08,1.08)!important}
+html.straight1227.straight1227 #fit,html.straight1227.straight1227 #card,html.straight1227.straight1227 main#stage,html.straight1227.straight1227 body>.stage,html.straight1227.straight1227 canvas{transform:translateY(2vh) scale(.92)!important;transform-origin:50% 45%!important}
+html.straight1227 .bw-sign,html.straight1227 .cw-name{display:none!important}
+</style><script>/*straight1227 demo: closed straight; envelope drag up=open down=close; pointerup tap fallback if click/touchend never arrive (iOS)*/
+(function(){var q=new URLSearchParams(location.search);
+var demo=(q.has('shelf')||q.has('demo')||q.has('hero'))&&!q.has('make')&&!q.has('sent');
+if(!demo)return;document.documentElement.classList.add('straight1227');
+var y0=null,x0=null,dragged=false,suppressUntil=0,tapTimer=null,downT=0;
+function isOpen(){return !!document.querySelector('#world.open,.scene.open,#stage.open')}
+function toggleTo(want){if(isOpen()===want)return;
+ var sc=document.querySelector('.scene');
+ if(sc&&/tree|menorah/.test(location.pathname)){var _sp=Element.prototype.setPointerCapture;Element.prototype.setPointerCapture=function(){};sc.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:99,clientX:innerWidth/2,clientY:innerHeight/3}));
+  sc.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:99,clientX:innerWidth/2,clientY:innerHeight/3}));Element.prototype.setPointerCapture=_sp;}
+ else{var st=document.querySelector('#stage');if(st)st.click();else document.body.click();}}
+function nativeOnly(){return !!(window.__card||window.__teacup)}
+document.addEventListener('pointerdown',function(e){if(e.target.closest&&e.target.closest('#stationery,#words,#csBar,#csSize,button,a,input,textarea,[contenteditable]')){y0=null;return}
+ y0=e.clientY;x0=e.clientX;dragged=false;downT=performance.now()},true);
+document.addEventListener('touchmove',function(e){if(y0!==null&&performance.now()-downT>140&&e.cancelable)e.preventDefault()},{passive:false});/*straight1227 hold-drag beats scroll takeover*/
+document.addEventListener('pointermove',function(e){if(y0===null||dragged||nativeOnly())return;
+ var dy=e.clientY-y0;if(Math.abs(dy)>44&&Math.abs(dy)>Math.abs(e.clientX-x0)){dragged=true;suppressUntil=performance.now()+700;toggleTo(dy<0)}},true);
+document.addEventListener('pointerup',function(e){var wasDrag=dragged,tap=y0!==null&&!dragged;y0=null;dragged=false;
+ if(!tap||nativeOnly())return;
+ if(e.target.closest&&e.target.closest('#stationery,#words,#csBar,#csSize,button,a,input,textarea,[contenteditable]'))return;
+ clearTimeout(tapTimer);tapTimer=setTimeout(function(){toggleTo(!isOpen())},380)},true);
+['click','touchend'].forEach(function(ev){document.addEventListener(ev,function(e){
+ if(!e.isTrusted)return;
+ if(performance.now()<suppressUntil){e.stopPropagation();e.preventDefault();return}
+ clearTimeout(tapTimer)},true)});
+})();</script>
+</head><body>
 <button id="card" type="button" aria-label="Open Volunteer Thank You card"><div class="stage" id="stage"></div></button>
 <div id="pill">TAP OR DRAG TO FOLD &amp; OPEN</div>
 <div id="words"><div class="to"></div><div class="msg"></div><div class="from"></div></div>
@@ -96,7 +129,7 @@ function spring(x,v,t,k,c,h){var a=-k*(x-t)-c*v;v+=a*h;x+=v*h;return{x:x,v:v}}
 var FOLD_NEXT=.72,POP_CLEAR=.25;
 function stackAt(open){return{lid:open?1:0,lidV:0,pop:ART.pieces.map(function(){return open?1:0}),popV:ART.pieces.map(function(){return 0})}}
 function stepStack(s,goal,dt){
- dt*=typeof goal==="number"?1:.58; /* Gary 1226: slower open/close to appreciate, Lovable pace; drag stays finger-true */
+ dt*=typeof goal==="number"?1:.62; /* TEACUP-PHYSICS1226 slow smooth */ /* Gary 1226: slower open/close to appreciate, Lovable pace; drag stays finger-true */
  var lid=s.lid,lidV=s.lidV,pop=s.pop.slice(),popV=s.popV.slice(),n=ART.pieces.length;
  var steps=Math.max(1,Math.ceil(dt/.004)),h=dt/steps;
  for(var step=0;step<steps;step++){
@@ -106,38 +139,35 @@ function stepStack(s,goal,dt){
    var a=spring(lid,lidV,0,22,9,h);lid=Math.max(0,a.x);lidV=a.v;
    for(var j2=0;j2<n;j2++){var sp2=ART.pieces[j2].spring;var tg2=clamp01((lid-sp2.start)/(sp2.full-sp2.start));var r3=spring(pop[j2],popV[j2],tg2,sp2.k,sp2.c,h);pop[j2]=Math.max(0,r3.x);popV[j2]=r3.v}
   }else{
-   var a2=goal===true?spring(lid,lidV,1,18,8.4,h):spring(lid,lidV,clamp01(goal),260,30,h);lid=a2.x;lidV=a2.v;
+   var a2=goal===true?spring(lid,lidV,1,18,8.4,h):spring(lid,lidV,clamp01(goal),170,25,h);lid=Math.min(1.035,a2.x);lidV=a2.v;
    for(var j=0;j<n;j++){var sp=ART.pieces[j].spring;var tg=clamp01((lid-sp.start)/(sp.full-sp.start));var r2=spring(pop[j],popV[j],tg,sp.k,sp.c,h);pop[j]=r2.x;popV[j]=r2.v}
   }
  }
  return{lid:lid,lidV:lidV,pop:pop,popV:popV};
 }
 function atRest(s,goal){
- if(Math.abs(s.lidV)>=.02||s.popV.some(function(v){return Math.abs(v)>=.02}))return false;
+ if(Math.abs(s.lidV)>=.008||s.popV.some(function(v){return Math.abs(v)>=.008}))return false;
  if(typeof goal==="number")return Math.abs(s.lid-clamp01(goal))<.004;
- var t=goal?1:0;return Math.abs(s.lid-t)<.004&&s.pop.every(function(p){return Math.abs(p-t)<.004});
+ var t=goal?1:0;return Math.abs(s.lid-t)<.002&&s.pop.every(function(p){return Math.abs(p-t)<.002});
 }
-function releaseOpens(lid,flick){if(flick>1.2)return true;if(flick<-1.2)return false;return lid>.5}
+function releaseOpens(lid,flick){if(flick>.9)return true;if(flick<-.9)return false;return lid>.5}
 function poseOf(s){
  var up=clamp01(s.lid);
- var wallDeg=s.lid>1?(s.lid-1)*70:-WALL_FLAT*(1-s.lid);
+ var wallDeg=s.lid>1?(s.lid-1)*32:-WALL_FLAT*(1-s.lid);
  return{wall:"translateY("+u(-STOCK)+") rotateX("+wallDeg.toFixed(2)+"deg)",
   wallShade:(.14*Math.pow(1-up,1.5)).toFixed(3),coverShade:(.10*Math.sin(up*Math.PI)).toFixed(3),floorShade:(.10*(1-up)).toFixed(3),
   pieces:ART.pieces.map(function(p,i){
    var pop=s.pop[i],raised=clamp01(pop),rise=Math.sin(raised*Math.PI/2);
-   var deg=pop>1?(pop-1)*80:-PIECE_FLAT*(1-pop);
-   /* TUCK1226 Gary: fold INSIDE the cover like Lovable Teacup. Pieces taller
-      than the panel slide toward the hinge and scale to fit panel depth as
-      they flatten, so nothing peeks out beyond the closed cover. Open pose
-      (pop>=.6) is untouched. */
-   var over=p.z+p.h-(PANEL_D-16),tuck=0,fitS=1,zT=p.z;
-   if(over>0){var tt=1-clamp01((pop-.02)/.58);tuck=tt*tt*(3-2*tt);
-    fitS=Math.min(1,(PANEL_D-24)/p.h);
-    var zTgt=Math.max(8,Math.min(p.z,PANEL_D-16-p.h*fitS));zT=p.z+(zTgt-p.z)*tuck}
-   var pScale=(1-(1-fitS)*tuck).toFixed(4);
+   var deg=pop>1?(pop-1)*38:-PIECE_FLAT*(1-pop);
+   /* TEACUP-PHYSICS1226 tuck: flattening piece slides toward hinge and
+      scales so flat extent stays inside panel; open pose untouched. */
+   var tt=1-clamp01((pop-.04)/.74),tuck=tt*tt*(3-2*tt);
+   var fitS=Math.max(.86,Math.min(1,(PANEL_D-58)/p.h));
+   var zTgt=Math.max(10,Math.min(p.z,PANEL_D-58-p.h*fitS));
+   var zT=p.z+(zTgt-p.z)*tuck,pScale=(1-(1-fitS)*tuck).toFixed(4);
    var depth=p.z+(1-rise)*p.h*.6;
-   return{piece:"translateZ("+u(zT)+") rotateX("+deg.toFixed(2)+"deg) scale("+pScale+")",op:clamp01(up/.05).toFixed(3),
-    back:(deg<CAMERA_PITCH-90?Math.min(.85,(-54-deg)/36).toFixed(2):"0"),shade:(.05*(1-raised)+.03*(1-up)).toFixed(3),
+   return{piece:"translateZ("+u(zT)+") rotateX("+deg.toFixed(2)+"deg) scale("+pScale+")",op:clamp01((up-.22)/.05).toFixed(3),
+    back:Math.max(0,Math.min(1,(-deg-72)/17.6)).toFixed(3),shade:(.07*(1-raised)+.04*(1-up)).toFixed(3),
     floor:"matrix(1,0,"+(-(LIGHT_X/LIGHT_Y)*rise).toFixed(4)+","+(rise/LIGHT_Y).toFixed(4)+",0,0)",
     floorO:(.17*raised*up).toFixed(3),
     wall:"translate("+u(LIGHT_X*depth)+","+u(LIGHT_Y*depth)+") scaleY("+Math.max(.02,rise).toFixed(4)+")",
@@ -197,20 +227,23 @@ btn.addEventListener('pointermove',function(e){
  var dx=e.clientX-d.x,dy=e.clientY-d.y;
  if(!d.active){
   if(!d.ready){if(Math.abs(dx)>8||Math.abs(dy)>8){clearTimeout(hold);drag=null}return}
-  if(Math.abs(dy)<6||Math.abs(dy)<Math.abs(dx))return;
+  if(Math.abs(dy)<5||Math.abs(dy)<Math.abs(dx)*.8)return;
   d.active=true;touched=true;els.scene.dataset.settled="false";
   try{btn.setPointerCapture(e.pointerId)}catch(_){}}
- var range=(stage.clientHeight||400)*.34;
+ var range=(stage.clientHeight||400)*.44;
  var at=clamp01(d.from-dy/range);
  var dt=(e.timeStamp-d.lastT)/1000;
  if(dt>0)d.flick=d.flick*.4+((d.lastY-e.clientY)/range/dt)*.6;
  d.lastY=e.clientY;d.lastT=e.timeStamp;goal=at;run();});
-function endDrag(e){var d=drag;if(!d||d.id!==e.pointerId)return;clearTimeout(hold);drag=null;if(!d.active)return;
- var stale=e.timeStamp-d.lastT>120;skipClick=true;setTimeout(function(){skipClick=false},350);
+function endDrag(e){var d=drag;if(!d||d.id!==e.pointerId)return;clearTimeout(hold);drag=null;if(!d.active){skipClick=true;setTimeout(function(){skipClick=false},700);touched=true;moveTo(!want);return}/*straight1227 pointerup tap*/
+ var stale=e.timeStamp-d.lastT>120;skipClick=true;setTimeout(function(){skipClick=false},700);
+ if(!stale)stack.lidV=Math.max(-1.6,Math.min(1.6,d.flick*.55));
  moveTo(releaseOpens(typeof goal==='number'?goal:stack.lid,stale?0:d.flick));}
 btn.addEventListener('pointerup',endDrag);btn.addEventListener('pointercancel',endDrag);
+btn.addEventListener('touchend',function(){if(drag&&!drag.active&&!skipClick){skipClick=true;setTimeout(function(){skipClick=false},700);drag=null;touched=true;moveTo(!want)}});/*straight1227 touchend tap fallback*/
 btn.addEventListener('contextmenu',function(e){e.preventDefault()});
 btn.addEventListener('click',function(){if(skipClick){skipClick=false;return}touched=true;moveTo(!want)});
+if(!new URLSearchParams(location.search).has('shelf'))btn.style.touchAction='none';
 /* personalization + free make door */
 var q=new URLSearchParams(location.search);
 var to=q.get('to')||'',from=q.get('from')||'',msg=q.get('msg')||'';
@@ -232,8 +265,12 @@ document.getElementById('mGo').addEventListener('click',function(){
  if(navigator.share){var b=document.createElement('button');b.textContent='Share it';b.onclick=function(){navigator.share({title:'Volunteer Thank You',text:'I made this for you — tap to open it.',url:url}).catch(function(){})};done.appendChild(b)}
  else if(navigator.clipboard)navigator.clipboard.writeText(url).catch(function(){});});
 /* spotlight auto-open once, like Lovable */
+/* still1226 Gary: demo moves untouched = defect. Demo/shelf/hero: NO auto-open, NO sway, NO stationery sliding in; real closed card stays still until tap/drag. Maker/recipient unchanged. */
+var stillDemo=(q.has('shelf')||q.has('demo')||q.has('hero'))&&!q.has('make')&&!q.has('sent');
+if(stillDemo)document.documentElement.classList.add('still1226');
 if(q.has('pose')){var pv=clamp01(parseFloat(q.get('pose'))||0);touched=true;open=pv>.5;want=open;goal=open;
  stack={lid:pv,lidV:0,pop:ART.pieces.map(function(pc){return clamp01((pv-pc.spring.start)/(pc.spring.full-pc.spring.start))}),popV:ART.pieces.map(function(){return 0})};paint(stack);}
+else if(stillDemo){if(q.has('demo'))jump(false);else{open=false;want=false;goal=false;stack=stackAt(false);paint(stack);settled()}}
 else if(calm())jump(true);
 else{var srcs=[ART.cover,ART.wall,ART.floor];ART.pieces.forEach(function(p){srcs.push(p.src,p.shadow)});
  Promise.all(srcs.map(function(s){return new Promise(function(d){var im=new Image();im.onload=im.onerror=d;im.src=s})}))
@@ -244,8 +281,8 @@ window.__card={toggle:function(){moveTo(!want)},isOpen:function(){return open},s
 </script><!-- STATIONERY1226: editable stationery card inside every new Pop-Up (Gary 2026-12-26) -->
 <style>
 #words,#make{display:none!important}
-#stationery{position:fixed;left:50%;bottom:3.2%;transform:translate(-50%,130%) rotate(-1.2deg);width:min(92vw,430px);z-index:8;background:linear-gradient(175deg,#fffdf4,#fdf3dc);color:#241a12;border:1px solid #d9b96a;border-radius:6px;box-shadow:0 18px 40px rgba(80,50,10,.35),inset 0 0 0 6px #fffdf4,inset 0 0 0 7px rgba(201,162,77,.55);padding:20px 26px 16px;font-family:Georgia,'Times New Roman',serif;text-align:left;opacity:0;pointer-events:none;transition:transform 1.1s cubic-bezier(.22,.61,.36,1),opacity .7s}
-#stationery.show{transform:translate(-50%,0) rotate(-1.2deg);opacity:1;pointer-events:auto}
+#stationery{position:fixed;left:50%;bottom:3.2%;transform:translate(-50%,130%) rotate(0deg);width:min(92vw,430px);z-index:8;background:linear-gradient(175deg,#fffdf4,#fdf3dc);color:#241a12;border:1px solid #d9b96a;border-radius:6px;box-shadow:0 18px 40px rgba(80,50,10,.35),inset 0 0 0 6px #fffdf4,inset 0 0 0 7px rgba(201,162,77,.55);padding:20px 26px 16px;font-family:Georgia,'Times New Roman',serif;text-align:left;opacity:0;pointer-events:none;transition:transform 1.1s cubic-bezier(.22,.61,.36,1),opacity .7s}
+#stationery.show{transform:translate(-50%,0) rotate(0deg);opacity:1;pointer-events:auto}
 #stationery .st-open{font-size:19px;font-style:italic;color:#5b4326}
 #stationery .st-msg{margin-top:8px;font-size:17.5px;line-height:1.55;min-height:27px;white-space:pre-wrap;word-break:break-word;background:repeating-linear-gradient(transparent,transparent 26px,rgba(201,162,77,.22) 27px)}
 #stationery .st-sign{margin-top:10px;font-size:16.5px;font-style:italic;color:#5b4326;text-align:right}
@@ -321,21 +358,13 @@ if(maker){
  };
 }else{
  if(demo&&!shelf){document.getElementById('stWrite').style.display='block';st.style.bottom='54px'} if(shelf){st.style.pointerEvents='none'}
- setInterval(function(){st.classList.toggle('show',!!isOpen())},250);
+  var stillDemo=(q.has('shelf')||q.has('demo')||q.has('hero'))&&!q.has('make')&&!q.has('sent'); /* still1226 no written card sliding from bottom in demo */
+  if(stillDemo){st.classList.remove('show')}else{setInterval(function(){st.classList.toggle('show',!!isOpen())},250)}
 }
 window.__stationery={show:function(){st.classList.add('show')},el:st};
 })();
 </script>
 <!-- /STATIONERY1226 -->
-<!-- RESIZE1226 Gary: card BIG, user controls size -->
-<style>#sizeCtl{position:fixed;left:12px;top:12px;z-index:9;display:flex;align-items:center;gap:8px;background:rgba(255,250,238,.94);border:1px solid rgba(160,120,60,.55);border-radius:999px;padding:8px 14px;color:#5b4326;font:13px Verdana,sans-serif;letter-spacing:.05em}#sizeCtl input{width:110px;accent-color:#14655e}@media(max-width:480px){#sizeCtl input{width:84px}}</style>
-<div id="sizeCtl"><span>SIZE</span><input id="sizeRange" type="range" min="70" max="160" value="122" aria-label="Card size"></div>
-<script>(function(){var q=new URLSearchParams(location.search);if(q.has('shelf')){document.getElementById('sizeCtl').style.display='none';return;}
-var st=document.getElementById('stage'),r=document.getElementById('sizeRange');
-function apply(){st.style.transform='translateY(-54%) scale('+(r.value/100)+')';}
-r.addEventListener('input',apply);apply();
-['pointerdown','click','touchstart'].forEach(function(ev){document.getElementById('sizeCtl').addEventListener(ev,function(e){e.stopPropagation()});});
-window.__size=function(v){r.value=v;apply();return r.value};})();</script>
 <!-- STATIONERY-SPACE1226 Gary: no duplicate brand bottom; With love, / space / Dr. Gee & Future Ready below; more stationery room underneath -->
 <style id="stationery-space1226">
 #brand,.drgee-brand1226{display:none!important}
@@ -469,8 +498,8 @@ html.playfloat body:has(#stationery.show) #fit,html.playfloat body:has(#words.sh
 html.playfloat body:has(#stationery.show) main#stage,html.playfloat body:has(#words.show) main#stage,
 html.playfloat body:has(#stationery.show) body>.stage,html.playfloat body:has(#words.show) body>.stage,
 html.playfloat body:has(#stationery.show) canvas,html.playfloat body:has(#words.show) canvas{transform:translateY(-15vh) scale(.80)!important;transform-origin:50% 38%!important}
-html.playfloat #stationery{left:50%!important;right:auto!important;top:auto!important;bottom:10px!important;width:min(94%,500px)!important;max-height:36%!important;min-height:0!important;overflow:auto;padding:16px 22px 14px!important;border-radius:8px!important;transform:translate(-50%,130%) rotate(-1.2deg)!important}
-html.playfloat #stationery.show{transform:translate(-50%,0) rotate(-1.2deg)!important}
+html.playfloat #stationery{left:50%!important;right:auto!important;top:auto!important;bottom:10px!important;width:min(94%,500px)!important;max-height:36%!important;min-height:0!important;overflow:auto;padding:16px 22px 14px!important;border-radius:8px!important;transform:translate(-50%,130%) rotate(0deg)!important}
+html.playfloat #stationery.show{transform:translate(-50%,0) rotate(0deg)!important}
 html.playfloat #stationery .st-msg{min-height:44px!important}
 html.playfloat #stationery .st-sign{margin-top:8px!important}
 html.playfloat #stationery .st-sign [data-f="from"]{margin-top:8px!important}
@@ -911,7 +940,7 @@ html.rc1228 #back{left:14px!important;right:auto!important;top:14px!important;
 </style>
 <script id="rc1228-js">(function(){try{
 var q=new URLSearchParams(location.search);
-if(!q.has('sent'))return;
+if(q.has('shelf')||q.has('demo')||q.has('hero')||q.has('make'))return; /* direct1229 Gary: plain direct link gets full recipient standard */
 var root=document.documentElement;root.classList.add('rc1228');
 var wanted=true,shifted=false,wasShow=false,timer=null,pointerDown=false;
 var btn=document.createElement('button');btn.id='rcNoteBtn';btn.type='button';
@@ -1035,7 +1064,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </style>
 <script id="mb1228-js">(function(){try{
 var q=new URLSearchParams(location.search);
-var sent=q.has('sent'),make=q.has('make');
+var sent=q.has('sent')||!(q.has('shelf')||q.has('demo')||q.has('hero')||q.has('make')),make=q.has('make'); /* direct1229 */
 if(!sent&&!make)return;
 if((q.has('shelf')||q.has('demo')||q.has('hero'))&&!sent&&!make)return;
 var root=document.documentElement;
@@ -1170,7 +1199,7 @@ else init();
 </style>
 <script id="sz1228-js">(function(){try{
 var q=new URLSearchParams(location.search);
-var sent=q.has('sent'),make=q.has('make');
+var sent=q.has('sent')||!(q.has('shelf')||q.has('demo')||q.has('hero')||q.has('make')),make=q.has('make'); /* direct1229 */
 if(!sent&&!make)return;
 if((q.has('shelf')||q.has('demo')||q.has('hero'))&&!sent&&!make)return;
 var root=document.documentElement;root.classList.add('sz1228');
@@ -1296,7 +1325,7 @@ html.sb1228.sb1228 #back:focus-visible,html.sb1228.sb1228 a.sb-back:focus-visibl
 </style>
 <script id="sb1228-js">(function(){try{
 var q=new URLSearchParams(location.search);
-if(!q.has('sent'))return;
+if(q.has('shelf')||q.has('demo')||q.has('hero')||q.has('make'))return; /* direct1229 Gary: plain direct link gets full recipient standard */
 var root=document.documentElement;root.classList.add('sb1228');
 function norm(s){return (s||'').toLowerCase().replace(/[.,!?;:'"’]+/g,' ')
  .replace(/\s+/g,' ').trim()}
@@ -1385,7 +1414,7 @@ html.nj1228.nj1228.nj1228 body:has(#words.show){
 </style>
 <script id="nj1228-js">(function(){try{
 var q=new URLSearchParams(location.search);
-if(!q.has('sent'))return;
+if(q.has('shelf')||q.has('demo')||q.has('hero')||q.has('make'))return; /* direct1229 Gary: plain direct link gets full recipient standard */
 document.documentElement.classList.add('nj1228');
 }catch(e){}})();</script>
 <!-- /nj1228 -->
@@ -1423,7 +1452,7 @@ document.documentElement.classList.add('nj1228');
 </style>
 <script id="up1228-js">(function(){try{
 var q=new URLSearchParams(location.search);
-if(!q.has('sent'))return;
+if(q.has('shelf')||q.has('demo')||q.has('hero')||q.has('make'))return; /* direct1229 Gary: plain direct link gets full recipient standard */
 document.documentElement.classList.add('up1228');
 }catch(e){}})();</script>
 <!-- /up1228 -->
@@ -1473,7 +1502,7 @@ document.documentElement.classList.add('up1228');
 </style>
 <script id="br1228-js">(function(){try{
 var q=new URLSearchParams(location.search);
-if(!q.has('sent'))return;
+if(q.has('shelf')||q.has('demo')||q.has('hero')||q.has('make'))return; /* direct1229 Gary: plain direct link gets full recipient standard */
 document.documentElement.classList.add('br1228');
 }catch(e){}})();</script>
 <!-- /br1228 -->
@@ -1645,7 +1674,7 @@ scan();setInterval(scan,400);
 </style>
 <script id="dt1228-js">(function(){try{
 var q=new URLSearchParams(location.search);
-if(!q.has('sent'))return;
+if(q.has('shelf')||q.has('demo')||q.has('hero')||q.has('make'))return; /* direct1229 Gary: plain direct link gets full recipient standard */
 var root=document.documentElement;root.classList.add('dt1228');
 /* desktop Move offsets live here; sz1228 owns scale + the pill buttons
    but its drag handlers are phone-only and its apply() would wipe a
@@ -1711,4 +1740,18 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else init();
 }catch(e){}})();</script>
 <!-- /dt1228 -->
+<!-- direct1229 Gary Dec 29: plain direct link = recipient standard.
+     Send one back visible in bottom row; no Write-your-words door
+     competing with it. Shelf/demo/hero/maker untouched. -->
+<style id="direct1229-css">
+html.direct1229 #stWrite{display:none!important}
+html.direct1229.sb1228.sb1228 #back{display:flex!important}
+</style>
+<script id="direct1229-js">(function(){try{
+var q=new URLSearchParams(location.search);
+if(q.has('sent')||q.has('make')||q.has('shelf')||q.has('demo')||q.has('hero'))return;
+document.documentElement.classList.add('direct1229');
+function show(){var b=document.getElementById('back');if(b){b.classList.add('sb-back');b.classList.add('sb-on');b.style.display='flex'}}
+show();document.addEventListener('DOMContentLoaded',show);setInterval(show,500);
+}catch(e){}})();</script>
 </body></html>
