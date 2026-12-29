@@ -321,7 +321,7 @@ var raf=window.requestAnimationFrame.bind(window),caf=window.cancelAnimationFram
 function freeze(){frozen=true}
 window.requestAnimationFrame=function(cb){if(!frozen)return raf(cb);var id=nextId++;pending[id]=cb;return id};
 window.cancelAnimationFrame=function(id){if(pending[id])delete pending[id];else caf(id)};
-function arm(){var was=frozen;frozen=false;clearTimeout(timer);timer=setTimeout(freeze,6500);
+function arm(){var was=frozen;frozen=false;clearTimeout(timer);timer=setTimeout(freeze,20000);
  if(was){var q=pending;pending={};Object.keys(q).forEach(function(k){raf(q[k])})}}
 document.addEventListener('pointerdown',arm,true);document.addEventListener('pointermove',arm,true);document.addEventListener('pointerup',arm,true);document.addEventListener('touchend',arm,true);document.addEventListener('click',arm,true);
 arm();
@@ -687,8 +687,8 @@ document.addEventListener('pointerup',function(e){var wasDrag=dragged,tap=y0!==n
      tap on the page, so no click ever fired and Move/+/-/note were
      dead on phones (Birthday + this whole family). sz-move guard:
      the touchend after a Move drag must not toggle the card shut. */
-  document.addEventListener('click', function(e){ if(document.documentElement.classList.contains('sz-move')||(e.target.closest&&e.target.closest('button,a,input,textarea,select,label,[contenteditable],#szCtl,#mbNoteBtn,#rcNoteBtn,#back,#stationery,#words,#baPanel,#csBar,#pill,.rbHandle')))return; toggle(); });
-  document.addEventListener('touchend', function(e){ if(document.documentElement.classList.contains('sz-move')||(e.target.closest&&e.target.closest('button,a,input,textarea,select,label,[contenteditable],#szCtl,#mbNoteBtn,#rcNoteBtn,#back,#stationery,#words,#baPanel,#csBar,#pill,.rbHandle')))return; e.preventDefault(); toggle(); }, { passive:false });
+  document.addEventListener('click', function(e){ if(document.documentElement.classList.contains('sz-move')||(e.target.closest&&e.target.closest('button,a,input,textarea,select,label,[contenteditable],#szCtl,#rcNoteBtn,#back,#stationery,#words,#baPanel,#csBar,#pill,.rbHandle')))return; toggle(); });
+  document.addEventListener('touchend', function(e){ if(document.documentElement.classList.contains('sz-move')||(e.target.closest&&e.target.closest('button,a,input,textarea,select,label,[contenteditable],#szCtl,#rcNoteBtn,#back,#stationery,#words,#baPanel,#csBar,#pill,.rbHandle')))return; e.preventDefault(); toggle(); }, { passive:false });
 
   /* ---------- fit to screen ----------
      Identical to the Sea Card: the open visual span (standing card's top
@@ -2104,7 +2104,7 @@ function paint(){
  root.style.setProperty('--szY',y+'px');
 }
 function isCtl(t){
- return t&&t.closest&&t.closest('#szCtl,#mbNoteBtn,#rcNoteBtn,#back,#stationery,#words,#baPanel,#csBar,#pill,input,textarea,[contenteditable]');
+ return t&&t.closest&&t.closest('#szCtl,#rcNoteBtn,#back,#stationery,#words,#baPanel,#csBar,#pill,input,textarea,[contenteditable]');
 }
 function down(e){
  if(innerWidth<900||!root.classList.contains('sz-move')||isCtl(e.target))return;
@@ -2159,4 +2159,49 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else init();
 }catch(e){}})();</script>
 <!-- /dt1228 -->
+<!-- std1229 Gary Dec 29: every card like Basketball — Send one back in the row immediately, note out by default, no freeze-skip -->
+<style id="std1229-css">
+html.std1229 #back{position:fixed;z-index:10001;display:flex!important;align-items:center;justify-content:center;background:#14655e;color:#fdf6e3;border-radius:999px;padding:14px 26px;font:700 17px Georgia,serif;text-decoration:none;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+html.std1229 #stationery,html.std1229 #words{transition-duration:.45s!important}/*std1229-note*/html.std1229.std1229.std1229.std1229.std1229.std1229.mb1228:not(.mb-note-on) body #stationery,html.std1229.std1229.std1229.std1229.std1229.std1229.mb1228:not(.mb-note-on) body #words{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transform:translateY(24px)!important}/*std1229-hide*/</style>
+<script id="std1229-js">(function(){try{
+var q=new URLSearchParams(location.search);if(!q.has('sent'))return;
+document.documentElement.classList.add('std1229');
+function backs(){return [...document.querySelectorAll('a')].filter(function(a){return /^Send one back/.test((a.textContent||'').trim())})}
+function ensureBack(){
+ var bs=backs();
+ if(!bs.length){
+  var m=location.pathname.match(/paperfold-([^/]+)/),pick=m?m[1]:'';
+  var a=document.createElement('a');a.id='back';a.textContent='Send one back';
+  a.href='../pop-up-cards/?pick='+encodeURIComponent(pick);a.target='_top';
+  a.addEventListener('click',function(e){e.stopPropagation()});
+  document.body.appendChild(a);bs=[a];
+ }
+ /* delayed duplicate from canvas-family script: keep the row one */
+ bs.slice(1).forEach(function(a){a.remove()});
+ if(bs[0]&&!bs[0].id)bs[0].id='back';
+}
+var interacted=false;
+document.addEventListener('pointerdown',function(e){
+ if(!(e.target.closest&&e.target.closest('#szCtl,#rcNoteBtn,#back,#stationery,#words')))interacted=true;
+},true);
+function noteShow(){var st=document.getElementById('stationery'),w=document.getElementById('words');
+ return !!((st&&st.classList.contains('show'))||(w&&w.classList.contains('show')))}
+function forceOpen(){
+ if(noteShow()||interacted)return;
+ try{
+  var h=window.__card||window.__teacup||window.__soup;
+  if(h&&h.toggle){
+   var open=false;
+   try{open=h.state?h.state().open:(h.isOpen&&h.isOpen())}catch(e){}
+   if(!open)h.toggle();
+  }
+ }catch(e){}
+}
+function init(){ensureBack();
+ new MutationObserver(function(){ensureBack()}).observe(document.body,{childList:true});/*std1229-sync-removed*/
+ setTimeout(forceOpen,700);setTimeout(forceOpen,2600);setTimeout(function(){try{var h=window.__card;if(h&&h.state&&h.step){var s=h.state();if(s.open&&s.T<0.4)h.step(1.2)}}catch(e){}},4200);
+ setInterval(ensureBack,1000);var _fo=0,_fi=setInterval(function(){forceOpen();if(noteShow()||interacted||++_fo>14)clearInterval(_fi)},900);/*std1229-retry*/
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+}catch(e){}})();</script>
 </body></html>
