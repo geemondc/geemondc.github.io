@@ -78,7 +78,7 @@ window.__rn1229={toggle:toggle,shown:function(){return shown}};
 </head><body>
 <!-- Music: "Clair de Lune" by Claude Debussy, piano Laurens Goedhart (2011), CC BY 3.0 via Wikimedia Commons, looped. -->
 <audio id="song" src="song.mp3" loop preload="auto"></audio>
-<button id="mute" aria-label="Mute music" aria-pressed="false" title="Mute music">🔇 Mute music</button>
+<button id="mute" aria-label="Play music" aria-pressed="true" title="Play music">♪ Play music</button>
 <main>
  <h1>Spirograph</h1>
  <p class="sub makerOnly">Pick a pen, then drag the gear around the ring — or tap Draw and watch.</p>
@@ -243,13 +243,24 @@ wireGroup('.hole',function(v){dFrac=v});
 $('drawBtn').onclick=animateDraw;
 $('undoBtn').onclick=function(){if(drawing)stopDraw();strokes.pop();refresh()};
 $('clearBtn').onclick=function(){if(drawing)stopDraw();strokes=[];cur=null;theta=0;refresh()};
-var song=$('song');song.volume=.55;
-function startMusic(){if(!muted&&song.paused){var pr=song.play();if(pr)pr.catch(function(){})}}
-document.addEventListener('pointerdown',function(e){if(e.target.closest('#mute'))return;startMusic()});
-$('mute').onclick=function(){muted=!muted;this.setAttribute('aria-pressed',muted);
- this.textContent=muted?'♪ Play music':'🔇 Mute music';
- this.setAttribute('aria-label',muted?'Play music':'Mute music');
- if(muted)song.pause();else startMusic()};
+var song=$('song');song.volume=.55;muted=false;
+function paintMusic(){var b=$('mute'),playing=!song.paused;
+ b.textContent=playing?'🔇 Mute music':'♪ Play music';
+ b.setAttribute('aria-label',playing?'Mute music':'Play music');
+ b.setAttribute('title',playing?'Mute music':'Play music');
+ b.setAttribute('aria-pressed',playing?'false':'true')}
+function startMusic(){if(muted||!song.paused){paintMusic();return}
+ var pr=song.play();if(pr&&pr.then)pr.then(paintMusic).catch(paintMusic);paintMusic()}
+song.addEventListener('play',paintMusic);
+song.addEventListener('pause',paintMusic);
+document.addEventListener('pointerdown',function(e){
+ if(e.target&&e.target.closest&&e.target.closest('#mute'))return;startMusic()});
+$('mute').onclick=function(){
+ if(song.paused){muted=false;var pr=song.play();
+  if(pr&&pr.then)pr.then(paintMusic).catch(paintMusic)}
+ else{muted=true;song.pause()}
+ paintMusic()};
+paintMusic();
 
 /* drag gear around ring */
 var dragging=false,lastAng=0;
