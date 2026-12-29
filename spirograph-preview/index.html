@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Spirograph — Draw a Mandala, Send It for $1</title>
+<meta name="description" content="Pick a colored pen, roll the gear around the ring, and watch a mandala bloom. Send your drawing for $1.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{font-family:Georgia,'Times New Roman',serif;background:radial-gradient(120% 90% at 50% 0%,#fdf6e3 0%,#f3e5c3 55%,#e7d3a8 100%);color:#3d2c12;touch-action:none;position:fixed;inset:0}
+main{height:100dvh;display:flex;flex-direction:column;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom));gap:6px}
+h1{margin:0;font-size:clamp(26px,6vw,40px);letter-spacing:.5px;color:#7a2d8f;text-shadow:0 1px 0 #fff}
+.sub{margin:0;padding:0 54px;font-size:clamp(13px,3.4vw,16px);font-style:italic;color:#6b5426;text-align:center}
+#stageWrap{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+#stage{position:relative;width:min(94vw,58dvh,560px);aspect-ratio:1;transform-origin:center center}
+canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:18px}
+#paper{background:#fffdf6;box-shadow:0 10px 30px rgba(90,60,10,.28),inset 0 0 0 1px #e8dcc0}
+#gear{touch-action:none;cursor:grab}
+#gear:active{cursor:grabbing}
+.row{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.btn{font-family:inherit;font-size:16px;padding:10px 16px;border-radius:999px;border:2px solid #8a6a1f;background:#fff8e6;color:#4a3505;cursor:pointer;touch-action:manipulation;box-shadow:0 2px 8px rgba(90,60,10,.2)}
+.btn.primary{background:linear-gradient(180deg,#b45fd0,#7a2d8f);color:#fff;border-color:#5c1f6e;font-weight:bold}
+.btn[aria-pressed="true"]{background:#c9a24d;color:#fff}
+.btn.small{padding:8px 13px;font-size:15px}
+.pen{width:38px;height:38px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 7px rgba(0,0,0,.3);cursor:pointer;padding:0;touch-action:manipulation}
+.pen[aria-pressed="true"]{outline:3px solid #3d2c12;transform:scale(1.14)}
+.label{font-size:13px;font-style:italic;color:#6b5426}
+.credit{margin:0;font-size:13px;color:#6b5426;text-align:center}
+#mute{position:fixed;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:60;width:48px;height:48px;border-radius:50%;border:2px solid #8a6a1f;background:radial-gradient(circle at 35% 30%,#ffe9a8,#e8bc4a 55%,#b98a22);color:#4a3505;font-size:22px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);touch-action:manipulation}
+#mute[aria-pressed="true"]{filter:grayscale(.55) brightness(.85)}
+#sendPanel{display:none}
+#sendPanel.open{display:block;position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:65;width:min(94vw,460px);max-height:84dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;background:#fffdf6;border:2px solid #c9a24d;border-radius:18px;padding:18px 20px;box-shadow:0 16px 44px rgba(60,40,0,.35)}
+#sendPanel h2{margin:0 0 4px;color:#7a2d8f}
+#sendPanel label{display:block;margin:12px 0 4px;font-size:14px}
+#sendPanel input,#sendPanel textarea{width:100%;font-family:inherit;font-size:17px;padding:10px;border:1.5px solid #cbb27a;border-radius:10px;background:#fff}
+#sendPanel textarea{min-height:92px;resize:vertical}
+#counter{text-align:right;font-size:13px;color:#6b5426}
+#sendOut{font-size:15px;line-height:1.5}
+#sendOut a{word-break:break-all;color:#7a2d8f;font-weight:bold}
+#note{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translate(-50%,calc(100% + 100px));visibility:hidden;z-index:50;width:min(92vw,460px);max-height:44dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:#fffdf6;border:2px solid #c9a24d;border-radius:16px;padding:16px 20px;box-shadow:0 14px 38px rgba(60,40,0,.32);transition:transform .45s ease,visibility .45s}
+#note.out{transform:translate(-50%,0);visibility:visible}
+#note .opening{font-size:17px;margin:0 0 2px}
+#note .to{font-size:22px;font-weight:bold;margin:0 0 8px;color:#7a2d8f}
+#note .msg{font-size:19px;line-height:1.55;white-space:pre-wrap;margin:0 0 12px}
+#note .signoff,#note .from{margin:0;font-size:17px}
+#bottomRow{display:none;position:fixed;left:0;right:0;bottom:0;z-index:55;gap:8px;justify-content:center;align-items:center;touch-action:none;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:rgba(46,32,8,.88);backdrop-filter:blur(6px)}
+body.recipient #bottomRow{display:flex}
+body.recipient .makerOnly{display:none}
+body.recipient main{padding-bottom:84px}
+@media(max-width:560px){#bottomRow{gap:5px}#bottomRow .btn{font-size:13.5px;padding:10px 9px;white-space:nowrap}.pen{width:34px;height:34px}}
+</style></head><body>
+<button id="mute" aria-label="Sound on or off" aria-pressed="false" title="Sound">♪</button>
+<main>
+ <h1>Spirograph</h1>
+ <p class="sub makerOnly">Pick a pen, then drag the gear around the ring — or tap Draw and watch.</p>
+ <p class="sub" id="rcptSub" style="display:none">Someone drew this for you. Watch it bloom…</p>
+ <div id="stageWrap"><div id="stage">
+  <canvas id="paper" width="900" height="900"></canvas>
+  <canvas id="gear" width="900" height="900"></canvas>
+ </div></div>
+ <div class="row makerOnly" id="pens" aria-label="Pen colors"></div>
+ <div class="row makerOnly">
+  <span class="label">Wheel</span>
+  <button class="btn small wheel" data-r="0.18" aria-pressed="false">Small</button>
+  <button class="btn small wheel" data-r="0.26" aria-pressed="true">Medium</button>
+  <button class="btn small wheel" data-r="0.38" aria-pressed="false">Large</button>
+  <span class="label">Pen hole</span>
+  <button class="btn small hole" data-d="0.50" aria-pressed="false">Inner</button>
+  <button class="btn small hole" data-d="0.78" aria-pressed="true">Middle</button>
+  <button class="btn small hole" data-d="0.95" aria-pressed="false">Outer</button>
+ </div>
+ <div class="row makerOnly">
+  <button class="btn primary" id="drawBtn">▶ Draw</button>
+  <button class="btn" id="undoBtn">Undo</button>
+  <button class="btn" id="clearBtn">New paper</button>
+  <button class="btn primary" id="sendBtn">Send my drawing — $1</button>
+ </div>
+ <p class="credit"><b>The Living Photos</b> &nbsp;·&nbsp; created by Future Ready</p>
+</main>
+
+<section id="sendPanel" aria-label="Send your drawing">
+ <h2>Send your drawing</h2>
+ <p style="margin:0;font-size:15px">Write your note. They'll watch your mandala redraw itself, gear and all.</p>
+ <label for="fOpening">Opening</label><input id="fOpening" maxlength="48" value="Hey">
+ <label for="fTo">To</label><input id="fTo" maxlength="48" placeholder="Their name">
+ <label for="fMsg">Your message</label><textarea id="fMsg" maxlength="500" placeholder="Write it like you'd write it in a card…"></textarea>
+ <div id="counter">0 / 500</div>
+ <label for="fSignoff">Sign-off</label><input id="fSignoff" maxlength="48" value="From">
+ <label for="fFrom">From</label><input id="fFrom" maxlength="48" placeholder="Your name">
+ <div class="row" style="margin-top:14px">
+  <button class="btn primary" id="makeLink">Make my link</button>
+  <button class="btn" id="closeSend">Keep drawing</button>
+ </div>
+ <p id="sendOut"></p>
+</section>
+
+<aside id="note" aria-label="Your written note">
+ <p class="opening" id="nOpening"></p><p class="to" id="nTo"></p>
+ <p class="msg" id="nMsg"></p><p class="signoff" id="nSignoff"></p><p class="from" id="nFrom"></p>
+</aside>
+<nav id="bottomRow">
+ <a class="btn primary" id="sendBack" href="./" style="text-decoration:none">Send one back</a>
+ <button class="btn small" id="minusBtn" aria-label="Smaller">−</button>
+ <button class="btn small" id="pctBtn">100%</button>
+ <button class="btn small" id="plusBtn" aria-label="Bigger">+</button>
+ <button class="btn" id="moveBtn" aria-pressed="false">Move</button>
+ <button class="btn" id="noteBtn">Hide note</button>
+</nav>
+
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var paper=$('paper'),gear=$('gear'),pc=paper.getContext('2d'),gc=gear.getContext('2d');
+var S=900,C=S/2,RING=372; /* outer ring inner radius px */
+var COLORS=['#7a2d8f','#d92662','#e8641b','#f2b705','#1d9e75','#1668c4','#111111'];
+var color=COLORS[0],rFrac=0.26,dFrac=0.78;
+var strokes=[]; /* {c,r,d,th0,sweep} th = gear-center angle */
+var cur=null,theta=0,drawing=false,raf=0,muted=false,AC=null;
+var params=new URLSearchParams(location.search);
+var recipient=params.get('sent')==='1';
+
+function penPoint(r,d,th){
+ var rpx=RING*r, k=(RING-rpx);
+ var cx=C+k*Math.cos(th), cy=C+k*Math.sin(th);
+ var phi=-((RING-rpx)/rpx)*th; /* gear rotation rolling inside ring */
+ return {x:cx+d*rpx*Math.cos(phi),y:cy+d*rpx*Math.sin(phi),cx:cx,cy:cy,rpx:rpx,phi:phi};
+}
+function strokePath(ctx,st,upto){
+ var steps=Math.max(2,Math.ceil(Math.abs(upto)/0.012));
+ ctx.beginPath();
+ for(var i=0;i<=steps;i++){
+  var p=penPoint(st.r,st.d,st.th0+upto*i/steps);
+  if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
+ }
+ ctx.strokeStyle=st.c;ctx.lineWidth=3.4;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
+}
+function redrawPaper(){
+ pc.clearRect(0,0,S,S);
+ strokes.forEach(function(st){strokePath(pc,st,st.sweep)});
+ if(cur)strokePath(pc,cur,cur.sweep);
+}
+function drawGear(r,d,th,c){
+ gc.clearRect(0,0,S,S);
+ /* ring with teeth */
+ gc.save();gc.translate(C,C);
+ gc.beginPath();gc.arc(0,0,RING+34,0,7);gc.fillStyle='rgba(122,45,143,.14)';gc.fill();
+ gc.lineWidth=5;gc.strokeStyle='#7a2d8f';gc.stroke();
+ gc.beginPath();gc.arc(0,0,RING,0,7);gc.lineWidth=3;gc.strokeStyle='rgba(122,45,143,.55)';gc.stroke();
+ for(var i=0;i<96;i++){var a=i/96*Math.PI*2;
+  gc.beginPath();gc.moveTo(Math.cos(a)*RING,Math.sin(a)*RING);
+  gc.lineTo(Math.cos(a)*(RING+16),Math.sin(a)*(RING+16));
+  gc.lineWidth=4;gc.strokeStyle='rgba(122,45,143,.5)';gc.stroke();}
+ gc.restore();
+ var p=penPoint(r,d,th);
+ /* wheel */
+ gc.beginPath();gc.arc(p.cx,p.cy,p.rpx,0,7);
+ gc.fillStyle='rgba(255,255,255,.34)';gc.fill();
+ gc.lineWidth=4;gc.strokeStyle='#1668c4';gc.stroke();
+ for(var j=0;j<Math.round(p.rpx/7);j++){var b=j/Math.round(p.rpx/7)*Math.PI*2+p.phi;
+  gc.beginPath();gc.moveTo(p.cx+Math.cos(b)*p.rpx,p.cy+Math.sin(b)*p.rpx);
+  gc.lineTo(p.cx+Math.cos(b)*(p.rpx+11),p.cy+Math.sin(b)*(p.rpx+11));
+  gc.lineWidth=4;gc.strokeStyle='rgba(22,104,196,.65)';gc.stroke();}
+ /* pen holes */
+ [0.50,0.78,0.95].forEach(function(h){
+  var hx=p.cx+h*p.rpx*Math.cos(p.phi),hy=p.cy+h*p.rpx*Math.sin(p.phi);
+  gc.beginPath();gc.arc(hx,hy,h===d?13:9,0,7);
+  gc.fillStyle=h===d?c:'rgba(255,255,255,.85)';gc.fill();
+  gc.lineWidth=2.5;gc.strokeStyle='#3d2c12';gc.stroke();});
+ /* pen tip */
+ gc.beginPath();gc.arc(p.x,p.y,7,0,7);gc.fillStyle=c;gc.fill();
+ gc.lineWidth=2.5;gc.strokeStyle='#fff';gc.stroke();
+}
+function refresh(){redrawPaper();drawGear(cur?cur.r:rFrac,cur?cur.d:dFrac,theta,cur?cur.c:color)}
+function fullSweep(r){
+ /* close the pattern: lcm-ish turns, cap for sanity */
+ var turns=Math.min(30,Math.max(10,Math.round(2.6/r)));
+ return turns*Math.PI*2;
+}
+function chime(){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+ var t=AC.currentTime;[880,1174.7].forEach(function(f,i){var o=AC.createOscillator(),g=AC.createGain();
+ o.frequency.value=f;o.type='sine';g.gain.setValueAtTime(.0001,t+i*.14);
+ g.gain.exponentialRampToValueAtTime(.06,t+i*.14+.03);g.gain.exponentialRampToValueAtTime(.0001,t+i*.14+.5);
+ o.connect(g);g.connect(AC.destination);o.start(t+i*.14);o.stop(t+i*.14+.55)});}catch(e){}}
+function finishStroke(){if(cur&&Math.abs(cur.sweep)>0.05)strokes.push(cur);cur=null}
+function animateDraw(){
+ if(drawing){stopDraw();return}
+ finishStroke();
+ cur={c:color,r:rFrac,d:dFrac,th0:theta,sweep:0};
+ var target=fullSweep(rFrac),start=null,dur=Math.min(14000,Math.max(5000,target*520));
+ drawing=true;$('drawBtn').textContent='⏸ Pause';
+ function frame(ts){if(!drawing)return;if(!start)start=ts;
+  var k=Math.min(1,(ts-start)/dur);
+  cur.sweep=target*k;theta=cur.th0+cur.sweep;refresh();
+  if(k<1)raf=requestAnimationFrame(frame);
+  else{stopDraw();finishStroke();refresh();chime()}}
+ raf=requestAnimationFrame(frame);
+}
+function stopDraw(){drawing=false;cancelAnimationFrame(raf);$('drawBtn').textContent='▶ Draw';
+ if(cur){finishStroke();refresh()}}
+
+/* pens */
+COLORS.forEach(function(c,i){var b=document.createElement('button');b.className='pen';
+ b.style.background=c;b.setAttribute('aria-label','Pen '+(i+1));
+ b.setAttribute('aria-pressed',c===color?'true':'false');
+ b.onclick=function(){color=c;document.querySelectorAll('.pen').forEach(function(x){x.setAttribute('aria-pressed','false')});
+  b.setAttribute('aria-pressed','true');refresh()};
+ $('pens').appendChild(b)});
+function wireGroup(sel,fn){document.querySelectorAll(sel).forEach(function(b){
+ b.onclick=function(){document.querySelectorAll(sel).forEach(function(x){x.setAttribute('aria-pressed','false')});
+  b.setAttribute('aria-pressed','true');fn(parseFloat(b.dataset.r||b.dataset.d));refresh()}})}
+wireGroup('.wheel',function(v){rFrac=v});
+wireGroup('.hole',function(v){dFrac=v});
+$('drawBtn').onclick=animateDraw;
+$('undoBtn').onclick=function(){if(drawing)stopDraw();strokes.pop();refresh()};
+$('clearBtn').onclick=function(){if(drawing)stopDraw();strokes=[];cur=null;theta=0;refresh()};
+$('mute').onclick=function(){muted=!muted;this.setAttribute('aria-pressed',muted);
+ this.textContent=muted?'✕':'♪'};
+
+/* drag gear around ring */
+var dragging=false,lastAng=0;
+function angOf(e){var r=gear.getBoundingClientRect();
+ return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))}
+gear.addEventListener('pointerdown',function(e){if(recipient)return;
+ if(drawing)stopDraw();dragging=true;lastAng=angOf(e);
+ finishStroke();cur={c:color,r:rFrac,d:dFrac,th0:theta,sweep:0};
+ gear.setPointerCapture(e.pointerId);e.preventDefault()});
+gear.addEventListener('pointermove',function(e){if(!dragging)return;
+ var a=angOf(e),d=a-lastAng;
+ while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;
+ lastAng=a;theta+=d;if(cur)cur.sweep=theta-cur.th0;refresh();e.preventDefault()});
+function endDrag(){if(!dragging)return;dragging=false;finishStroke();refresh()}
+gear.addEventListener('pointerup',endDrag);gear.addEventListener('pointercancel',endDrag);
+document.addEventListener('touchmove',function(e){
+ if(e.target.closest('#sendPanel,#note'))return;e.preventDefault()},{passive:false});
+
+/* send */
+$('sendBtn').onclick=function(){$('sendPanel').classList.add('open')};
+$('closeSend').onclick=function(){$('sendPanel').classList.remove('open')};
+$('fMsg').addEventListener('input',function(){$('counter').textContent=this.value.length+' / 500'});
+function encodeArt(){return btoa(JSON.stringify(strokes.map(function(s){
+ return [COLORS.indexOf(s.c),s.r,s.d,+s.th0.toFixed(3),+s.sweep.toFixed(3)]})))
+ .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+$('makeLink').onclick=function(){
+ if(drawing)stopDraw();
+ if(!strokes.length){$('sendOut').innerHTML='Draw something first — tap <b>▶ Draw</b> or drag the gear.';return}
+ var q=new URLSearchParams({sent:'1',opening:$('fOpening').value.trim(),to:$('fTo').value.trim(),
+  msg:$('fMsg').value.trim(),signoff:$('fSignoff').value.trim(),from:$('fFrom').value.trim(),art:encodeArt()});
+ var url=location.origin+location.pathname+'?'+q.toString();
+ $('sendOut').innerHTML='Sending is <b>$1</b> a drawing, packs <b>5 for $3</b> · <b>10 for $5</b>. '+
+  'Preview: the paid door is not switched on yet, so this link is free while Gary tests it.<br><br>'+
+  'Your link:<br><a href="'+url+'">'+url+'</a>';
+};
+
+/* recipient */
+if(recipient){
+ document.body.classList.add('recipient');
+ $('rcptSub').style.display='block';
+ $('nOpening').textContent=params.get('opening')||'';
+ $('nTo').textContent=params.get('to')||'';
+ $('nMsg').textContent=params.get('msg')||'';
+ $('nSignoff').textContent=params.get('signoff')||'';
+ $('nFrom').textContent=params.get('from')||'';
+ var art=[];
+ try{var raw=params.get('art').replace(/-/g,'+').replace(/_/g,'/');
+  art=JSON.parse(atob(raw)).map(function(a){
+   return {c:COLORS[a[0]]||COLORS[0],r:a[1],d:a[2],th0:a[3],sweep:a[4]}})}catch(e){}
+ /* redraw one stroke at a time, gear rolling */
+ var idx=0;
+ function playNext(){
+  if(idx>=art.length){ /* settle: full art, gear resting */
+   strokes=art.slice();cur=null;
+   var last=art[art.length-1];
+   if(last){theta=last.th0+last.sweep;drawGear(last.r,last.d,theta,last.c)}redrawPaper();
+   $('note').classList.add('out');chime();return}
+  var st=art[idx],start=null,dur=Math.min(9000,Math.max(2600,Math.abs(st.sweep)*520));
+  cur={c:st.c,r:st.r,d:st.d,th0:st.th0,sweep:0};
+  function frame(ts){if(!start)start=ts;var k=Math.min(1,(ts-start)/dur);
+   cur.sweep=st.sweep*k;theta=st.th0+cur.sweep;refresh();
+   if(k<1)requestAnimationFrame(frame);
+   else{strokes.push(st);cur=null;idx++;playNext()}}
+  requestAnimationFrame(frame);
+ }
+ refresh();$('note').classList.add('out');setTimeout(playNext,450);
+ /* bottom row: note hide/read, size, move — side by side */
+ var noteOut=false;
+ var noteBtn=$('noteBtn');
+ function setNote(out){noteOut=out;$('note').classList.toggle('out',out);
+  noteBtn.textContent=out?'Hide note':'Read note'}
+ /* note comes out when redraw finishes (playNext) */
+ var obs=new MutationObserver(function(){if($('note').classList.contains('out'))setNote(true)});
+ obs.observe($('note'),{attributes:true,attributeFilter:['class']});
+ noteBtn.onclick=function(){obs.disconnect();setNote(!noteOut)};
+ var scale=1,tx=0,ty=0,moving=false;
+ function applyT(){$('stage').style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')';
+  $('pctBtn').textContent=Math.round(scale*100)+'%'}
+ $('plusBtn').onclick=function(){scale=Math.min(1.8,scale+0.1);applyT()};
+ $('minusBtn').onclick=function(){scale=Math.max(0.5,scale-0.1);applyT()};
+ $('pctBtn').onclick=function(){scale=1;tx=0;ty=0;applyT()};
+ $('moveBtn').onclick=function(){moving=!moving;
+  this.setAttribute('aria-pressed',moving);this.textContent=moving?'Done':'Move'};
+ var mDrag=null;
+ $('stage').addEventListener('pointerdown',function(e){if(!moving)return;
+  mDrag={x:e.clientX-tx,y:e.clientY-ty};e.preventDefault()});
+ window.addEventListener('pointermove',function(e){if(!mDrag)return;
+  tx=Math.max(-160,Math.min(160,e.clientX-mDrag.x));
+  ty=Math.max(-160,Math.min(160,e.clientY-mDrag.y));applyT()});
+ window.addEventListener('pointerup',function(){mDrag=null});
+}else{
+ if(params.get('demo')==='1'){strokes=[
+  {c:COLORS[0],r:0.26,d:0.78,th0:0,sweep:62.83},
+  {c:COLORS[4],r:0.18,d:0.95,th0:1,sweep:87.96},
+  {c:COLORS[1],r:0.38,d:0.50,th0:2,sweep:43.98}];theta=50.27}
+ refresh();
+}
+window.__spiro={strokes:function(){return strokes},theta:function(){return theta},
+ draw:animateDraw,recipient:recipient};
+</script></body></html>
