@@ -586,7 +586,7 @@ document.addEventListener('click',function(e){
  e.preventDefault();e.stopImmediatePropagation();
  var v=fields();if(!validate(v))return;
  if(FREE){done(v);return}
- if((function(){try{var s=JSON.parse(localStorage.getItem('popup_sub_v1')||'null');return !!(s&&s.until>Date.now())}catch(e){return false}})()){done(v);return} /*sub1230 monthly unlimited*/
+ if((function(){try{var s=JSON.parse(localStorage.getItem('popup_sub_v1')||'null');return !!((s&&s.until>Date.now())||localStorage.getItem('popup_dl_v1'))}catch(e){return false}})()){done(v);return} /*sub1230 monthly unlimited dlfree1230*/
  if(credits()>0){setCredits(credits()-1);done(v);return}
  payPanel(v);
 },true);
@@ -934,10 +934,14 @@ strip();document.addEventListener('DOMContentLoaded',strip);setInterval(strip,60
 var q=new URLSearchParams(location.search);if(!q.has('make'))return;
 var FREE=/paperfold-teacup/.test(location.pathname);
 function credits(){try{return parseInt(localStorage.getItem('popup_credits_v1')||'0',10)||0}catch(e){return 0}}
-function label(){return FREE?'Create my free card link':(credits()>0?'Create my finished card link':'Continue to checkout \u00b7 $1')}
-function steps(){return FREE?'1 Write \u00b7 2 Preview it open \u00b7 3 Create your free link \u00b7 4 Copy & share it yourself'
+function subOn(){try{var s=JSON.parse(localStorage.getItem('popup_sub_v1')||'null');return !!((s&&s.until>Date.now())||localStorage.getItem('popup_dl_v1'))}catch(e){return false}} /*dlfree1230*/ function label(){return (FREE||subOn())?'Create my free card link':(credits()>0?'Create my finished card link':'Continue to checkout \u00b7 $1')}
+function steps(){return (FREE||subOn())?'1 Write \u00b7 2 Preview it open \u00b7 3 Create your free link \u00b7 4 Copy & share it yourself'
  :'1 Write \u00b7 2 Preview open free \u00b7 3 Continue to checkout \u00b7 4 Create your finished link & share it yourself'}
 function fix(){
+ if(subOn()&&!document.documentElement.dataset.dlfree){document.documentElement.dataset.dlfree='1';
+  document.querySelectorAll('#make h1').forEach(function(e){e.textContent=e.textContent.replace(/\s*\u2014\s*\$1\s*$/,' \u2014 free for you').replace(/1 free a day/,'free for you')});
+  document.querySelectorAll('#make .in > p').forEach(function(e){if(/checkout/i.test(e.textContent))e.textContent='Add your words and preview it open. Then create your finished card link \u2014 free for you \u2014 and share that link yourself.'});
+ }
  var w=document.getElementById('stWrite');if(w){w.hidden=true;w.setAttribute('aria-hidden','true');w.tabIndex=-1}
  var st=document.getElementById('stationery'),mk=document.getElementById('make');
  if(st&&mk){mk.hidden=true;mk.setAttribute('aria-hidden','true')}
@@ -2140,4 +2144,39 @@ function blank(){
 blank();document.addEventListener('DOMContentLoaded',blank);
 var n=0,iv=setInterval(function(){blank();if(++n>40)clearInterval(iv)},250);
 }catch(e){}})();</script>
+<!-- sidehide1230 Gary: maker card + writing side by side on desktop, Hide/See writing visible, Move stays -->
+<style id="sidehide1230-css">
+#dlHideWrite{position:fixed;left:14px;bottom:14px;z-index:40;background:#fff8ea;color:#43331f;border:1px solid #c9a24d;border-radius:999px;padding:10px 16px;font:15px Georgia,serif;box-shadow:0 6px 18px rgba(80,50,10,.25);cursor:pointer}
+@media(max-width:899px){#dlHideWrite{top:12px;bottom:auto;padding:8px 13px;font-size:14px}}
+@media(min-width:900px){
+ html.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make body #stationery#stationery,
+ html.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make body #words#words{
+  left:auto!important;right:2vw!important;bottom:auto!important;top:50%!important;
+  width:min(33vw,460px)!important;max-height:80vh!important;overflow:auto!important}
+ html.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make body #stationery#stationery.show,
+ html.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make body #words#words.show{
+  transform:translate(0,-50%) rotate(-.6deg)!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+ html.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make body:has(#stationery.show) #stage,
+ html.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make body:has(#words.show) #stage,
+ html.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make body:has(#stationery.show) #fit,
+ html.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make body:has(#words.show) #fit,
+ html.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make body:has(#stationery.show) canvas,
+ html.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make.desk-make body:has(#words.show) canvas{
+  translate:-16vw 0!important;scale:.88!important}
+}
+</style>
+<script>/*sidehide1230*/
+(function(){try{
+ if(!new URLSearchParams(location.search).has('make'))return;
+ function sheets(){return [document.getElementById('stationery'),document.getElementById('words')].filter(Boolean)}
+ function shown(){return sheets().some(function(e){return e.classList.contains('show')})}
+ var b=document.createElement('button');b.id='dlHideWrite';b.type='button';
+ function paint(){b.textContent=shown()?'Hide writing':'See writing';b.setAttribute('aria-expanded',shown()?'true':'false')}
+ b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();
+  var on=!shown();sheets().forEach(function(s){s.classList.toggle('show',on)});paint()});
+ function init(){if(!document.body.contains(b))document.body.appendChild(b);paint()}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+ setInterval(paint,1200);
+}catch(e){}})();
+</script>
 </body></html>
