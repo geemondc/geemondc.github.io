@@ -67,7 +67,7 @@ body.kFaded #kBreatheBtn{opacity:.35}
 <div id="actions">
   
   <button id="soundsBtn" type="button" aria-pressed="false">🔊 Sounds</button>
-  <button id="kQuickMute" type="button" aria-pressed="true">🔊 Unmute</button><style id="kQuickMuteOrder1229">#belowBar .frRef{order:-3}#belowBar #kQuickMute{order:-2}#belowBar #soundsBtn{order:-1}</style>
+  <button id="kQuickMute" type="button" aria-pressed="true" aria-label="Unmute sounds" title="Unmute sounds">🔊</button><style id="kQuickMuteOrder1229">#belowBar .frRef{order:-3}#belowBar #kQuickMute{order:-2}#belowBar #soundsBtn{order:-1}</style>
 </div>
 <div id="controls">
   <div class="row"><label for="size">Clock size</label><input id="size" type="range" min="34" max="72" value="44"></div>
@@ -324,9 +324,9 @@ function setMuted(m){
   if(ctx){ctx.resume();master.gain.setTargetAtTime(m?0:.92,ctx.currentTime,.35);}
   muteBtn.textContent=m?'🔊 Unmute':'🔇 Mute';
   muteBtn.classList.toggle('on',!m);
-  btn.textContent=m?'🔊 Sounds':'🔊 Sounds on';
+  btn.textContent='🔊 Sounds';
   btn.classList.toggle('on',!m);btn.setAttribute('aria-pressed',m?'false':'true');
-  var qm=document.getElementById('kQuickMute');if(qm){qm.textContent=m?'🔊 Unmute':'🔇 Mute';qm.setAttribute('aria-pressed',m?'true':'false');}
+  var qm=document.getElementById('kQuickMute');if(qm){qm.textContent=m?'🔊':'🔇';qm.setAttribute('aria-label',m?'Unmute sounds':'Mute sounds');qm.title=m?'Unmute sounds':'Mute sounds';qm.setAttribute('aria-pressed',m?'true':'false');}
 }
 btn.addEventListener('click',function(){
   var open=panel.classList.toggle('open');
@@ -352,7 +352,7 @@ document.getElementById('kFavBtn').addEventListener('click',function(){
 });
 /* sound on by default: first tap anywhere starts the preset (browser rule) */
 document.addEventListener('pointerdown',function(e){
-  if(e.target&&e.target.id==='kQuickMute')return;
+  if(e.target&&(e.target.id==='kQuickMute'||e.target.id==='kSongBtn'||e.target.id==='kSongMute'))return;
   if(muted&&!userMuted&&!started){started=true;setMuted(false);}
 },true);
 })();
@@ -466,4 +466,92 @@ function pin(){if(embedded)return;var bar=document.getElementById('belowBar');if
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',pin);else pin();
 addEventListener('load',function(){pin();setTimeout(pin,900);setTimeout(pin,2100);});
 })();</script>
+
+<!-- komorebi-song-1230: Gary Dec 30 - "Fireflies and Stardust" song on every Komorebi window.
+     Song button + its own mute, Sounds button + its own mute. Song starts on first tap
+     (browser rule, same as sounds), loops, independent of the soundscape mixer. -->
+<style id="kSongCss1230">
+#belowBar{gap:5px !important;padding-left:8px !important;padding-right:8px !important}
+#belowBar .frRef{padding-right:6px !important}
+#belowBar .frRef .frLP{font-size:10px !important;letter-spacing:.06em !important}
+#belowBar .frRef .frFR{font-size:9.5px !important}
+#belowBar .frRef{order:-6 !important}
+#belowBar #kSongBtn{order:-5 !important;padding:9px 9px !important;background:linear-gradient(180deg,#f6c453,#e8a93c) !important;color:#241a05 !important;border-color:#f6c453 !important;font-size:12.5px !important;font-weight:700 !important}
+#belowBar #kSongMute{order:-4 !important;padding:9px 8px !important;font-size:12.5px !important}
+#belowBar #soundsBtn{order:-3 !important;font-size:12.5px !important;padding:9px 9px !important}
+#belowBar #kQuickMute{order:-2 !important;padding:9px 8px !important;font-size:12.5px !important}
+#kSongBtn.songOff{opacity:.55 !important}
+</style>
+<script>
+(function(){
+'use strict';
+var actions=document.getElementById('actions');
+if(!actions||document.getElementById('kSongBtn'))return;
+var songBtn=document.createElement('button');
+songBtn.id='kSongBtn';songBtn.type='button';
+songBtn.textContent='\u266A Song';songBtn.className='songOff';
+songBtn.setAttribute('aria-pressed','false');
+songBtn.setAttribute('aria-label','Play the song Fireflies and Stardust');
+songBtn.title='Fireflies and Stardust \u2014 Kevin MacLeod';
+var songMute=document.createElement('button');
+songMute.id='kSongMute';songMute.type='button';
+songMute.textContent='\uD83D\uDD07';
+songMute.setAttribute('aria-label','Mute song');songMute.title='Mute song';
+songMute.setAttribute('aria-pressed','false');
+actions.insertBefore(songMute,actions.firstChild);
+actions.insertBefore(songBtn,actions.firstChild);
+/* credit in the Sounds panel */
+var note=document.querySelector('#kSounds .kSnote');
+if(note&&note.textContent.indexOf('Fireflies')<0){
+  note.textContent+=' Song: "Fireflies and Stardust" by Kevin MacLeod (incompetech.com), CC BY 4.0.';
+}
+var audio=new Audio();audio.loop=true;audio.preload='none';audio.volume=.6;
+var started=false,loading=false,userMuted=false,userPaused=false;
+function paint(){
+  var playing=started&&!audio.paused;
+  songBtn.classList.toggle('songOff',!playing);
+  songBtn.setAttribute('aria-pressed',playing?'true':'false');
+  songBtn.setAttribute('aria-label',playing?'Pause the song Fireflies and Stardust':'Play the song Fireflies and Stardust');
+  var m=audio.muted||userMuted;
+  songMute.textContent=m?'\uD83D\uDD0A':'\uD83D\uDD07';
+  songMute.setAttribute('aria-label',m?'Unmute song':'Mute song');
+  songMute.title=m?'Unmute song':'Mute song';
+  songMute.setAttribute('aria-pressed',m?'true':'false');
+}
+function play(){
+  var p=audio.play();if(p&&p.catch)p.catch(function(){});
+  started=true;paint();
+}
+function loadAndPlay(){
+  if(started){play();return;}
+  if(loading)return;loading=true;
+  fetch('../komorebi-song/song.js?v=song1230').then(function(r){return r.text();}).then(function(t){
+    var b64=t.slice(t.indexOf(',')+1).replace(/[";\s]/g,'');
+    var bin=atob(b64),bytes=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    audio.src=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));
+    loading=false;play();
+  }).catch(function(){loading=false;paint();});
+}
+songBtn.addEventListener('click',function(){
+  if(started&&!audio.paused){userPaused=true;audio.pause();paint();}
+  else{userPaused=false;if(userMuted){userMuted=false;audio.muted=false;}loadAndPlay();}
+});
+songMute.addEventListener('click',function(){
+  if(!started&&!userMuted){userMuted=true;audio.muted=true;paint();return;}
+  userMuted=!audio.muted;audio.muted=userMuted;
+  if(!userMuted&&!started&&!userPaused)loadAndPlay();else paint();
+});
+/* song on by default: first tap anywhere starts it, unless Gary muted/paused it.
+   Picture tap never restarts a muted or paused song. */
+document.addEventListener('pointerdown',function(e){
+  var id=e.target&&e.target.id;
+  if(id==='kSongBtn'||id==='kSongMute'||id==='kQuickMute')return;
+  if(!started&&!userMuted&&!userPaused)loadAndPlay();
+},true);
+audio.addEventListener('playing',paint);
+audio.addEventListener('pause',paint);
+paint();
+})();
+</script>
 </body><!--canyon1220--></html>
