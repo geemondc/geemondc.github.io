@@ -673,14 +673,32 @@ the intent is consumed once. NOTE: this is a client-side mitigation only —
 real proof of payment needs server-side verification of the Stripe session.*/
 (function(){
 var LINKS={'eVq9AT8gvcDJ0eT3Xcbsc0c':1,'bJe00jgN1gTZd1FdxMbsc0d':5,'7sYeVdaoDfPV9PtgJYbsc0e':10};
+var SUB={'8x2dR9cwL5bh2n1eBQbsc0h':20,'28E3cv54jfPV5zdalAbsc0f':20,'eVq7sLeET6flbXB0L0bsc0i':30,'28E7sLeET339gdR8dsbsc0g':30};
 document.addEventListener('click',function(e){
  var a=e.target.closest&&e.target.closest('a[href*="buy.stripe.com/"]');if(!a)return;
  var id=(a.href.split('buy.stripe.com/')[1]||'').split(/[/?#]/)[0];
+ if(SUB[id]){try{localStorage.setItem('popup_sub_intent_v1',JSON.stringify({plan:SUB[id],t:Date.now()}))}catch(_){}return}
  var n=LINKS[id];if(!n)return;
  try{var tok='';try{var u=new Uint32Array(4);crypto.getRandomValues(u);tok=Array.prototype.join.call(u,'-')}catch(_){tok=String(Math.random())}
  localStorage.setItem('popup_checkout_intent_v1',JSON.stringify({n:n,t:Date.now(),tok:tok}))}catch(_){}
 },true);
-var q=new URLSearchParams(location.search);var n=parseInt(q.get('popup_paid')||'0',10);
+var q=new URLSearchParams(location.search);
+/* monthly subscriber return: ?popup_sub=20|30 honored only with a fresh
+   checkout intent from this browser (same mitigation as pack credits). */
+var subPlan=parseInt(q.get('popup_sub')||'0',10);
+if(q.has('popup_sub')){q.delete('popup_sub');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}
+if(subPlan===20||subPlan===30){try{
+ var si=JSON.parse(localStorage.getItem('popup_sub_intent_v1')||'null');
+ if(si&&si.plan===subPlan&&(Date.now()-(si.t||0))<2*60*60*1000){
+  localStorage.removeItem('popup_sub_intent_v1');
+  var until=Date.now()+35*24*60*60*1000;
+  localStorage.setItem('popup_sub_v1',JSON.stringify({plan:subPlan,until:until}));
+  var sp=document.createElement('p');
+  sp.textContent='Paid — thank you! Unlimited Pop-Up Cards are ON in this browser until '+new Date(until).toLocaleDateString()+'. Pick a card, write your words, preview free, then Make my card — as many as you like. No login, no code.';
+  sp.style.cssText='background:#fffdf6;border:2px solid #14665e;border-radius:16px;padding:16px 20px;text-align:center;font-size:18px';
+  document.querySelector('main').prepend(sp);
+ }}catch(e){}}
+var n=parseInt(q.get('popup_paid')||'0',10);
 if(q.has('popup_paid')){q.delete('popup_paid');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}
 if([1,5,10].indexOf(n)<0)return;
 try{
