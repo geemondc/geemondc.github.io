@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Yo-Yo — Future Ready</title>
+<meta name="description" content="Throw it, let it sleep, flick it back. Walk the Dog and Around the World. Free to play.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{font-family:Georgia,'Times New Roman',serif;background:linear-gradient(#fdf6e3,#f7e8c8 70%,#efd9a7);color:#4a3517;display:flex;flex-direction:column}
+header{text-align:center;padding:10px 12px 2px}
+.brand{font-size:11px;letter-spacing:.28em;color:#9a7b3f}
+h1{margin:2px 0 0;font-size:34px;font-weight:600}
+.sub{font-size:14px;color:#7a5c2e;margin-top:2px}
+#stage{position:relative;flex:1;min-height:0;touch-action:none;cursor:pointer}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:15px;color:#7a5c2e;pointer-events:none;text-shadow:0 1px 0 #fff8}
+#buttons{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px 10px calc(12px + env(safe-area-inset-bottom))}
+button{font-family:inherit;font-size:16px;padding:11px 18px;border-radius:999px;border:2px solid #b98a2f;background:#fffdf4;color:#6b4d15;cursor:pointer;box-shadow:0 2px 6px #0002}
+button:active{transform:translateY(1px)}
+button.main{background:linear-gradient(#f6c453,#e9a83a);color:#4a2f00;font-weight:700}
+button:disabled{opacity:.45}
+</style></head><body>
+<header><div class="brand">THE LIVING PHOTOS · FUTURE READY</div><h1>Yo-Yo</h1>
+<div class="sub">Throw it down. Let it sleep. Flick it back.</div></header>
+<div id="stage"><canvas id="c"></canvas><div id="hint">Tap the yo-yo, or drag down and let go</div></div>
+<div id="buttons">
+<button class="main" id="bThrow">Throw</button>
+<button id="bReturn" disabled>Return</button>
+<button id="bDog">Walk the Dog</button>
+<button id="bWorld">Around the World</button>
+</div>
+<script>
+const stage=document.getElementById('stage'),cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const hint=document.getElementById('hint');
+const btns={throw:document.getElementById('bThrow'),ret:document.getElementById('bReturn'),dog:document.getElementById('bDog'),world:document.getElementById('bWorld')};
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=stage.clientWidth;H=stage.clientHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+
+// state: held | down | sleep | up | dog | world
+let state='held',t=0,upFrom=null,spin=0,spinV=0,x=0,y=0,handX=0,handY=0,drag=null;
+const R=()=>Math.max(34,Math.min(52,W*0.13));
+function anchor(){return{x:W/2,y:Math.min(64,H*0.12)}}
+function floorY(){return H-Math.max(56,H*0.10)}
+function bottomY(){return Math.min(floorY()-R()*0.4,H*0.78)}
+const easeIO=u=>u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+const easeOut=u=>1-Math.pow(1-u,3);
+
+function setState(s,msg){state=s;t=0;if(msg)hint.textContent=msg;
+ btns.ret.disabled=!(s==='sleep'||s==='dog');
+ btns.throw.disabled=(s==='down'||s==='up'||s==='world');
+ btns.dog.disabled=(s==='down'||s==='up'||s==='world'||s==='dog');
+ btns.world.disabled=(s==='down'||s==='up'||s==='world');}
+function throwYo(){if(state==='down'||state==='up'||state==='world')return;spinV=26;setState('down','Down it goes…')}
+function returnYo(){if(state==='sleep'||state==='dog'){upFrom={x,y};setState('up','Coming back!')}}
+function dog(){if(state==='held'){spinV=26;setState('dogDown','Walk the Dog…')}else if(state==='sleep')setState('dog','Walk the Dog…')}
+function world(){if(state==='down'||state==='up'||state==='world')return;spinV=30;setState('world','Around the World!')}
+btns.throw.onclick=throwYo;btns.ret.onclick=returnYo;btns.dog.onclick=dog;btns.world.onclick=world;
+
+stage.addEventListener('pointerdown',e=>{stage.setPointerCapture(e.pointerId);drag={y0:e.clientY,t0:performance.now(),moved:0}});
+stage.addEventListener('pointermove',e=>{if(drag)drag.moved=Math.max(drag.moved,e.clientY-drag.y0)});
+stage.addEventListener('pointerup',e=>{if(!drag)return;const dy=e.clientY-drag.y0,dt=performance.now()-drag.t0;drag=null;
+ if(state==='sleep'||state==='dog'){returnYo();return}
+ if(dy>40||(dt<250&&Math.abs(dy)<12))throwYo();});
+stage.addEventListener('pointercancel',()=>drag=null);
+
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;
+ const a=anchor();handX=a.x;handY=a.y;const by=bottomY(),fy=floorY();
+ if(state==='held'){x=a.x+Math.sin(now/900)*4;y=a.y+R()*1.15+Math.sin(now/700)*3;spinV*=0.95}
+ else if(state==='down'){const u=Math.min(1,t/0.85);y=(a.y+R())+(by-a.y-R())*easeOut(u);x=a.x;if(u>=1)setState('sleep','It’s sleeping — tap to bring it back')}
+ else if(state==='dogDown'){const u=Math.min(1,t/0.85);y=(a.y+R())+(fy-R()-a.y-R())*easeOut(u);x=a.x;if(u>=1)setState('dog','Walk the Dog…')}
+ else if(state==='sleep'){x=a.x+Math.sin(now/600)*3;y=by+Math.sin(now/500)*2}
+ else if(state==='dog'){const u=Math.min(1,t/2.6);const dir=1;x=a.x+dir*Math.sin(u*Math.PI)*Math.min(W*0.34,190);y=fy-R();spinV=18;if(u>=1){upFrom={x,y};setState('up','Good dog — coming back!')}}
+ else if(state==='world'){const u=Math.min(1,t/1.7);const ang=Math.PI/2+u*Math.PI*2;const rad=Math.min(H*0.34,W*0.42);
+   x=a.x+Math.cos(ang)*rad*0.92;y=a.y+rad+Math.sin(ang)*rad;if(u>=1){x=a.x;y=a.y+R()*1.15;setState('held','Tap the yo-yo, or drag down and let go')}}
+ else if(state==='up'){const u=Math.min(1,t/0.7);const f=upFrom||{x,y};
+   y=f.y+(a.y+R()*1.15-f.y)*easeIO(u);x=f.x+(a.x-f.x)*easeIO(u);
+   if(u>=1){upFrom=null;setState('held','Nice catch! Throw it again')}}
+ spin+=spinV*dt;if(state==='sleep')spinV=Math.max(14,spinV-dt*1.2);
+ draw(a,fy);requestAnimationFrame(frame)}
+
+function draw(a,fy){ctx.clearRect(0,0,W,H);
+ // floor
+ ctx.strokeStyle='#c9a45c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(18,fy);ctx.lineTo(W-18,fy);ctx.stroke();
+ ctx.strokeStyle='#e3c98d';ctx.lineWidth=1;for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(30+i*(W-60)/6,fy+8);ctx.lineTo(18+i*(W-60)/6,fy+16);ctx.stroke()}
+ // shadow
+ const sh=Math.max(.12,.4-(fy-y)/900);ctx.fillStyle=`rgba(90,60,10,${sh})`;
+ ctx.beginPath();ctx.ellipse(x,fy+6,R()*1.05,R()*0.22,0,0,7);ctx.fill();
+ // string (slight sag when held, taut otherwise)
+ ctx.strokeStyle='#8a6d3b';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(a.x,a.y);
+ if(state==='held')ctx.quadraticCurveTo((a.x+x)/2+10,(a.y+y)/2,x,y-R()*0.55);
+ else ctx.lineTo(x,y-R()*0.55);ctx.stroke();
+ // finger + loop
+ ctx.fillStyle='#f2c894';ctx.beginPath();ctx.ellipse(a.x,a.y-16,13,20,0,0,7);ctx.fill();
+ ctx.strokeStyle='#d9a05f';ctx.lineWidth=2;ctx.stroke();
+ ctx.strokeStyle='#8a6d3b';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(a.x,a.y-2,8,6,0,0,7);ctx.stroke();
+ drawYo(x,y,R(),spin)}
+function drawYo(cx,cy,r,ang){
+ // side halves
+ for(const s of[-1,1]){const g=ctx.createRadialGradient(cx+s*r*.35,cy-r*.35,r*.1,cx+s*r*.2,cy,r);
+  g.addColorStop(0,'#ff8a7a');g.addColorStop(.55,'#e23b2e');g.addColorStop(1,'#a31d14');
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(cx+s*r*.30,cy,r*.72,r,0,0,7);ctx.fill();
+  ctx.strokeStyle='#7c130c';ctx.lineWidth=2;ctx.stroke()}
+ // spinning stripes
+ ctx.save();ctx.beginPath();ctx.ellipse(cx,cy,r*.98,r,0,0,7);ctx.clip();
+ ctx.strokeStyle='rgba(255,235,200,.85)';ctx.lineWidth=r*.16;
+ for(let i=0;i<3;i++){const p=((ang+i*2.1)%(Math.PI*2));const sx=cx+Math.sin(p)*r*.8;
+  ctx.beginPath();ctx.moveTo(sx,cy-r);ctx.quadraticCurveTo(sx+Math.cos(p)*r*.35,cy,sx,cy+r);ctx.stroke()}
+ ctx.restore();
+ // axle + star cap
+ ctx.fillStyle='#f6c453';ctx.beginPath();ctx.ellipse(cx,cy,r*.30,r*.34,0,0,7);ctx.fill();
+ ctx.strokeStyle='#b98a2f';ctx.lineWidth=2;ctx.stroke();
+ ctx.fillStyle='#fff7dd';ctx.font=`${r*.42}px Georgia`;ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.fillText('★',cx,cy+1)}
+setState('held');requestAnimationFrame(frame);
+window.__yoyo={get state(){return state},throwYo,returnYo,dog,world,pos:()=>({x:Math.round(x),y:Math.round(y)})};
+</script></body></html>
