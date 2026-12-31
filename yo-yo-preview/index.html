@@ -1,120 +1,270 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Yo-Yo — Future Ready</title>
-<meta name="description" content="Throw it, let it sleep, flick it back. Walk the Dog and Around the World. Free to play.">
+<title>Yo-Yo — From Your Hand · Future Ready</title>
+<meta name="description" content="First-person yo-yo game. Flick it away from your hand, let it sleep, tug at the right moment and catch it clean.">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
-body{font-family:Georgia,'Times New Roman',serif;background:linear-gradient(#fdf6e3,#f7e8c8 70%,#efd9a7);color:#4a3517;display:flex;flex-direction:column}
-header{text-align:center;padding:10px 12px 2px}
-.brand{font-size:11px;letter-spacing:.28em;color:#9a7b3f}
-h1{margin:2px 0 0;font-size:34px;font-weight:600}
-.sub{font-size:14px;color:#7a5c2e;margin-top:2px}
+body{font-family:Georgia,'Times New Roman',serif;background:#f7e8c8;color:#4a3517;display:flex;flex-direction:column}
+header{padding:8px 12px 4px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;background:linear-gradient(#fdf6e3,#f7e8c8)}
+.brand{font-size:10px;letter-spacing:.26em;color:#9a7b3f}
+h1{margin:0;font-size:27px;line-height:1;font-weight:600}
+.sub{font-size:13px;color:#7a5c2e}
+#score{text-align:right;font-size:15px;white-space:nowrap}
+#score b{font-size:22px}
+#streak{color:#b3541e;font-size:13px;min-height:16px}
+#chips{display:flex;gap:6px;padding:6px 10px 2px;background:#f7e8c8;flex-wrap:wrap;justify-content:center}
+.chip{font-family:inherit;font-size:13.5px;padding:7px 12px;border-radius:999px;border:2px solid #c9a45c;background:#fffdf4;color:#6b4d15;cursor:pointer}
+.chip.on{background:linear-gradient(#f6c453,#e9a83a);color:#4a2f00;font-weight:700;border-color:#b98a2f}
+.chip .done{color:#2e7d32;font-weight:700}
 #stage{position:relative;flex:1;min-height:0;touch-action:none;cursor:pointer}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-#hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:15px;color:#7a5c2e;pointer-events:none;text-shadow:0 1px 0 #fff8}
-#buttons{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px 10px calc(12px + env(safe-area-inset-bottom))}
-button{font-family:inherit;font-size:16px;padding:11px 18px;border-radius:999px;border:2px solid #b98a2f;background:#fffdf4;color:#6b4d15;cursor:pointer;box-shadow:0 2px 6px #0002}
-button:active{transform:translateY(1px)}
+#hint{position:absolute;left:8px;right:8px;top:8px;text-align:center;font-size:17px;font-weight:600;color:#5b421a;pointer-events:none;text-shadow:0 1px 0 #fff9,0 0 12px #fff8}
+#toast{position:absolute;left:0;right:0;top:38%;text-align:center;font-size:34px;font-weight:700;color:#a31d14;pointer-events:none;text-shadow:0 2px 0 #fff,0 0 18px #fff;opacity:0;transition:opacity .25s}
+#buttons{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px 10px calc(12px + env(safe-area-inset-bottom));background:#f7e8c8}
+button.act{font-family:inherit;font-size:17px;padding:13px 24px;border-radius:999px;border:2px solid #b98a2f;background:#fffdf4;color:#6b4d15;cursor:pointer;box-shadow:0 2px 6px #0002;min-width:150px}
+button.act:active{transform:translateY(1px)}
 button.main{background:linear-gradient(#f6c453,#e9a83a);color:#4a2f00;font-weight:700}
 button:disabled{opacity:.45}
 </style></head><body>
-<header><div class="brand">THE LIVING PHOTOS · FUTURE READY</div><h1>Yo-Yo</h1>
-<div class="sub">Throw it down. Let it sleep. Flick it back.</div></header>
-<div id="stage"><canvas id="c"></canvas><div id="hint">Tap the yo-yo, or drag down and let go</div></div>
-<div id="buttons">
-<button class="main" id="bThrow">Throw</button>
-<button id="bReturn" disabled>Return</button>
-<button id="bDog">Walk the Dog</button>
-<button id="bWorld">Around the World</button>
+<header>
+<div><div class="brand">THE LIVING PHOTOS · FUTURE READY</div><h1>Yo-Yo <span style="font-size:15px;color:#7a5c2e">from your hand</span></h1>
+<div class="sub">Flick it away. Let it sleep. Tug at the right moment.</div></div>
+<div id="score">★ <b id="pts">0</b><div id="streak"></div></div>
+</header>
+<div id="chips">
+<button class="chip on" data-ch="sleep">1 · Sleep 3 seconds</button>
+<button class="chip" data-ch="dog">2 · Walk the Dog to the ring</button>
+<button class="chip" data-ch="world">3 · Around the World</button>
 </div>
+<div id="stage"><canvas id="c"></canvas><div id="hint">Flick up to throw — or hold THROW to charge power</div><div id="toast"></div></div>
+<div id="buttons"><button class="act main" id="bMain">THROW</button></div>
 <script>
 const stage=document.getElementById('stage'),cv=document.getElementById('c'),ctx=cv.getContext('2d');
-const hint=document.getElementById('hint');
-const btns={throw:document.getElementById('bThrow'),ret:document.getElementById('bReturn'),dog:document.getElementById('bDog'),world:document.getElementById('bWorld')};
+const hint=document.getElementById('hint'),toast=document.getElementById('toast'),bMain=document.getElementById('bMain');
 let W=0,H=0,DPR=1;
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=stage.clientWidth;H=stage.clientHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
 addEventListener('resize',resize);resize();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,u)=>a+(b-a)*u;
+const easeOut=u=>1-Math.pow(1-u,3),easeIO=u=>u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
 
-// state: held | down | sleep | up | dog | world
-let state='held',t=0,upFrom=null,spin=0,spinV=0,x=0,y=0,handX=0,handY=0,drag=null;
-const R=()=>Math.max(34,Math.min(52,W*0.13));
-function anchor(){return{x:W/2,y:Math.min(64,H*0.12)}}
-function floorY(){return H-Math.max(56,H*0.10)}
-function bottomY(){return Math.min(floorY()-R()*0.4,H*0.78)}
-const easeIO=u=>u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
-const easeOut=u=>1-Math.pow(1-u,3);
+// First-person geometry: hand low in foreground, floor running away to horizon.
+const hand=()=>({x:W/2,y:H*0.97});
+const horizonY=()=>H*0.30;
+// depth d: 0 = in your hand (huge, low), 1 = far end of string (small, up-screen)
+function proj(d,side){ // side: -1..1 lateral
+  const y=lerp(H*0.80,horizonY()+H*0.16,Math.pow(d,0.82));
+  const x=W/2+side*W*0.34*(1-d*0.72);
+  const r=lerp(Math.min(W,H)*0.20,Math.min(W,H)*0.055,Math.pow(d,0.8));
+  return{x,y,r};
+}
 
-function setState(s,msg){state=s;t=0;if(msg)hint.textContent=msg;
- btns.ret.disabled=!(s==='sleep'||s==='dog');
- btns.throw.disabled=(s==='down'||s==='up'||s==='world');
- btns.dog.disabled=(s==='down'||s==='up'||s==='world'||s==='dog');
- btns.world.disabled=(s==='down'||s==='up'||s==='world');}
-function throwYo(){if(state==='down'||state==='up'||state==='world')return;spinV=26;setState('down','Down it goes…')}
-function returnYo(){if(state==='sleep'||state==='dog'){upFrom={x,y};setState('up','Coming back!')}}
-function dog(){if(state==='held'){spinV=26;setState('dogDown','Walk the Dog…')}else if(state==='sleep')setState('dog','Walk the Dog…')}
-function world(){if(state==='down'||state==='up'||state==='world')return;spinV=30;setState('world','Around the World!')}
-btns.throw.onclick=throwYo;btns.ret.onclick=returnYo;btns.dog.onclick=dog;btns.world.onclick=world;
+let challenge='sleep';
+const done={sleep:false,dog:false,world:false};
+let score=0,streak=0;
+// states: held | charging | out | sleep | dogroll | dogstop | world | back | dead
+let state='held',t=0,power=0.55,chargeDir=1,spin=0,spinV=0,sleepT=0;
+let depth=0,side=0,dogDist=0,worldAng=0,catchQuality='',drag=null,toastTimer=null;
+const SPIN_MAX=7; // seconds of sleep before it dies
 
-stage.addEventListener('pointerdown',e=>{stage.setPointerCapture(e.pointerId);drag={y0:e.clientY,t0:performance.now(),moved:0}});
-stage.addEventListener('pointermove',e=>{if(drag)drag.moved=Math.max(drag.moved,e.clientY-drag.y0)});
-stage.addEventListener('pointerup',e=>{if(!drag)return;const dy=e.clientY-drag.y0,dt=performance.now()-drag.t0;drag=null;
- if(state==='sleep'||state==='dog'){returnYo();return}
- if(dy>40||(dt<250&&Math.abs(dy)<12))throwYo();});
+function setHint(s){hint.textContent=s}
+function showToast(s){toast.textContent=s;toast.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.style.opacity=0,1400)}
+function addScore(n,label){score+=n;document.getElementById('pts').textContent=score;
+  document.getElementById('streak').textContent=streak>1?('🔥 '+streak+' clean in a row'):'';
+  if(label)showToast(label+'  +'+n)}
+function markDone(ch){if(!done[ch]){done[ch]=true;
+  document.querySelectorAll('.chip').forEach(c=>{if(c.dataset.ch===ch)c.innerHTML=c.textContent+' <span class="done">✓</span>'});
+  if(done.sleep&&done.dog&&done.world)setTimeout(()=>showToast('🏆 All three tricks!'),1500)}}
+function setMain(label,enabled=true){bMain.textContent=label;bMain.disabled=!enabled}
+
+function reset(msg){state='held';t=0;depth=0;side=0;sleepT=0;spinV=0;setMain('THROW');
+  setHint(msg||(challenge==='dog'?'Charge the right power — land the dog in the ring':
+    challenge==='world'?'Throw it out, then tap WORLD at the right moment':
+    'Flick up to throw — sleep 3 seconds, then tug in the green'))}
+
+function throwYo(p){if(state!=='held'&&state!=='charging')return;
+  power=clamp(p,0.15,1);state='out';t=0;spinV=30;setMain('…',false);setHint('Away it goes…')}
+function tug(){if(state!=='sleep'&&state!=='dogstop')return;
+  const spinLeft=clamp(1-sleepT/SPIN_MAX,0,1);
+  let q,pts;
+  if(challenge==='sleep'&&state==='sleep'&&sleepT<3){q='Too soon!';pts=2;streak=0}
+  else if(spinLeft>0.82){q='Too hot — wobbly catch';pts=4;streak=0}
+  else if(spinLeft>=0.25){q='Clean catch!';pts=10;streak++;
+    if(challenge==='sleep'&&sleepT>=3){pts=20;markDone('sleep');q='Slept 3 seconds — clean catch!'}}
+  else{q='Dying spin — just made it';pts=5;streak=0}
+  catchQuality=q;addScore(pts,q);
+  state='back';t=0;setMain('…',false);setHint('Coming back to your hand…')}
+function startWorld(){if(state!=='sleep')return;state='world';t=0;worldAng=0;setMain('CATCH!');
+  setHint('Around the World — tap CATCH as it passes the star!')}
+function catchWorld(){if(state!=='world')return;
+  // star marker at top of circle (ang = -PI/2 i.e. 3PI/2); judge closeness on final pass
+  const a=((worldAng%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
+  const target=Math.PI*1.5;let diff=Math.abs(a-target);diff=Math.min(diff,Math.PI*2-diff);
+  let q,pts;
+  if(diff<0.45){q='Perfect timing!';pts=25;streak++;markDone('world')}
+  else if(diff<1.0){q='Caught it!';pts=12;streak++}
+  else{q='Wild catch!';pts=5;streak=0}
+  addScore(pts,q);state='back';t=0;setMain('…',false);setHint('Coming back to your hand…')}
+
+bMain.addEventListener('pointerdown',e=>{e.preventDefault();
+  if(state==='held'){state='charging';t=0;power=0.15;chargeDir=1;setHint('Charging… let go at the right power!')}
+  else if(state==='sleep'){if(challenge==='world')startWorld();else tug()}
+  else if(state==='dogstop')tug();
+  else if(state==='world')catchWorld();
+  else if(state==='dead')reset()});
+bMain.addEventListener('pointerup',()=>{if(state==='charging')throwYo(power)});
+bMain.addEventListener('pointercancel',()=>{if(state==='charging')throwYo(power)});
+
+stage.addEventListener('pointerdown',e=>{stage.setPointerCapture(e.pointerId);
+  drag={x0:e.clientX,y0:e.clientY,t0:performance.now()}});
+stage.addEventListener('pointerup',e=>{if(!drag)return;const dy=e.clientY-drag.y0,dt=Math.max(1,performance.now()-drag.t0);drag=null;
+  if(state==='held'){ // flick up = throw away from you; faster/longer = more power. Tap = medium.
+    if(dy<-30)throwYo(clamp(0.25+(-dy)/260+ (300/dt)*0.12,0.2,1));
+    else if(dt<300&&Math.abs(dy)<14)throwYo(0.55)}
+  else if(state==='sleep'){if(challenge==='world')startWorld();else tug()}
+  else if(state==='dogstop')tug();
+  else if(state==='world')catchWorld();
+  else if(state==='dead')reset()});
 stage.addEventListener('pointercancel',()=>drag=null);
+
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{challenge=c.dataset.ch;
+  document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===c));
+  if(state==='held'||state==='dead')reset()});
 
 let last=performance.now();
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;
- const a=anchor();handX=a.x;handY=a.y;const by=bottomY(),fy=floorY();
- if(state==='held'){x=a.x+Math.sin(now/900)*4;y=a.y+R()*1.15+Math.sin(now/700)*3;spinV*=0.95}
- else if(state==='down'){const u=Math.min(1,t/0.85);y=(a.y+R())+(by-a.y-R())*easeOut(u);x=a.x;if(u>=1)setState('sleep','It’s sleeping — tap to bring it back')}
- else if(state==='dogDown'){const u=Math.min(1,t/0.85);y=(a.y+R())+(fy-R()-a.y-R())*easeOut(u);x=a.x;if(u>=1)setState('dog','Walk the Dog…')}
- else if(state==='sleep'){x=a.x+Math.sin(now/600)*3;y=by+Math.sin(now/500)*2}
- else if(state==='dog'){const u=Math.min(1,t/2.6);const dir=1;x=a.x+dir*Math.sin(u*Math.PI)*Math.min(W*0.34,190);y=fy-R();spinV=18;if(u>=1){upFrom={x,y};setState('up','Good dog — coming back!')}}
- else if(state==='world'){const u=Math.min(1,t/1.7);const ang=Math.PI/2+u*Math.PI*2;const rad=Math.min(H*0.34,W*0.42);
-   x=a.x+Math.cos(ang)*rad*0.92;y=a.y+rad+Math.sin(ang)*rad;if(u>=1){x=a.x;y=a.y+R()*1.15;setState('held','Tap the yo-yo, or drag down and let go')}}
- else if(state==='up'){const u=Math.min(1,t/0.7);const f=upFrom||{x,y};
-   y=f.y+(a.y+R()*1.15-f.y)*easeIO(u);x=f.x+(a.x-f.x)*easeIO(u);
-   if(u>=1){upFrom=null;setState('held','Nice catch! Throw it again')}}
- spin+=spinV*dt;if(state==='sleep')spinV=Math.max(14,spinV-dt*1.2);
- draw(a,fy);requestAnimationFrame(frame)}
+  if(state==='charging'){power+=chargeDir*dt*0.85;if(power>=1){power=1;chargeDir=-1}if(power<=0.15){power=0.15;chargeDir=1}}
+  else if(state==='out'){const u=Math.min(1,t/0.75);depth=easeOut(u)*(0.55+power*0.45);side=Math.sin(u*2.2)*0.05*(1-u);
+    if(u>=1){state='sleep';t=0;sleepT=0;
+      if(challenge==='dog'){state='dogroll';t=0;dogDist=0;setMain('…',false);setHint('Walk the Dog — rolling to the ring…')}
+      else if(challenge==='world'){setMain('WORLD!');setHint('It’s sleeping — tap WORLD when you’re ready')}
+      else{setMain('TUG!');setHint('Sleeping… count to 3, tug in the green')}}}
+  else if(state==='sleep'){sleepT+=dt;side=Math.sin(now/700)*0.02;
+    if(sleepT>=SPIN_MAX){state='dead';t=0;streak=0;setMain('PICK IT UP');setHint('It died on the string. Tap to pick it up.');showToast('Spin died')}}
+  else if(state==='dogroll'){const u=Math.min(1,t/1.5);dogDist=easeOut(u)*power;depth=0.55+dogDist*0.45;side=lerp(0,0.12,u);
+    if(u>=1){state='dogstop';t=0;sleepT=2.2; // spin partly spent
+      const ring=0.72,off=Math.abs(power-ring);
+      let q,pts;
+      if(off<0.07){q='Right in the ring!';pts=25;streak++;markDone('dog')}
+      else if(off<0.16){q='Close to the ring!';pts=12;streak++}
+      else{q=power<ring?'Short of the ring':'Past the ring';pts=4;streak=0}
+      addScore(pts,q);setMain('TUG!');setHint('Good dog — tug it back in the green')}}
+  else if(state==='dogstop'){sleepT+=dt;if(sleepT>=SPIN_MAX){state='dead';t=0;streak=0;setMain('PICK IT UP');setHint('It died out there. Tap to pick it up.')}}
+  else if(state==='world'){worldAng+=dt*3.4;if(t>4.2){state='dead';t=0;streak=0;setMain('PICK IT UP');setHint('It got away from you. Tap to pick it up.')}}
+  else if(state==='back'){const u=Math.min(1,t/0.65);depth=lerp(depth,0,easeIO(u)*0.28+u*0.0);depth*=(1-u*0.55);side*=0.9;
+    if(u>=1)reset(catchQuality?catchQuality+' — throw again':'Throw again')}
+  else if(state==='held'){depth=0;side=Math.sin(now/900)*0.015}
+  spin+=spinV*dt;if(state==='sleep'||state==='dogstop')spinV=Math.max(6,30*(1-sleepT/SPIN_MAX));
+  draw(now);requestAnimationFrame(frame)}
 
-function draw(a,fy){ctx.clearRect(0,0,W,H);
- // floor
- ctx.strokeStyle='#c9a45c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(18,fy);ctx.lineTo(W-18,fy);ctx.stroke();
- ctx.strokeStyle='#e3c98d';ctx.lineWidth=1;for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(30+i*(W-60)/6,fy+8);ctx.lineTo(18+i*(W-60)/6,fy+16);ctx.stroke()}
- // shadow
- const sh=Math.max(.12,.4-(fy-y)/900);ctx.fillStyle=`rgba(90,60,10,${sh})`;
- ctx.beginPath();ctx.ellipse(x,fy+6,R()*1.05,R()*0.22,0,0,7);ctx.fill();
- // string (slight sag when held, taut otherwise)
- ctx.strokeStyle='#8a6d3b';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(a.x,a.y);
- if(state==='held')ctx.quadraticCurveTo((a.x+x)/2+10,(a.y+y)/2,x,y-R()*0.55);
- else ctx.lineTo(x,y-R()*0.55);ctx.stroke();
- // finger + loop
- ctx.fillStyle='#f2c894';ctx.beginPath();ctx.ellipse(a.x,a.y-16,13,20,0,0,7);ctx.fill();
- ctx.strokeStyle='#d9a05f';ctx.lineWidth=2;ctx.stroke();
- ctx.strokeStyle='#8a6d3b';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(a.x,a.y-2,8,6,0,0,7);ctx.stroke();
- drawYo(x,y,R(),spin)}
+function draw(now){ctx.clearRect(0,0,W,H);
+  const hz=horizonY();
+  // wall / sky
+  let g=ctx.createLinearGradient(0,0,0,hz);g.addColorStop(0,'#fdf6e3');g.addColorStop(1,'#f3dfae');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,hz);
+  // sun window glow
+  g=ctx.createRadialGradient(W*0.78,hz*0.45,10,W*0.78,hz*0.45,W*0.5);
+  g.addColorStop(0,'rgba(255,214,120,.55)');g.addColorStop(1,'rgba(255,214,120,0)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,hz);
+  // floor with perspective boards
+  g=ctx.createLinearGradient(0,hz,0,H);g.addColorStop(0,'#e8cf9a');g.addColorStop(1,'#d9b878');
+  ctx.fillStyle=g;ctx.fillRect(0,hz,W,H-hz);
+  ctx.strokeStyle='rgba(150,110,50,.45)';ctx.lineWidth=2;
+  for(let i=-4;i<=4;i++){ctx.beginPath();ctx.moveTo(W/2+i*W*0.045,hz);ctx.lineTo(W/2+i*W*0.30,H);ctx.stroke()}
+  for(let i=0;i<6;i++){const u=i/6,y=hz+Math.pow(u,1.7)*(H-hz);ctx.strokeStyle=`rgba(150,110,50,${.18+u*.3})`;
+    ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+  // target ring on floor (dog challenge)
+  if(challenge==='dog'){const p=proj(0.55+0.72*0.45,0.12);
+    ctx.strokeStyle='#2e7d32';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(p.x,p.y+p.r*1.15,p.r*2.1,p.r*0.62,0,0,7);ctx.stroke();
+    ctx.strokeStyle='rgba(46,125,50,.4)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y+p.r*1.15,p.r*2.7,p.r*0.82,0,0,7);ctx.stroke();
+    ctx.fillStyle='#2e7d32';ctx.font='bold 13px Georgia';ctx.textAlign='center';ctx.fillText('LAND HERE',p.x,p.y+p.r*2.25)}
+  // yo-yo position
+  let p;
+  if(state==='world'){const cx=W/2,cy=H*0.52,rx=W*0.40,ry=H*0.34;
+    const a=worldAng+Math.PI/2;
+    const closeness=(Math.sin(a)+1)/2; // 1 at bottom = swinging past your face
+    p={x:cx+Math.cos(a)*rx,y:cy+Math.sin(a)*ry,r:lerp(Math.min(W,H)*0.05,Math.min(W,H)*0.17,closeness)};
+    // star marker at top
+    ctx.fillStyle='#f6c453';ctx.font=`${Math.min(W,H)*0.09}px Georgia`;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('★',cx,cy-ry);
+    ctx.strokeStyle='rgba(185,138,47,.35)';ctx.lineWidth=2;ctx.setLineDash([6,8]);
+    ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,7);ctx.stroke();ctx.setLineDash([]);
+  } else if(state==='held'||state==='charging'){p=proj(0,side);p.y+=Math.sin(now/700)*4}
+  else p=proj(depth,side);
+  const hd=hand();
+  // shadow on floor under yo-yo
+  const shY=state==='world'?H*0.92:clamp(p.y+p.r*2.2,hz+8,H*0.94);
+  ctx.fillStyle='rgba(90,60,10,.28)';ctx.beginPath();
+  ctx.ellipse(p.x,shY,p.r*1.05,p.r*0.24,0,0,7);ctx.fill();
+  // string: two lines from finger to yo-yo (perspective)
+  ctx.strokeStyle='#8a6d3b';ctx.lineWidth=2.5;
+  const fs=Math.min(W,H),fx=hd.x+fs*0.145,fy2=hd.y-fs*0.20;
+  ctx.beginPath();ctx.moveTo(fx-6,fy2);ctx.lineTo(p.x-p.r*0.16,p.y-p.r*0.35);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(fx+6,fy2);ctx.lineTo(p.x+p.r*0.16,p.y-p.r*0.35);ctx.stroke();
+  drawYo(p.x,p.y,p.r,spin);
+  drawHand(hd,now);
+  // power meter while charging / held on dog
+  if(state==='charging'||(state==='held'&&challenge==='dog')){
+    const mw=Math.min(W*0.72,340),mx=(W-mw)/2,my=H-118;
+    ctx.fillStyle='rgba(255,253,244,.9)';rr(mx-8,my-24,mw+16,52,12);ctx.fill();
+    ctx.fillStyle='#6b4d15';ctx.font='bold 13px Georgia';ctx.textAlign='center';
+    ctx.fillText(state==='charging'?'POWER — let go in the green':'Hold THROW — green lands in the ring',W/2,my-8);
+    ctx.fillStyle='#e8d9b0';rr(mx,my,mw,16,8);ctx.fill();
+    if(challenge==='dog'){ctx.fillStyle='rgba(46,125,50,.55)';rr(mx+mw*0.65,my,mw*0.14,16,8);ctx.fill()}
+    ctx.fillStyle='#e23b2e';rr(mx,my,mw*(state==='charging'?power:0.15),16,8);ctx.fill()}
+  // spin / tug timing meter while sleeping
+  if(state==='sleep'||state==='dogstop'){
+    const mw=Math.min(W*0.72,340),mx=(W-mw)/2,my=H-118;
+    const left=clamp(1-sleepT/SPIN_MAX,0,1);
+    ctx.fillStyle='rgba(255,253,244,.9)';rr(mx-8,my-24,mw+16,52,12);ctx.fill();
+    ctx.fillStyle='#6b4d15';ctx.font='bold 13px Georgia';ctx.textAlign='center';
+    ctx.fillText(challenge==='sleep'&&state==='sleep'?('SLEEPING '+sleepT.toFixed(1)+'s — tug in the green after 3s'):'SPIN — tug in the green',W/2,my-8);
+    ctx.fillStyle='#e8d9b0';rr(mx,my,mw,16,8);ctx.fill();
+    ctx.fillStyle='rgba(46,125,50,.55)';rr(mx+mw*0.25,my,mw*0.57,16,8);ctx.fill(); // green zone
+    ctx.fillStyle='#4a3517';ctx.fillRect(mx+mw*left-2,my-3,4,22); // needle
+  }
+}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function drawHand(hd,now){
+  // your hand, big in the foreground at the bottom — finger up with string loop
+  const s=Math.min(W,H);
+  ctx.save();ctx.translate(hd.x,hd.y);
+  // palm / wrist coming from bottom edge
+  let g=ctx.createRadialGradient(-s*0.05,-s*0.10,s*0.05,0,0,s*0.42);
+  g.addColorStop(0,'#f7d3a1');g.addColorStop(1,'#e0aa6e');
+  ctx.fillStyle=g;ctx.beginPath();
+  ctx.ellipse(0,s*0.16,s*0.30,s*0.34,0,0,7);ctx.fill();
+  ctx.strokeStyle='#c98d4e';ctx.lineWidth=2;ctx.stroke();
+  // curled fingers
+  for(let i=0;i<3;i++){const fx=-s*0.13+i*s*0.13,fy=-s*0.10+Math.abs(i-1)*s*0.02;
+    ctx.fillStyle='#f2c894';ctx.beginPath();ctx.ellipse(fx,fy,s*0.075,s*0.10,0,0,7);ctx.fill();
+    ctx.strokeStyle='#c98d4e';ctx.stroke()}
+  // index finger pointing away (up-screen), string loop around it
+  ctx.fillStyle='#f7d3a1';ctx.beginPath();ctx.ellipse(s*0.16,-s*0.16,s*0.065,s*0.15,-0.25,0,7);ctx.fill();
+  ctx.strokeStyle='#c98d4e';ctx.stroke();
+  ctx.strokeStyle='#8a6d3b';ctx.lineWidth=4;ctx.beginPath();
+  ctx.ellipse(s*0.145,-s*0.20,s*0.07,s*0.045,-0.25,0,7);ctx.stroke();
+  ctx.restore();
+}
 function drawYo(cx,cy,r,ang){
- // side halves
- for(const s of[-1,1]){const g=ctx.createRadialGradient(cx+s*r*.35,cy-r*.35,r*.1,cx+s*r*.2,cy,r);
-  g.addColorStop(0,'#ff8a7a');g.addColorStop(.55,'#e23b2e');g.addColorStop(1,'#a31d14');
-  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(cx+s*r*.30,cy,r*.72,r,0,0,7);ctx.fill();
-  ctx.strokeStyle='#7c130c';ctx.lineWidth=2;ctx.stroke()}
- // spinning stripes
- ctx.save();ctx.beginPath();ctx.ellipse(cx,cy,r*.98,r,0,0,7);ctx.clip();
- ctx.strokeStyle='rgba(255,235,200,.85)';ctx.lineWidth=r*.16;
- for(let i=0;i<3;i++){const p=((ang+i*2.1)%(Math.PI*2));const sx=cx+Math.sin(p)*r*.8;
-  ctx.beginPath();ctx.moveTo(sx,cy-r);ctx.quadraticCurveTo(sx+Math.cos(p)*r*.35,cy,sx,cy+r);ctx.stroke()}
- ctx.restore();
- // axle + star cap
- ctx.fillStyle='#f6c453';ctx.beginPath();ctx.ellipse(cx,cy,r*.30,r*.34,0,0,7);ctx.fill();
- ctx.strokeStyle='#b98a2f';ctx.lineWidth=2;ctx.stroke();
- ctx.fillStyle='#fff7dd';ctx.font=`${r*.42}px Georgia`;ctx.textAlign='center';ctx.textBaseline='middle';
- ctx.fillText('★',cx,cy+1)}
-setState('held');requestAnimationFrame(frame);
-window.__yoyo={get state(){return state},throwYo,returnYo,dog,world,pos:()=>({x:Math.round(x),y:Math.round(y)})};
+  for(const s of[-1,1]){const g=ctx.createRadialGradient(cx+s*r*.35,cy-r*.35,r*.1,cx+s*r*.2,cy,r);
+    g.addColorStop(0,'#ff8a7a');g.addColorStop(.55,'#e23b2e');g.addColorStop(1,'#a31d14');
+    ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(cx+s*r*.30,cy,r*.72,r,0,0,7);ctx.fill();
+    ctx.strokeStyle='#7c130c';ctx.lineWidth=Math.max(1.5,r*0.045);ctx.stroke()}
+  ctx.save();ctx.beginPath();ctx.ellipse(cx,cy,r*.98,r,0,0,7);ctx.clip();
+  ctx.strokeStyle='rgba(255,235,200,.85)';ctx.lineWidth=r*.16;
+  for(let i=0;i<3;i++){const pp=((ang+i*2.1)%(Math.PI*2));const sx=cx+Math.sin(pp)*r*.8;
+    ctx.beginPath();ctx.moveTo(sx,cy-r);ctx.quadraticCurveTo(sx+Math.cos(pp)*r*.35,cy,sx,cy+r);ctx.stroke()}
+  ctx.restore();
+  ctx.fillStyle='#f6c453';ctx.beginPath();ctx.ellipse(cx,cy,r*.30,r*.34,0,0,7);ctx.fill();
+  ctx.strokeStyle='#b98a2f';ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle='#fff7dd';ctx.font=`${r*.42}px Georgia`;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('★',cx,cy+1)}
+reset();requestAnimationFrame(frame);
+window.__yoyo={get state(){return state},get score(){return score},get challenge(){return challenge},
+  get done(){return {...done}},throwYo,tug,startWorld,catchWorld,reset,
+  setChallenge(c){document.querySelector(`[data-ch="${c}"]`).click()}};
 </script></body></html>
 
-<!-- yoyo1231 -->
+<!-- yoyo2-1231 -->
