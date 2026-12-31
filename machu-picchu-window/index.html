@@ -28,6 +28,7 @@ header p{font-size:15px;opacity:.94;font-style:italic;margin-top:2px}
 #bar a.primary{background:linear-gradient(180deg,#f6c453,#e8a93c);color:#241a05;border-color:#f6c453}
 #tapPlay{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:30;display:none;padding:12px 20px;border-radius:999px;background:#d9a441;color:#241610;border:0;font:700 15px system-ui,sans-serif;cursor:pointer}
 #status{font:600 12.5px system-ui,sans-serif;color:#ffe9b8;white-space:nowrap}
+#muteBtn{position:absolute;right:18px;bottom:18px;z-index:31;padding:11px 18px;border-radius:999px;background:linear-gradient(180deg,#f6c453,#e8a93c);color:#241a05;border:1px solid #f6c453;font:700 14px system-ui,sans-serif;cursor:pointer;min-height:44px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
 @media(max-width:560px){header p{font-size:12.5px}#clock{top:calc(env(safe-area-inset-top) + 86px)}#clock .t{font-size:36px}}
 </style>
 <script defer src="https://geemondc.github.io/living-cards-site/lp-analytics.js"></script>
@@ -39,6 +40,7 @@ header p{font-size:15px;opacity:.94;font-style:italic;margin-top:2px}
 <header><h1>Machu Picchu Café</h1><p>coffee steaming, mist in the terraces, sunrise over the Andes</p></header>
 <div id="clock" role="timer" aria-label="Clock"><div class="w" id="clockDay"></div><div class="t" id="clockTime">--:--</div><div class="d" id="clockDate"></div></div>
 <button id="tapPlay" type="button">▶ Tap to play</button>
+<button id="muteBtn" type="button" aria-pressed="false" aria-label="Play sound">♪ Play</button>
 </main>
 <nav id="bar" aria-label="Actions below the picture">
   <div class="frRef">
@@ -54,16 +56,21 @@ header p{font-size:15px;opacity:.94;font-style:italic;margin-top:2px}
 (function(){
 'use strict';
 function $(id){return document.getElementById(id);}
-var film=$('film'),tapPlay=$('tapPlay');
+var film=$('film'),tapPlay=$('tapPlay'),muteBtn=$('muteBtn');
+var soundOn=false,userMuted=false;
 film.muted=true;film.defaultMuted=true;
-function playFilm(){film.muted=true;var p=film.play();if(p&&p.catch)p.catch(function(){});}
+function syncMute(){muteBtn.textContent=soundOn?'🔇 Mute':'♪ Play';muteBtn.setAttribute('aria-pressed',soundOn?'true':'false');muteBtn.setAttribute('aria-label',soundOn?'Mute sound':'Play sound');}
+function playFilm(){if(!film.src)return;film.muted=!soundOn;var p=film.play();if(p&&p.catch)p.catch(function(){if(soundOn){soundOn=false;film.muted=true;syncMute();var q=film.play();if(q&&q.catch)q.catch(function(){});}});}
+function setSound(on){soundOn=on;userMuted=!on;film.muted=!on;film.volume=1;syncMute();loadFilm();playFilm();}
+muteBtn.addEventListener('click',function(e){e.stopPropagation();setSound(!soundOn);});
+syncMute();
 film.addEventListener('playing',function(){tapPlay.style.display='none';});
 film.addEventListener('canplay',playFilm);
 film.addEventListener('ended',function(){film.currentTime=0;playFilm();});
 var filmLoading=false;
 function loadFilm(){
   if(film.src||filmLoading)return;filmLoading=true;
-  fetch('film.js?v=machu1221').then(function(r){if(!r.ok)throw new Error(r.status);return r.text();}).then(function(t){
+  fetch('film.js?v=machu1231').then(function(r){if(!r.ok)throw new Error(r.status);return r.text();}).then(function(t){
     var b64=t.slice(t.indexOf(',')+1).replace(/[";\s]/g,'');
     var bin=atob(b64),bytes=new Uint8Array(bin.length);
     for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
@@ -73,10 +80,10 @@ function loadFilm(){
 }
 loadFilm();
 tapPlay.addEventListener('click',function(){loadFilm();playFilm();});
-$('stage').addEventListener('pointerdown',function(){loadFilm();if(film.paused)playFilm();});
+$('stage').addEventListener('pointerdown',function(e){if(e.target===muteBtn)return;loadFilm();if(!soundOn&&!userMuted)setSound(true);else if(film.paused)playFilm();});
 setTimeout(function(){if(film.paused)tapPlay.style.display='block';},3500);
 setInterval(function(){if(!document.hidden&&film.paused&&film.src)playFilm();},4000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden)playFilm();});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&film.paused)playFilm();});
 function tickClock(){
   var now=new Date();
   $('clockDay').textContent=now.toLocaleDateString([],{weekday:'long'});
@@ -97,4 +104,4 @@ $('fsBtn').addEventListener('click',function(){
 });
 })();
 </script>
-</body><!--machu-1221--></html>
+</body><!--machu-1231--></html>
