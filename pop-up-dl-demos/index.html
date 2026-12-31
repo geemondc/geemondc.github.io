@@ -10,14 +10,25 @@
 var q=new URLSearchParams(location.search);
 var ok=false;
 try{ok=localStorage.getItem('popup_dl_v1')==='1'}catch(e){}
-if(q.get('dl')==='c8eaa852a35da9ee'){ok=true;q.delete('dl');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash);
- try{localStorage.setItem('popup_dl_v1','1');localStorage.setItem('popup_sub_v1',JSON.stringify({plan:30,until:Date.now()+3650*24*60*60*1000,partner:'DL'}))}catch(e){}}
-if(!ok){document.getElementById('app').style.display='none';document.getElementById('locked').style.display='block';return}
+var dlParam=q.get('dl')||'';
+function locked(){document.getElementById('app').style.display='none';document.getElementById('locked').style.display='block'}
+function start(){
 // still thumbnails: no live cards, nothing moves /*still1230*/
 var tiles=[].slice.call(document.querySelectorAll('.tile'));
 function count(){var n=tiles.filter(function(t){return t.style.display!=='none'}).length;document.getElementById('count').textContent=n+' cards — unlimited demos'}
 count();
-document.getElementById('q').addEventListener('input',function(e){var v=e.target.value.toLowerCase();tiles.forEach(function(t){t.style.display=t.dataset.name.indexOf(v)>-1?'':'none'});document.querySelectorAll('[data-group]').forEach(function(s){var any=[].slice.call(s.querySelectorAll('.tile')).some(function(t){return t.style.display!=='none'});s.style.display=any?'':'none'});count()});
+document.getElementById('q').addEventListener('input',function(e){var v=e.target.value.toLowerCase();tiles.forEach(function(t){t.style.display=t.dataset.name.indexOf(v)>-1?'':'none'});document.querySelectorAll('[data-group]').forEach(function(s){var any=[].slice.call(s.querySelectorAll('.tile')).some(function(t){return t.style.display!=='none'});s.style.display=any?'':'none'});count()});}
+if(ok){start()}
+else if(dlParam&&window.crypto&&crypto.subtle){document.getElementById('app').style.display='none';
+ crypto.subtle.digest('SHA-256',new TextEncoder().encode(dlParam)).then(function(buf){
+  var hex=[].map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2)}).join('');
+  if(hex==='f86625d9de3bdeb5d330d4096d997531718d54921d1be3c9dabeed7c2a71d646'){
+   q.delete('dl');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash);
+   try{localStorage.setItem('popup_dl_v1','1');localStorage.setItem('popup_sub_v1',JSON.stringify({plan:30,until:Date.now()+3650*24*60*60*1000}))}catch(e){}
+   document.getElementById('app').style.display='';start();
+  }else locked();
+ }).catch(locked);
+}else locked();
 })();
 </script><!-- nw1231 Gary Dec 31: outbound links open new window, stay on page; maker same-page + Stripe unchanged -->
 <script>(function(){function out(a){var h=a.getAttribute('href');if(!h||h.charAt(0)==='#')return false;if(/^(javascript:|mailto:|tel:|sms:)/i.test(h))return false;var u;try{u=new URL(a.href,location.href)}catch(e){return false}if(u.hostname==='buy.stripe.com')return false;if(u.origin===location.origin&&u.pathname===location.pathname)return false;return true}function fix(a){if(a&&a.tagName==='A'&&out(a)){a.target='_blank';var r=(a.getAttribute('rel')||'').split(/\s+/);if(r.indexOf('noopener')<0)r.push('noopener');a.setAttribute('rel',r.join(' ').trim())}}function scan(){document.querySelectorAll('a[href]').forEach(fix)}scan();document.addEventListener('DOMContentLoaded',scan);document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(a)fix(a)},true);if(window.MutationObserver){new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes&&m.addedNodes.forEach(function(n){if(n.nodeType===1){if(n.tagName==='A')fix(n);n.querySelectorAll&&n.querySelectorAll('a[href]').forEach(fix)}})})}).observe(document.documentElement,{childList:true,subtree:true})}})();</script>
