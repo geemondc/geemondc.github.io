@@ -2212,7 +2212,7 @@ function vistaPanel(anch,scale,hy,asp,wide,fx){
      the panel to 66% of screen height; drawVistaStack lays the painting's
      own blur behind it full-frame. Landscape geometry untouched. */
   const portrait=H>W;
-  if(portrait&&ph<H*0.74){ ph=H*0.74; pw=ph/Math.max(0.2,asp); }
+  if(portrait){ pw=W; ph=pw*asp; return {left:0, top:(H-ph)/2, pw:pw, ph:ph}; } /* Jan 1 (Gary): portrait phone = whole painting visible, never cover-cropped/zoomed; blurred twin fills frame in drawVistaStack */
   const maxOff=Math.max(0,pw/2-W*0.54);
   const vx=clamp(W/2+W*0.15-((fx==null?0.5:fx)-0.5)*pw*0.55-S.pan*W*0.006*(1-(window.__hoverF||0)*0.85), W/2-maxOff, W/2+maxOff);   /* #561: during a hover the painting all but stops answering the pan — it sits still and is watched */
   /* #466 (Gary's mechanism rule): the panel TOP is computed from the
@@ -2238,7 +2238,7 @@ function drawVistaStack(layers,RP,hy,overallA){
      painting's animals read SMALL in their world (fennecs, the arctic fox,
      the macaws) — the feathered panel dissolves into the sky, never a
      pasted rectangle, and the anchor row stays exactly where it was */
-  if(fitW>0.001){ const target=(fitH/fitW)*H; const nph=g.ph*(1-fitW)+target*fitW; const npw=nph/Math.max(0.2,asp); const cxp=g.left+g.pw/2; g.top=g.top+anch*(g.ph-nph); g.left=cxp-npw/2; g.pw=npw; g.ph=nph; g.top=g.top*(1-fitW)+(hy+H*0.02-nph)*fitW; }   /* #466b: as a close-up zone takes over, the panel seats LOW — its bottom edge lands on the horizon and melts into the ground band instead of hanging in the sky (defect 3) */
+  if(fitW>0.001&&H<=W){ const target=(fitH/fitW)*H; const nph=g.ph*(1-fitW)+target*fitW; const npw=nph/Math.max(0.2,asp); const cxp=g.left+g.pw/2; g.top=g.top+anch*(g.ph-nph); g.left=cxp-npw/2; g.pw=npw; g.ph=nph; g.top=g.top*(1-fitW)+(hy+H*0.02-nph)*fitW; }   /* #466b: as a close-up zone takes over, the panel seats LOW — its bottom edge lands on the horizon and melts into the ground band instead of hanging in the sky (defect 3) */
   let domL=null; if(fitW>0.001){ for(const L of layers){ if(L.fitH&&(!domL||L.w>domL.w))domL=L; } }   /* #466c (defect 4): the dominant close-up layer, hoisted — the layer loop below needs it too */
   if(fitW>0.02){ /* #466b (defect 3): the zone's OWN painting, blurred and
        dimmed, fills the whole frame beneath the sharp panel — one scene,
@@ -2831,11 +2831,13 @@ function drawCRVista(RP,hy,cx){
      ~0.67 of the screen width with moon, volcano and falls in frame.
      drawCRLife's night block reads its geography from CR_NG. */
   CR_NG=null;
-  if(CR_NIGHT_F>0.004){ const im=crImgs.night, iw=im.naturalWidth, ih=im.naturalHeight;
+  if(CR_NIGHT_F>0.004){ const im=crImgs.night;
+    if(H>W){ CR_NG=drawSeatFit(im,CR_NIGHT_F*0.99,1); }
+    else { const iw=im.naturalWidth, ih=im.naturalHeight;
     const sc=Math.max(W/iw,H/ih), dw=iw*sc, dh=ih*sc;
-    const nl=(W-dw)/2, nt=(H-dh)/2;   /* centered cover: on a 16:10 desktop the visible window is painting fractions .05–.95 — moon (.09–.22), crater (.775) and falls (.845) ALL stay in frame, per the key-things law */
+    const nl=(W-dw)/2, nt=(H-dh)/2;
     CR_NG={left:nl,top:nt,pw:dw,ph:dh};
-    ctx.globalAlpha=CR_NIGHT_F*0.99; ctx.drawImage(im,nl,nt,dw,dh); ctx.globalAlpha=1; }
+    ctx.globalAlpha=CR_NIGHT_F*0.99; ctx.drawImage(im,nl,nt,dw,dh); ctx.globalAlpha=1; } }
   { const _sf=window.__seatFocus||0; if(_sf>0&&_sf<=0.5&&S.seatKey&&crSeats[S.seatKey]&&crSeats[S.seatKey].complete)drawSeatCover(crSeats[S.seatKey],_sf*1.7); }   /* REBUILD ramp */
 }
 /* the harbor's living layer, drawn late over the ground: light running
@@ -2913,6 +2915,7 @@ function drawCityLife(RP,hy,cx){
    of M9 itself, zips past on a sparkle trail now and then */
 function drawSpacePaint(img,alpha,zoom,par){
   if(!img.complete||!img.naturalWidth||alpha<=0.003)return;
+  if(H>W){ drawSeatFit(img,alpha,1); return; }
   const iw=img.naturalWidth, ih=img.naturalHeight;
   const sc=Math.max(W/iw,H/ih)*zoom;
   const dw=iw*sc, dh=ih*sc;
@@ -3631,7 +3634,7 @@ function drawSeatFit(img,alpha,zoom){   /* REBUILD: a seat drawn WHOLE — fit i
   ctx.globalAlpha=clamp(alpha,0,1); ctx.drawImage(img,left,top,dw,dh); ctx.globalAlpha=1;
   return {left:left,top:top,pw:dw,ph:dh};
 }
-function drawSeatCover(img,alpha,fx){   /* a LIVING painting as the world: full-frame cover, centered, still. Nov 11 (#589): optional fx = focal center as a fraction of the painting's width (default 0.5 = the centered behavior every seat has always had) — a seat whose subject sits off-center can keep it in frame on a tall phone, where the cover crop is a narrow window. */
+function drawSeatCover(img,alpha,fx){ if(H>W)return drawSeatFit(img,alpha,1); /* Jan 1 Gary portrait whole-painting */   /* a LIVING painting as the world: full-frame cover, centered, still. Nov 11 (#589): optional fx = focal center as a fraction of the painting's width (default 0.5 = the centered behavior every seat has always had) — a seat whose subject sits off-center can keep it in frame on a tall phone, where the cover crop is a narrow window. */
   if(!img.complete||!img.naturalWidth||alpha<=0.003)return null;
   const iw=img.naturalWidth, ih=img.naturalHeight, sc=Math.max(W/iw,H/ih);
   const dw=iw*sc, dh=ih*sc, left=Math.max(W-dw,Math.min(0,W/2-(fx==null?0.5:fx)*dw)), top=(H-dh)/2;
@@ -4235,6 +4238,7 @@ function snSeg(){ const p=snPhase(), stops=[snImgs.dusk,snImgs.night,snImgs.deep
 function snCover(img,alpha){   /* v2: the plates, BREATHING — an extremely slow scale (1.00→1.04 across a 64 s breath) about the 0.55 focal point, so the whole sky feels alive without ever rocking: pure zoom, no rotation, no sway. The geometry returned is the breathed frame, so every life layer placed by plate fraction (windows, moon, swirls, stream) tracks the plate exactly, at every phase of the breath. */
   if(!img.complete||!img.naturalWidth||alpha<=0.003)return null;
   const iw=img.naturalWidth, ih=img.naturalHeight;
+  if(H>W)return drawSeatFit(img,alpha,1);
   const zoom=1.02+0.02*Math.sin(S.flyT*TAU/64);
   const sc=Math.max(W/iw,H/ih)*zoom;
   const dw=iw*sc, dh=ih*sc, left=Math.max(W-dw,Math.min(0,W/2-0.55*dw)), top=(H-dh)/2;
@@ -4543,6 +4547,7 @@ function drawOverlookCover(img,hy){
      subject is never cut by the furniture. */
   if(!img.complete||!img.naturalWidth)return null;
   const iw=img.naturalWidth, ih=img.naturalHeight, sf=window.__seatFocus||0;
+  if(H>W)return drawSeatFit(img,1,1);
   const B=H;   /* Nov 26: was lerp(band-top, H, seatFocus) — now the full frame at every moment of the stop */
   const sc=Math.max(W/iw, B/ih);
   const dw=iw*sc, dh=ih*sc, left=(W-dw)/2, top=B-dh;
@@ -4643,8 +4648,9 @@ function drawSeatBiomeLife(RP,hy,cx){
         ctx.beginPath(); ctx.arc(len*0.425,-len*0.625,len*0.016,0,TAU); ctx.fill();
         ctx.restore(); };
       const sph=t*TAU/78-0.18;
-      swan(sph-0.55,0.495,0.760,g.pw*0.030,0.92);
-      swan(sph,     0.505,0.784,g.pw*0.041,0.98); } }
+      const swK=(H>W?1.9:1); /* portrait whole-painting: keep swans readable */
+      swan(sph-0.55,0.495,0.760,g.pw*0.030*swK,0.92);
+      swan(sph,     0.505,0.784,g.pw*0.041*swK,0.98); } }
   /* THE INTRACOASTAL's yacht — cut from this very painting — cruising up
      the canal toward the raised drawbridge on a slow clock (Dose
      Law: a 34 s crossing inside 120 s of quiet). Solid, small. */
@@ -6010,6 +6016,7 @@ function uwPanS(){ return Math.tanh(S.pan*0.3)*2.2; }
 function uwLookUp(){ return clamp(S.pitchD*1.35 - S.lookPitch*0.9, 0, 1); }
 function drawUwPainting(img,alpha,zoom,par,cx,t){
   if(!img.complete||!img.naturalWidth||alpha<=0.003)return;
+  if(H>W){ drawSeatFit(img,alpha,1); return; } /* Jan 1 Gary: underwater whole painting on portrait phone */
   const iw=img.naturalWidth, ih=img.naturalHeight;
   const sc=Math.max(W/iw,H/ih)*zoom*(1+uwLookUp()*0.12);   /* constant zoom: no breathing — the paintings move only when the flight moves them; looking up buys a breath of extra scale so the stack can pan down without baring an edge */
   const dw=iw*sc, dh=ih*sc;
@@ -6027,6 +6034,7 @@ function drawUwPainting(img,alpha,zoom,par,cx,t){
 function drawUwDeep(alpha,cx,t){
   const img=uwImgs.deep;
   if(!img.complete||!img.naturalWidth||alpha<=0.003)return;
+  if(H>W){ drawSeatFit(img,alpha,1); return; }
   const iw=img.naturalWidth, ih=img.naturalHeight;
   const sc=Math.max(W/iw,H/ih)*1.30*(1+uwLookUp()*0.12);
   const dw=iw*sc, dh=ih*sc;
@@ -6578,10 +6586,10 @@ function drawUwDetail(t){
   ctx.save();
   if(img.complete&&img.naturalWidth>0){
     const iw=img.naturalWidth, ih=img.naturalHeight;
-    const sc=Math.max(W/iw,H/ih)*1.38*surge;
+    const sc=(H>W? Math.min(W/iw,H/ih) : Math.max(W/iw,H/ih)*1.38*surge);
     const dw=iw*sc, dh=ih*sc;
-    const ox=W/2-dw/2 - uwPanS()*W*0.05 - S.lookYaw*W*0.05;
-    const oy=H*0.60-dh/2 - S.pitchD*H*0.05 + uwLookUp()*H*0.10;   /* look up and the floor sinks away below you */
+    const ox=H>W? (W-dw)/2 : W/2-dw/2 - uwPanS()*W*0.05 - S.lookYaw*W*0.05;
+    const oy=H>W? (H-dh)/2 : H*0.60-dh/2 - S.pitchD*H*0.05 + uwLookUp()*H*0.10;
     ctx.globalAlpha=dA*0.92; ctx.drawImage(img,ox,oy,dw,dh); ctx.globalAlpha=1;
   }
   /* dappled sand shimmer: pools of sun crawling slowly on the floor */
