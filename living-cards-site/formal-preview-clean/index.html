@@ -1759,6 +1759,10 @@ body.open #fsPill{display:none}
   buy.parentNode.insertBefore(pill, buy);
   function codes(){ try{var a=JSON.parse(localStorage.getItem('lc_fc_codes')||'[]');return Array.isArray(a)?a:[];}catch(e){return[];} }
   var fcBalance=0, fcCode='';
+  var MEMBER=false; /* fcMemberFree0101 Gary Jan1: $30/Gary First Class included free */
+  try{var _sub=JSON.parse(localStorage.getItem('popup_sub_v1')||'null');MEMBER=localStorage.getItem('popup_dl_v1')==='1'||localStorage.getItem('member_code_30_v2')==='1'||!!(_sub&&_sub.plan>=30&&_sub.until>Date.now());}catch(e){}
+  window.__fcMemberFree=MEMBER;
+  if(MEMBER){buy.style.display='none';if(finish)finish.hidden=false;if(note)note.textContent='Included in your plan — write your words and make your card link free. Digital: you send the link yourself, anyone with it can read it.';var _q=document.querySelector('.fs-paidq');if(_q)_q.textContent='Included — make your card free:';}
   function refresh(){
     var list=codes(); if(!API||!list.length){ pill.textContent=''; return Promise.resolve(0); }
     return Promise.all(list.map(function(c){
@@ -1773,7 +1777,7 @@ body.open #fsPill{display:none}
         pill.textContent='\u2713 Paid \u2014 '+fcBalance+' First Class card'+(fcBalance>1?'s':'')+' left. Make yours below.';
         buy.style.display='none'; if(finish) finish.hidden=false;
         var q=document.querySelector('.fs-paidq'); if(q) q.textContent='Your First Class card is ready to make:';
-      } else { pill.textContent=''; buy.style.display=''; }
+      } else { pill.textContent=''; if(!MEMBER)buy.style.display=''; }
       return fcBalance;
     });
   }
@@ -1793,7 +1797,7 @@ body.open #fsPill{display:none}
   },true);
   if(make){
     make.addEventListener('click',function(ev){
-      if(fcBalance<=0){
+      if(fcBalance<=0&&!MEMBER){
         ev.preventDefault(); ev.stopImmediatePropagation();
         pill.textContent='Pay $1.50 first \u2014 you come right back here, no code to type.';
         buy.style.display=''; buy.scrollIntoView({behavior:'smooth',block:'center'});
@@ -1803,7 +1807,7 @@ body.open #fsPill{display:none}
         var link=$('fsLink'); if(!link||!link.href||link.href.indexOf('scene=')===-1) return;
         var scene=(link.href.match(/scene=([a-z0-9-]+)/i)||[])[1]||'luxemerald';
         var cardId='fc-'+scene+'-'+link.href.length+'-'+encodeURIComponent(link.href).slice(-40);
-        fetch(API+'/api/tick',{method:'POST',headers:{'Content-Type':'application/json'},
+        if(MEMBER)return;fetch(API+'/api/tick',{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({code:fcCode,card_id:cardId,scene:scene})})
           .then(function(){ try{localStorage.removeItem('lc_fc_draft_v1');}catch(e){} refresh(); })
           .catch(function(){});
@@ -1848,6 +1852,16 @@ function paint(){
 ['fsTo','fsFrom','fsLine'].forEach(function(id){var e=document.getElementById(id);if(e)e.addEventListener('input',paint);});
 paint();setInterval(paint,900);
 })();</script>
+<script>/* fcMemberFree0101 pill+deeplink */
+(function(){function member(){try{var s=JSON.parse(localStorage.getItem('popup_sub_v1')||'null');return localStorage.getItem('popup_dl_v1')==='1'||localStorage.getItem('member_code_30_v2')==='1'||!!(s&&s.plan>=30&&s.until>Date.now())}catch(e){return false}}
+if(!member())return;var pill=document.getElementById('fsPill');
+function paint(){if(pill)pill.textContent='Send this First Class card — included free \u2192';}
+paint();new MutationObserver(paint).observe(document.body,{attributes:true,attributeFilter:['class']});
+if(pill)pill.addEventListener('click',function(e){e.preventDefault();e.stopImmediatePropagation();var p=document.getElementById('fcSend');if(p){p.hidden=false;p.scrollTop=0;document.body.style.overflow='hidden';}},true);
+var fc=(location.search.match(/[?&]fc=([a-z]+)/)||[])[1];
+if(fc){setTimeout(function(){var b=document.querySelector('#picker button[data-env="'+fc+'"]');if(b)b.click();var go=document.getElementById('fcGo');if(go)go.click();setTimeout(function(){if(pill)pill.click();},350);},350);}
+})();
+</script>
 </body>
 </html>
 
