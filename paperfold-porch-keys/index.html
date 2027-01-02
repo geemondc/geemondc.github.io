@@ -2080,6 +2080,76 @@ window.addEventListener('click',function(e){
 document.addEventListener('input',function(e){if(e.target.classList)e.target.classList.remove('miss')},true);
 })();
 </script>
+<!-- starter-lines0102: tap-to-fill starter lines in Pop-Up maker (Gary approved Jan 2) -->
+<style>
+#slOpen{display:block;width:100%;margin:10px 0 2px;border:1.5px dashed #c9a24d!important;background:#fffdf4!important;color:#5b4326!important;border-radius:12px!important;padding:11px 12px!important;font:600 15px Georgia,serif!important;cursor:pointer;min-height:46px!important}
+#slPanel{position:fixed;left:50%;top:9dvh;transform:translateX(-50%);width:min(94vw,430px);max-height:76dvh;overflow:auto;z-index:10030;background:linear-gradient(175deg,#fffdf4,#fdf3dc);border:1.5px solid #c9a24d;border-radius:18px;box-shadow:0 18px 50px rgba(60,40,10,.4);padding:16px 16px 14px;font-family:Georgia,serif;color:#3a2c22;display:none;box-sizing:border-box}
+#slPanel.show{display:block}
+#slHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#slHead b{font-size:16px;color:#5b4326}
+#slPanel #slClose{border:1.5px solid #c9a24d;background:#fff;color:#5b4326;border-radius:999px;width:44px;height:44px;min-height:44px;padding:0;font:22px Georgia,serif;cursor:pointer;flex:0 0 auto}
+#stationery:not(.show) #slSheetX{display:none}
+#slSheetX{position:sticky;top:0;float:right;z-index:10032;width:44px;height:44px;min-height:44px;border:1.5px solid #c9a24d;background:#fff;color:#5b4326;border-radius:999px;font:22px Georgia,serif;cursor:pointer;padding:0;margin:0 0 4px 8px}
+@media(max-width:700px){#stationery{max-height:calc(100dvh - 132px)!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;padding-bottom:84px!important}}
+#slCats{display:flex;gap:6px;overflow-x:auto;padding:10px 2px 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#slCats::-webkit-scrollbar{display:none}
+#slPanel .slCat{flex:0 0 auto;border:1.5px solid #c9a24d;background:#fff;color:#5b4326;border-radius:999px;padding:7px 13px;font:14px Georgia,serif;cursor:pointer;min-height:38px}
+#slPanel .slCat.on{background:#0f766e;border-color:#0f766e;color:#fff;font-weight:bold}
+#slLines{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+#slPanel .slLine{text-align:left;border:1.5px solid #e3cf9a;background:#fff;color:#3a2c22;border-radius:12px;padding:11px 12px;font:15px/1.35 Georgia,serif;cursor:pointer;min-height:46px}
+#slPanel .slLine:active{background:#fdf3dc;border-color:#c9a24d}
+#slNote{font-size:12.5px;color:#7a5c33;margin-top:8px;font-style:italic}
+</style>
+<script>
+(function(){
+var LINES={
+"Thank you":["Thank you for showing up when it mattered.","Thank you for thinking of me — it meant more than you know.","Just wanted you to know I appreciate you. Thank you."],
+"Thinking of you":["No special reason. I was thinking of you.","You crossed my mind today, so I wanted to say hello.","Hope today is being kind to you."],
+"Sorry":["I'm sorry. You deserved better from me.","I've been thinking about it, and I'm sorry.","No excuses — I'm sorry, and I hope we can talk."],
+"Birthday":["Happy birthday! Hope this year is good to you.","Another year of you — that's worth celebrating. Happy birthday!","Wishing you cake, laughter, and a year that gives some back."],
+"Get well":["Rest up and take your time. Thinking of you.","Hope each day feels a little easier than the last.","Sending you strength and a big get-well hug."],
+"Congratulations":["Congratulations! You earned this.","So proud of you — congratulations!","What wonderful news. Congratulations!"]};
+var all=[];Object.keys(LINES).forEach(function(k){all=all.concat(LINES[k])});
+function build(){
+ var bar=document.getElementById('stBar'),go=document.getElementById('stGo');
+ if(!bar||!go||document.getElementById('slOpen'))return;
+ var open=document.createElement('button');open.id='slOpen';open.type='button';
+ open.textContent='Not sure what to write? Start here.';
+ bar.insertBefore(open,go);
+ var panel=document.createElement('div');panel.id='slPanel';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Starter lines');
+ panel.innerHTML='<div id="slHead"><b>Pick a starter line</b><button id="slClose" type="button" aria-label="Close">&times;</button></div><div id="slCats"></div><div id="slLines"></div><div id="slNote">Tap a line and it fills your words — then make it yours.</div>';
+ document.body.appendChild(panel);
+ var cats=panel.querySelector('#slCats'),lines=panel.querySelector('#slLines');
+ function fill(text){
+  var msg=document.querySelector('#stationery [data-f="msg"]'),ta=document.getElementById('mMsg');
+  var cur=msg?msg.textContent.trim():'';
+  var next=(!cur||all.indexOf(cur)>=0)?text:(cur.replace(/\s+$/,'')+' '+text);
+  next=next.slice(0,500);
+  if(msg){msg.textContent=next;msg.dispatchEvent(new Event('input',{bubbles:true}))}
+  if(ta){ta.value=next;ta.dispatchEvent(new Event('input',{bubbles:true}))}
+  panel.classList.remove('show');
+  if(msg){msg.focus();try{var r=document.createRange();r.selectNodeContents(msg);r.collapse(false);var sel=getSelection();sel.removeAllRanges();sel.addRange(r)}catch(e){}}
+ }
+ function show(cat){
+  cats.querySelectorAll('.slCat').forEach(function(b){b.classList.toggle('on',b.textContent===cat)});
+  lines.innerHTML='';
+  LINES[cat].forEach(function(t){var b=document.createElement('button');b.type='button';b.className='slLine';b.textContent=t;b.onclick=function(){fill(t)};lines.appendChild(b)});
+ }
+ Object.keys(LINES).forEach(function(cat){var b=document.createElement('button');b.type='button';b.className='slCat';b.textContent=cat;b.onclick=function(){show(cat)};cats.appendChild(b)});
+ var sheet=document.getElementById('stationery');
+ if(sheet&&!document.getElementById('slSheetX')){var x=document.createElement('button');x.id='slSheetX';x.type='button';x.innerHTML='&times;';x.setAttribute('aria-label','Close writing');x.onclick=function(){panel.classList.remove('show');var h=document.getElementById('mbNoteBtn')||document.getElementById('dlHideWrite');if(h)h.click()};sheet.insertBefore(x,sheet.firstChild)}
+ open.onclick=function(){panel.classList.add('show')};
+ panel.querySelector('#slClose').onclick=function(){panel.classList.remove('show')};
+ ['pointerdown','click','touchstart'].forEach(function(ev){
+  open.addEventListener(ev,function(e){e.stopPropagation()});
+  panel.addEventListener(ev,function(e){e.stopPropagation()});
+ });
+ show('Thank you');
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+})();
+</script>
+<!-- /starter-lines0102 -->
 </body></html>
 
 <!-- porch1229 flip -->
